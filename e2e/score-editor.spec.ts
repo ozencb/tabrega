@@ -171,3 +171,9 @@ test('phones get a number pad', async ({ page, app, isPhone }) => {
   expect(await save()).toContain('7.1.4 10.1.4 r.4')
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390)
 })
+
+test('tools and play controls stay on screen with a long song', async ({ page, app }) => {
+  await open(page, app, simple.replace('| 3.3.1 |', '| 3.3.1 |'.repeat(40)))
+  await expect(page.getByRole('toolbar', { name: 'Editing' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Play' })).toBeInViewport({ ratio: 1 })
+})
