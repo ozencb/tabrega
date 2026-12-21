@@ -25,7 +25,7 @@ export const DEFAULT_PLAYER_STATE: PlayerState = {
   speed: 100,
   loop: null,
   tracks: [],
-  shownTrack: 0,
+  shownTracks: [0],
   staff: 'both',
   click: false,
   countIn: false,

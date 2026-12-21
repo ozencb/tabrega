@@ -16,6 +16,12 @@ export function TracksPanel({ names, state, onChange }: Props) {
   const update = (index: number, part: Partial<PlayerState['tracks'][number]>) =>
     onChange({ tracks: state.tracks.map((track, i) => (i === index ? { ...track, ...part } : track)) })
 
+  // In score order, and never empty.
+  const toggle = (index: number) => {
+    const shown = state.shownTracks.includes(index) ? state.shownTracks.filter(i => i !== index) : [...state.shownTracks, index].sort((a, b) => a - b)
+    if (shown.length) onChange({ shownTracks: shown })
+  }
+
   return (
     <>
       <h2>Tracks</h2>
@@ -24,7 +30,7 @@ export function TracksPanel({ names, state, onChange }: Props) {
           const name = names[index] || `Track ${index + 1}`
           return (
             <li key={index}>
-              <button type="button" className="track-name" aria-pressed={state.shownTrack === index} onClick={() => onChange({ shownTrack: index })}>
+              <button type="button" className="track-name" aria-pressed={state.shownTracks.includes(index)} onClick={() => toggle(index)}>
                 {name}
               </button>
               <button type="button" aria-label={`Mute ${name}`} title="Mute" aria-pressed={track.mute} onClick={() => update(index, { mute: !track.mute })}>

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { expect, odeToJoyXml, songs, test, tex, type TestApp } from './helpers.ts'
 
-const defaults = { speed: 100, loop: null, tracks: [], shownTrack: 0, staff: 'both', click: false, countIn: false }
+const defaults = { speed: 100, loop: null, tracks: [], shownTracks: [0], staff: 'both', click: false, countIn: false }
 const only = async (app: TestApp) => (await app.call('GET', '/api/songs'))[0].id as number
 const bar = (page: Page) => page.getByRole('toolbar', { name: 'Playback' })
 const playable = (page: Page) => expect(bar(page).getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
@@ -111,6 +111,26 @@ test('practice settings are remembered and offered in the library', async ({ pag
   await expect(tracks.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
   await expect(tracks).toHaveCount(0)
+})
+
+test('several tracks can be shown together', async ({ page, app }) => {
+  await app.add('a.atex', tex('A'))
+  await page.goto(`${app.url}/songs/${await only(app)}`)
+  await playable(page)
+  const height = async () => (await page.locator('.score').boundingBox())!.height
+  const alone = await height()
+  await bar(page).getByRole('button', { name: 'Tracks' }).click()
+  const tracks = page.getByRole('region', { name: 'Tracks' })
+  const lead = tracks.getByRole('button', { name: 'Lead', exact: true })
+  const bass = tracks.getByRole('button', { name: 'Bass', exact: true })
+  await bass.click()
+  await expect(lead).toHaveAttribute('aria-pressed', 'true')
+  await expect(bass).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(height).toBeGreaterThan(alone * 1.4)
+  await lead.click()
+  await expect(lead).toHaveAttribute('aria-pressed', 'false')
+  await bass.click()
+  await expect(bass).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('closing the page keeps the last change', async ({ page, app }) => {

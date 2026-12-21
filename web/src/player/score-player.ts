@@ -1,4 +1,4 @@
-import { AlphaTabApi, PlayerMode, ScrollMode, StaveProfile, model, type rendering } from '@coderline/alphatab'
+import { AlphaTabApi, PlayerMode, ScrollMode, model, type rendering } from '@coderline/alphatab'
 import type { PlayerState } from '@tabrega/shared/api'
 import { onThemeChange } from '../theme.ts'
 import { barRange, exactRange, wholeSong, type BarRange } from './loop.ts'
@@ -7,7 +7,6 @@ import type { LoopRange } from './seamless-loop.ts'
 const HOLD_MS = 350
 const TAP_SLOP = 8
 const NOTE_BAND_WIDTH = 18
-const STAFFS = { tab: StaveProfile.Tab, notes: StaveProfile.Score, both: StaveProfile.ScoreTab }
 
 /** A place in the score. Strings count from 1, the highest. */
 export interface Place {
@@ -83,7 +82,7 @@ export class ScorePlayer {
   private tracks: PlayerState['tracks'] = []
   private clickOnly = false
   private click = false
-  private shownTrack = 0
+  private shownTracks = [0]
   private staff: PlayerState['staff'] = 'both'
 
   constructor(host: HTMLElement, scroller: HTMLElement) {
@@ -161,10 +160,9 @@ export class ScorePlayer {
     this.midiLoaded = false
     hideDefaultRights(score)
     if (this.loop && this.loop.endBar >= score.masterBars.length) this.loop = null
-    this.shownTrack = Math.min(this.shownTrack, score.tracks.length - 1)
-    this.api.settings.display.staveProfile = this.profileFor(score)
-    this.api.updateSettings()
-    this.api.renderScore(score, [this.shownTrack])
+    this.shownTracks = [...new Set(this.shownTracks.map(index => Math.min(index, score.tracks.length - 1)))]
+    this.chooseStaffs(score)
+    this.api.renderScore(score, this.shownTracks)
   }
 
   playPause(): void {
@@ -186,7 +184,7 @@ export class ScorePlayer {
   showPlace(place: Place | null): void {
     this.place = place
     const beat = place && this.beatAt(place)
-    const staves = place ? this.staffBounds(place.bar, place.staff) : []
+    const staves = place ? this.staffBounds(place.bar, place.track, place.staff) : []
     const bar = staves.at(-1)
     const x = beat && bar?.beats.find(bounds => bounds.beat === beat)?.onNotesX
     if (!place || !beat || !bar || typeof x !== 'number') {
@@ -220,9 +218,14 @@ export class ScorePlayer {
     return this.api.score?.tracks[track]?.staves[staff]?.bars[bar]?.voices[voice]?.beats[beat]
   }
 
-  private staffBounds(bar: number, staff: number): rendering.BarBounds[] {
+  private staffBounds(bar: number, track: number, staff: number): rendering.BarBounds[] {
     const master = this.api.boundsLookup?.staffSystems.flatMap(system => system.bars).find(bounds => bounds.index === bar)
-    return master?.bars.filter(bounds => bounds.beats[0]?.beat.voice.bar.staff.index === staff) ?? []
+    return (
+      master?.bars.filter(bounds => {
+        const own = bounds.beats[0]?.beat.voice.bar.staff
+        return own?.track.index === track && own.index === staff
+      }) ?? []
+    )
   }
 
   private hasTab(staff: model.Staff): boolean {
@@ -230,7 +233,7 @@ export class ScorePlayer {
   }
 
   get currentBar(): number {
-    const beat = this.api.tickCache?.findBeat(new Set([this.shownTrack]), this.api.tickPosition)?.beat
+    const beat = this.api.tickCache?.findBeat(new Set(this.shownTracks), this.api.tickPosition)?.beat
     return beat?.voice.bar.index ?? 0
   }
 
@@ -275,8 +278,8 @@ export class ScorePlayer {
     this.applyMix()
   }
 
-  showTrack(index: number): void {
-    this.shownTrack = index
+  showTracks(indices: number[]): void {
+    this.shownTracks = indices
     this.redraw()
   }
 
@@ -292,17 +295,23 @@ export class ScorePlayer {
 
   private redraw(): void {
     const { score } = this.api
-    const track = score?.tracks[this.shownTrack]
-    if (!score || !track) return
-    this.api.settings.display.staveProfile = this.profileFor(score)
-    this.api.updateSettings()
-    this.api.renderTracks([track])
+    if (!score) return
+    const tracks = this.shownTracks.flatMap(index => score.tracks[index] ?? [])
+    if (!tracks.length) return
+    this.chooseStaffs(score)
+    this.api.renderTracks(tracks)
   }
 
-  /** Drums and instruments without strings have no tab, so they always show notes. */
-  private profileFor(score: model.Score): StaveProfile {
-    const hasTab = score.tracks[this.shownTrack]?.staves.some(staff => staff.isStringed && !staff.isPercussion)
-    return hasTab ? STAFFS[this.staff] : StaveProfile.Default
+  /**
+   * Set on each staff, as one profile for the whole score would hide drums among
+   * tabbed tracks. Drums and instruments without strings have no tab.
+   */
+  private chooseStaffs(score: model.Score): void {
+    for (const staff of score.tracks.flatMap(track => track.staves)) {
+      if (!staff.isStringed || staff.isPercussion) continue
+      staff.showTablature = this.staff !== 'notes'
+      staff.showStandardNotation = this.staff !== 'tab'
+    }
   }
 
   private applyMix(): void {
@@ -334,7 +343,7 @@ export class ScorePlayer {
    * note, and is drawn several frames late.
    */
   private showNote(tick: number): void {
-    const beat = this.api.tickCache?.findBeat(new Set([this.shownTrack]), tick)?.beat ?? this.firstBeat()
+    const beat = this.api.tickCache?.findBeat(new Set(this.shownTracks), tick)?.beat ?? this.firstBeat()
     const bounds = beat && this.api.boundsLookup?.findBeat(beat)
     if (!bounds) return
     const bar = bounds.barBounds.masterBarBounds.visualBounds
@@ -347,7 +356,7 @@ export class ScorePlayer {
   }
 
   private firstBeat(): model.Beat | undefined {
-    return this.api.score?.tracks[this.shownTrack]?.staves[0]?.bars[0]?.voices[0]?.beats[0]
+    return this.api.score?.tracks[this.shownTracks[0]!]?.staves[0]?.bars[0]?.voices[0]?.beats[0]
   }
 
   /** Draws the loop itself, because alphaTab shows nothing for a bar with a single note. */
@@ -455,7 +464,7 @@ export class ScorePlayer {
 
   private stringAt(beat: model.Beat, y: number): number | null {
     const { staff, index } = beat.voice.bar
-    const bounds = this.staffBounds(index, staff.index).at(-1)?.visualBounds
+    const bounds = this.staffBounds(index, staff.track.index, staff.index).at(-1)?.visualBounds
     const strings = staff.tuning.length
     if (!bounds || !this.hasTab(staff) || strings < 2) return null
     const string = Math.round(((y - bounds.y) / bounds.h) * (strings - 1)) + 1

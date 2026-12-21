@@ -453,7 +453,7 @@ function Preview({ doc, cell, problems, onPick, children }: PreviewProps) {
     }
   }, [])
 
-  useEffect(() => player?.showTrack(cell.track), [player, cell.track])
+  useEffect(() => player?.showTracks([cell.track]), [player, cell.track])
   useEffect(() => {
     if (!doc || !player) return
     player.pause()

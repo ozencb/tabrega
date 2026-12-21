@@ -196,7 +196,7 @@ function Player({ song, saved, score }: PlayerProps) {
     }
   }, [change])
 
-  useEffect(() => player?.showTrack(state.shownTrack), [player, state.shownTrack])
+  useEffect(() => player?.showTracks(state.shownTracks), [player, state.shownTracks])
   useEffect(() => player?.setStaff(state.staff), [player, state.staff])
   const setSpeed = useEffectEvent((speed: number) => {
     if (!run) player?.setSpeed(speed)

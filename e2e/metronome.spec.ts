@@ -12,7 +12,7 @@ test('clicks stay in time across loops, even when the page is busy', async ({ pa
   await app.add('a.atex', `\\title "A"\n\\tempo 120\n${'0.1.4 0.1.4 0.1.4 0.1.4 | '.repeat(16)}`)
   const [{ id }] = await app.call('GET', '/api/songs')
   await app.call('PUT', `/api/songs/${id}/player-state`, {
-    speed: 100, loop: { startBar: 2, endBar: 3 }, tracks: [muted], shownTrack: 0, staff: 'both', click: true, countIn: false,
+    speed: 100, loop: { startBar: 2, endBar: 3 }, tracks: [muted], shownTracks: [0], staff: 'both', click: true, countIn: false,
   })
   const finish = await recordAudio(page)
   await page.goto(`${app.url}/songs/${id}`)

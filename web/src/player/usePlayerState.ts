@@ -7,11 +7,14 @@ const SAVE_DELAY_MS = 500
 
 /** Drops parts of a saved state that no longer fit the song. */
 export function fitState(saved: PlayerState | null, song: { bars: number; tracks: number }): PlayerState {
-  const state = { ...DEFAULT_PLAYER_STATE, ...saved }
+  // Saves from before several tracks could be shown name a single one.
+  const { shownTrack, ...kept } = (saved ?? {}) as Partial<PlayerState> & { shownTrack?: number }
+  const state = { ...DEFAULT_PLAYER_STATE, ...(shownTrack === undefined ? {} : { shownTracks: [shownTrack] }), ...kept }
+  const shown = state.shownTracks.filter(index => index < song.tracks).sort((a, b) => a - b)
   return {
     ...state,
     loop: state.loop && state.loop.endBar < song.bars ? state.loop : null,
-    shownTrack: state.shownTrack < song.tracks ? state.shownTrack : 0,
+    shownTracks: shown.length ? shown : [0],
     tracks: Array.from({ length: song.tracks }, (_, index) => state.tracks[index] ?? { mute: false, solo: false, volume: 100 }),
   }
 }

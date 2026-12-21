@@ -11,7 +11,7 @@ export const playerStateSchema = z.object({
     .refine(loop => loop.endBar >= loop.startBar)
     .nullable(),
   tracks: z.array(z.object({ mute: z.boolean(), solo: z.boolean(), volume: z.number().min(0).max(100) })).max(200),
-  shownTrack: z.number().int().min(0),
+  shownTracks: z.array(z.number().int().min(0)).min(1).max(200),
   staff: z.enum(['tab', 'notes', 'both']),
   click: z.boolean(),
   countIn: z.boolean(),

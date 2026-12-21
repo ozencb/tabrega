@@ -3,7 +3,7 @@ import { expect, test, tex } from './helpers.ts'
 import { recordAudio } from './recorder.ts'
 
 const track = { mute: false, solo: false, volume: 100 }
-const state = { speed: 75, loop: { startBar: 1, endBar: 1 }, tracks: [track, { ...track, mute: true }], shownTrack: 0, staff: 'both', click: false, countIn: false }
+const state = { speed: 75, loop: { startBar: 1, endBar: 1 }, tracks: [track, { ...track, mute: true }], shownTracks: [0], staff: 'both', click: false, countIn: false }
 
 async function open(page: import('@playwright/test').Page, app: import('./helpers.ts').TestApp, content = tex('A'), overrides = {}) {
   await app.add('a.atex', content)

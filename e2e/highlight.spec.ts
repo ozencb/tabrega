@@ -16,7 +16,7 @@ for (const { name, speed, loop, frets } of cases) {
     await app.add('a.atex', '\\title "A"\n\\tempo 120\n1.1.4 2.1.4 3.1.4 4.1.4 | 5.1.4 6.1.4 7.1.4 8.1.4 | 9.1.4 10.1.4 11.1.4 12.1.4 |')
     const [{ id }] = await app.call('GET', '/api/songs')
     const tracks = [{ mute: true, solo: false, volume: 100 }]
-    await app.call('PUT', `/api/songs/${id}/player-state`, { speed, loop, tracks, shownTrack: 0, staff: 'tab', click: true, countIn: false })
+    await app.call('PUT', `/api/songs/${id}/player-state`, { speed, loop, tracks, shownTracks: [0], staff: 'tab', click: true, countIn: false })
     const finish = await recordAudio(page)
     await page.goto(`${app.url}/songs/${id}`)
     await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
