@@ -1,21 +1,23 @@
 import { z } from 'zod'
-import { songExtension } from './formats.ts'
+import { MAX_FIELD_LENGTH, songExtension } from './formats.ts'
 
 export const COLLECTION_FORMAT = 'tabrega-collection'
 
+const field = z.string().max(MAX_FIELD_LENGTH)
+
 const songSchema = z.object({
-  path: z.string().refine(path => isSafePath(path) && songExtension(path) !== null),
-  title: z.string().trim().min(1),
-  artist: z.string().optional(),
-  album: z.string().optional(),
-  tags: z.array(z.string()).optional(),
-  license: z.string().optional(),
+  path: z.string().max(1000).refine(path => isSafePath(path) && songExtension(path) !== null),
+  title: field.trim().min(1),
+  artist: field.optional(),
+  album: field.optional(),
+  tags: z.array(field).max(50).optional(),
+  license: field.optional(),
 })
 
 const indexSchema = z.object({
   format: z.literal(COLLECTION_FORMAT),
   version: z.number(),
-  name: z.string().trim().min(1),
+  name: field.trim().min(1),
   songs: z.array(z.unknown()),
 })
 

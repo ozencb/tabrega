@@ -1,5 +1,7 @@
 export const SONG_EXTENSIONS: readonly string[] = ['.atex', '.musicxml']
 export const MAX_FILE_BYTES = 10 * 1024 * 1024
+/** Titles, artists and albums. Longer ones only occur in broken or hostile files. */
+export const MAX_FIELD_LENGTH = 500
 export const MAX_INDEX_BYTES = 5 * 1024 * 1024
 
 export function songExtension(name: string): string | null {

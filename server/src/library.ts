@@ -1,9 +1,9 @@
 import type { Song } from '@tabrega/shared/api'
-import { isSongText, MAX_FILE_BYTES, songExtension } from '@tabrega/shared/formats'
+import { isSongText, MAX_FIELD_LENGTH, MAX_FILE_BYTES, songExtension } from '@tabrega/shared/formats'
 import { searchText } from '@tabrega/shared/search'
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { basename, join, resolve, sep } from 'node:path'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { setImmediate as yieldToRequests } from 'node:timers/promises'
 import { HttpError, type Context } from './context.ts'
 import { LIBRARY_ID } from './db.ts'
@@ -53,7 +53,7 @@ export function exclusively<T>(ctx: Context, task: () => Promise<T>): Promise<T>
 }
 
 function fileNamePart(value: string): string {
-  let name = value.replace(/[/\\:*?"<>|\p{Cc}]/gu, '-').replace(/^[\s.]+|[\s.]+$/g, '')
+  let name = value.slice(0, MAX_FIELD_LENGTH).replace(/[/\\:*?"<>|\p{Cc}]/gu, '-').replace(/^[\s.]+|[\s.]+$/g, '')
   while (Buffer.byteLength(name) > 200) name = [...name].slice(0, -1).join('')
   return name.trimEnd()
 }
@@ -74,8 +74,8 @@ async function writeNew(ctx: Context, folder: string, name: string, ext: string,
 }
 
 function insertSong(ctx: Context, file: FoundFile, hash: string, meta: Metadata, extra?: NewFile['extra']): number {
-  const title = meta.title || extra?.title || stem(file.path)
-  const artist = meta.artist || extra?.artist || ''
+  const title = (meta.title || extra?.title || stem(file.path)).slice(0, MAX_FIELD_LENGTH)
+  const artist = (meta.artist || extra?.artist || '').slice(0, MAX_FIELD_LENGTH)
   const tags = extra?.tags ?? []
   const { lastInsertRowid } = ctx.db
     .prepare(
@@ -123,6 +123,30 @@ export async function deleteSong(ctx: Context, id: number): Promise<void> {
     const row = getSongRow(ctx, id)
     await rm(libraryPath(ctx, row.path), { force: true })
     ctx.db.prepare('DELETE FROM songs WHERE id = ?').run(id)
+  })
+}
+
+export async function saveText(ctx: Context, id: number, input: { text: string; baseHash: string }): Promise<{ song: Song; hash: string }> {
+  if (!getSong(ctx, id).editable) {
+    throw new HttpError(400, 'not-editable', 'Only alphaTex songs in your library can be edited.')
+  }
+  const bytes = new TextEncoder().encode(input.text)
+  if (bytes.length > MAX_FILE_BYTES) throw new HttpError(400, 'file-too-large', 'This song is larger than 10 MB.')
+  const meta = await readMetadata(bytes)
+  const hash = hashBytes(bytes)
+
+  return exclusively(ctx, async () => {
+    const row = getSongRow(ctx, id)
+    if (hashBytes(await readSongFile(ctx, row)) !== input.baseHash) {
+      throw new HttpError(409, 'changed-on-disk', 'This song changed on disk since you opened it.')
+    }
+    const target = libraryPath(ctx, row.path)
+    const temporary = join(dirname(target), `.tabrega-${id}.tmp`)
+    await writeFile(temporary, bytes)
+    await rename(temporary, target)
+    const info = await stat(target)
+    updateSong(ctx, row, { path: row.path, mtimeMs: info.mtimeMs, size: info.size }, hash, meta)
+    return { song: getSong(ctx, id), hash }
   })
 }
 

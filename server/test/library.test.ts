@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, utimesSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
-import { scanLibrary } from '../src/library.ts'
+import { addFile, scanLibrary } from '../src/library.ts'
 import { listSongs } from '../src/songs.ts'
 import { fixture, setup, text } from './helpers.ts'
 
@@ -155,4 +155,15 @@ test('file download returns exact bytes, a content hash, and a clear error when 
   const gone = await env.call('GET', `/api/songs/${song.id}/file`)
   expect(gone.status).toBe(404)
   expect(await gone.json()).toMatchObject({ error: { code: 'missing-file' } })
+})
+
+test('absurdly long titles are cut short instead of stalling the server', async () => {
+  const env = setup()
+  const long = `a${' .'.repeat(150_000)}b`
+  const extra = { url: 'http://x.test/a.atex', title: long, artist: long, tags: [], license: '' }
+  const start = performance.now()
+  const linked = await addFile(env.ctx, { name: 'a.atex', bytes: text('0.1.4 |'), extra })
+  const own = await addFile(env.ctx, { name: 'a.atex', bytes: tex(long) })
+  expect(performance.now() - start).toBeLessThan(1500)
+  expect([linked.title.length, own.title.length, own.artist.length].every(n => n <= 500)).toBe(true)
 })

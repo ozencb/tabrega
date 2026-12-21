@@ -4,11 +4,17 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { HttpError, type Context } from './context.ts'
 import { LIBRARY_ID } from './db.ts'
-import { addFile, deleteSong, hashBytes, scanLibrary } from './library.ts'
+import { addFile, deleteSong, hashBytes, saveText, scanLibrary } from './library.ts'
+import { blankSong } from './new-song.ts'
+import { createSetlist, deleteSetlist, listSetlists, updateSetlist } from './setlists.ts'
 import { getPlayerState, getSong, getSongRow, lastPlayed, listSongs, setFavorite, setPlayerState } from './songs.ts'
 import { addSource, listSources, readSong, refreshSource, refreshStale, removeSource, saveCopy, unlinkSong } from './sources.ts'
 
 const MAX_REQUEST_BYTES = 110 * 1024 * 1024
+const name = z.string().trim().min(1).max(200)
+const newSong = z.object({ title: name, artist: z.string().trim().max(200) })
+const textChange = z.object({ text: z.string(), baseHash: z.string() })
+const setlistChange = z.object({ name: name.optional(), songIds: z.array(z.number().int()).max(5000).optional() })
 const songId = '/songs/:id{[0-9]+}'
 const idOf = (c: RequestContext) => Number(c.req.param('id'))
 
@@ -47,6 +53,11 @@ export function apiRoutes(ctx: Context): Hono {
     return c.json({ results })
   })
 
+  api.post('/songs/new', async c => {
+    const { title, artist } = await bodyOf(c, newSong)
+    return c.json(await addFile(ctx, { name: 'new.atex', bytes: new TextEncoder().encode(blankSong(title, artist)) }))
+  })
+
   api.get(songId, c => c.json({ song: getSong(ctx, idOf(c)), state: getPlayerState(ctx, idOf(c)) }))
 
   api.delete(songId, async c => {
@@ -77,6 +88,7 @@ export function apiRoutes(ctx: Context): Hono {
     return c.json({ ok: true })
   })
 
+  api.put(`${songId}/source`, async c => c.json(await saveText(ctx, idOf(c), await bodyOf(c, textChange))))
   api.post(`${songId}/save`, async c => c.json(await saveCopy(ctx, idOf(c))))
 
   api.get('/sources', c => c.json(listSources(ctx)))
@@ -85,6 +97,14 @@ export function apiRoutes(ctx: Context): Hono {
   api.post('/sources/:id{[0-9]+}/refresh', async c => c.json(await refreshSource(ctx, idOf(c))))
   api.delete('/sources/:id{[0-9]+}', c => {
     removeSource(ctx, idOf(c))
+    return c.json({ ok: true })
+  })
+
+  api.get('/setlists', c => c.json(listSetlists(ctx)))
+  api.post('/setlists', async c => c.json(createSetlist(ctx, (await bodyOf(c, z.object({ name }))).name)))
+  api.put('/setlists/:id{[0-9]+}', async c => c.json(updateSetlist(ctx, idOf(c), await bodyOf(c, setlistChange))))
+  api.delete('/setlists/:id{[0-9]+}', c => {
+    deleteSetlist(ctx, idOf(c))
     return c.json({ ok: true })
   })
 
