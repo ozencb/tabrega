@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, utimesSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, utimesSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { addFile, scanLibrary } from '../src/library.ts'
@@ -77,9 +77,9 @@ test('scan adds dropped files and ignores hidden files, links and other types', 
   put(env, 'untitled.musicxml', text('not xml'))
   symlinkSync(join(env.library, 'folk'), join(env.library, 'linked'))
   symlinkSync(join(env.library, 'folk/a.atex'), join(env.library, 'c.atex'))
-  expect(await scanLibrary(env.ctx)).toEqual({ added: 2, moved: 0, missing: 0 })
+  expect(await scanLibrary(env.ctx)).toMatchObject({ added: 2, moved: 0, missing: 0 })
   expect(listSongs(env.ctx).map(s => s.title)).toEqual(['A', 'untitled'])
-  expect(await scanLibrary(env.ctx)).toEqual({ added: 0, moved: 0, missing: 0 })
+  expect(await scanLibrary(env.ctx)).toMatchObject({ added: 0, moved: 0, missing: 0 })
 })
 
 test('a moved file keeps its identity and favorite', async () => {
@@ -121,7 +121,7 @@ test('a file touched without changes stays the same song', async () => {
   const env = setup()
   const [{ song }] = await upload(env, ['a.atex', tex('A')])
   utimesSync(join(env.library, song.path), 1, 1)
-  expect(await scanLibrary(env.ctx)).toEqual({ added: 0, moved: 0, missing: 0 })
+  expect(await scanLibrary(env.ctx)).toMatchObject({ added: 0, moved: 0, missing: 0 })
   expect(listSongs(env.ctx)).toHaveLength(1)
 })
 
@@ -189,4 +189,52 @@ test('a rescan requested during a scan still sees files added since', async () =
   const titles = listSongs(env.ctx).map(s => s.title)
   expect(titles).toContain('Late')
   expect(titles).toContain('Changed title')
+})
+
+test('a saved copy keeps its origin, tags and license while its file is missing', async () => {
+  const env = setup()
+  const extra = { url: 'http://x.test/a.atex', title: 'A', artist: 'Bach', tags: ['baroque'], license: 'CC0-1.0' }
+  const song = await addFile(env.ctx, { name: 'a.atex', bytes: text('0.1.4 |'), extra })
+  renameSync(env.library, `${env.library}-away`)
+  await scanLibrary(env.ctx)
+  renameSync(`${env.library}-away`, env.library)
+  await scanLibrary(env.ctx)
+  expect(listSongs(env.ctx)).toEqual([song])
+})
+
+test('uploading a missing song again brings back its favorite and setlist place', async () => {
+  const env = setup()
+  const [{ song }] = await upload(env, ['a.atex', tex('A')])
+  await env.call('PUT', `/api/songs/${song.id}/favorite`, { favorite: true })
+  unlinkSync(join(env.library, song.path))
+  await scanLibrary(env.ctx)
+  const [{ song: again }] = await upload(env, ['b.atex', tex('A')])
+  expect(again).toMatchObject({ id: song.id, favorite: true, unavailable: null })
+  expect(listSongs(env.ctx)).toHaveLength(1)
+})
+
+test.skipIf(process.getuid?.() === 0)('unreadable files and folders are skipped and reported, not fatal', async () => {
+  const env = setup()
+  put(env, 'locked/in.atex', tex('In'))
+  put(env, 'secret.atex', tex('Secret'))
+  put(env, 'good.atex', tex('Good'))
+  await scanLibrary(env.ctx)
+  put(env, 'secret.atex', tex('Secret changed'))
+  put(env, 'new.atex', tex('New'))
+  chmodSync(join(env.library, 'locked'), 0)
+  chmodSync(join(env.library, 'secret.atex'), 0)
+  const result = await scanLibrary(env.ctx)
+  chmodSync(join(env.library, 'locked'), 0o755)
+  expect(result).toMatchObject({ added: 1, missing: 0 })
+  expect(result.unreadable.sort()).toEqual(['locked', 'secret.atex'])
+  expect(listSongs(env.ctx).map(s => [s.title, s.unavailable])).toEqual([['Good', null], ['In', null], ['New', null], ['Secret', null]])
+})
+
+test('editing a saved copy keeps the title and artist its file does not have', async () => {
+  const env = setup()
+  const extra = { url: 'http://x.test/a.atex', title: 'Air: on G', artist: 'Bach', tags: [], license: '' }
+  const song = await addFile(env.ctx, { name: 'a.atex', bytes: text('0.1.4 |'), extra })
+  writeFileSync(join(env.library, song.path), '1.1.4 |  ')
+  await scanLibrary(env.ctx)
+  expect(listSongs(env.ctx)).toMatchObject([{ title: 'Air: on G', artist: 'Bach' }])
 })

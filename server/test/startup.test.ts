@@ -35,3 +35,28 @@ test('starts, answers and stops on SIGTERM', async () => {
   child.kill('SIGTERM')
   expect(await new Promise(resolve => child.on('exit', resolve))).toBe(0)
 })
+
+async function failure(env: Record<string, string>) {
+  const child = start({ PORT: '0', ...env })
+  let stderr = ''
+  child.stderr.on('data', chunk => (stderr += chunk))
+  const code = await new Promise(resolve => child.on('exit', resolve))
+  return { code, stderr }
+}
+
+test('explains a PUBLIC_ORIGIN that is not a full address', async () => {
+  const { code, stderr } = await failure({ DATA_DIR: mkdtempSync(join(tmpdir(), 'tabrega-')), PUBLIC_ORIGIN: 'tabs.example.com' })
+  expect(code).toBe(1)
+  expect(stderr).toContain('PUBLIC_ORIGIN')
+  expect(stderr).toContain('https://tabs.example.com')
+})
+
+test('explains a damaged database and says the songs are safe', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'tabrega-'))
+  writeFileSync(join(dataDir, 'app.db'), 'not a database, but long enough to look at. '.repeat(100))
+  const { code, stderr } = await failure({ DATA_DIR: dataDir })
+  expect(code).toBe(1)
+  expect(stderr).toContain(join(dataDir, 'app.db'))
+  expect(stderr).toContain('Your songs are not affected')
+  expect(stderr).not.toContain('    at ')
+})

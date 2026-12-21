@@ -1,8 +1,8 @@
 /**
  * alphaTab 1.9.0 rewinds a loop only after its last sample was heard, and then
  * asks for new sound. That leaves a gap of 12 ms or more before every pass, and
- * far more when the page is busy. This rewinds while the sound is prepared, so
- * the next pass is already waiting when the current one ends.
+ * far more when the page is busy. The same gap follows a count-in. This moves on
+ * while the sound is prepared, so what comes next is already waiting.
  *
  * It runs in alphaTab's audio worker (see vite.config.ts) and relies on private
  * parts of alphaTab, which is why alphaTab is pinned to an exact version.
@@ -17,11 +17,12 @@ export interface LoopRange {
 }
 
 interface Wrap {
-  /** How much sound is still to be heard before this pass begins. */
+  /** How much sound is still to be heard before this pass, or the song after a count-in, begins. */
   frames: number
   speed: number
   /** Where in the song it begins, at normal speed. */
   startTime: number
+  afterCountIn: boolean
 }
 
 interface LoopState {
@@ -78,17 +79,37 @@ export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): voi
     return start
   }
 
+  function leaveCountIn(self: any): number {
+    const { sequencer } = self
+    const extra = sequencer._currentState.currentTime - sequencer._currentState.endTime
+    sequencer.resetCountIn()
+    self.synthesizer.setupMetronomeChannel(sequencer.metronomeChannel, self.metronomeVolume)
+    const start = sequencer._mainState.currentTime
+    sequencer._mainState.currentTime += extra
+    return start
+  }
+
   player.onSampleRequest = function (this: any): void {
-    if (this.state !== 1 || !loops(this)) return original.onSampleRequest.call(this)
+    if (this.state !== 1 || !(loops(this) || this.sequencer.isPlayingCountIn)) return original.onSampleRequest.call(this)
     const state = stateOf(this)
-    const samples = new Float32Array(MICRO_BUFFER * MICRO_BUFFERS * 2)
+    let samples = new Float32Array(MICRO_BUFFER * MICRO_BUFFERS * 2)
     for (let offset = 0; offset < samples.length; offset += MICRO_BUFFER * 2) {
       this.sequencer.fillMidiEventQueue()
       this.synthesizer.synthesize(samples, offset, MICRO_BUFFER)
-      if (this.sequencer.isFinished) {
-        const startTime = rewind(this, state)
-        state.wraps.push({ frames: (this._notPlayedSamples + offset) / 2 + MICRO_BUFFER, speed: this.sequencer.playbackSpeed, startTime })
+      if (!this.sequencer.isFinished) continue
+      const afterCountIn = this.sequencer.isPlayingCountIn
+      if (!afterCountIn && !loops(this)) {
+        samples = samples.subarray(0, offset + MICRO_BUFFER * 2)
+        this.synthesizer.noteOffAll(true)
+        break
       }
+      const startTime = afterCountIn ? leaveCountIn(this) : rewind(this, state)
+      state.wraps.push({
+        frames: (this._notPlayedSamples + offset) / 2 + MICRO_BUFFER,
+        speed: this.sequencer.playbackSpeed,
+        startTime,
+        afterCountIn,
+      })
     }
     this._notPlayedSamples += samples.length
     this.output.addSamples(samples)
@@ -108,25 +129,35 @@ export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): voi
       const wrap = state.wraps.shift()!
       state.heardSpeed = wrap.speed
       time = wrap.startTime / wrap.speed - wrap.frames * toMs
-      passes++
+      if (!wrap.afterCountIn) passes++
     }
 
     // The sequencer may already be preparing a pass at another speed than the one being heard.
-    const preparing = sequencer.playbackSpeed
-    if (state.wraps.length) sequencer.playbackSpeed = state.heardSpeed
-    original.updateTimePosition.call(this, time, false)
-    sequencer.playbackSpeed = preparing
+    if (state.wraps[0]?.afterCountIn) {
+      // The count-in is still being heard, so the cursor waits at the start.
+      this._timePosition = time
+    } else {
+      const preparing = sequencer.playbackSpeed
+      if (state.wraps.length) sequencer.playbackSpeed = state.heardSpeed
+      original.updateTimePosition.call(this, time, false)
+      sequencer.playbackSpeed = preparing
+    }
 
     for (let i = 0; i < passes; i++) this.finished.trigger()
-    if (!loops(this) && !state.wraps.length) original.checkForFinish.call(this)
+    if (!loops(this) && !sequencer.isPlayingCountIn && !state.wraps.length) original.checkForFinish.call(this)
   }
 
   player.updateTimePosition = function (this: any, time: number, isSeek: boolean): void {
+    let skipped = 0
     if (isSeek) {
+      const before = states.get(this)?.range
       const state = stateOf(this)
+      // A seek jumps straight into the pass being prepared, so the trainer has to hear about it.
+      if (state.range?.passSpeeds && state.range === before) skipped = state.wraps.filter(wrap => !wrap.afterCountIn).length
       state.wraps = []
       state.heardSpeed = this.sequencer.playbackSpeed
     }
     original.updateTimePosition.call(this, time, isSeek)
+    for (let i = 0; i < skipped; i++) this.finished.trigger()
   }
 }

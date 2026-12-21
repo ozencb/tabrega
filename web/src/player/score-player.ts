@@ -1,7 +1,7 @@
 import { AlphaTabApi, PlayerMode, ScrollMode, StaveProfile, ToNextBeatAnimatingCursorHandler, model, type rendering } from '@coderline/alphatab'
 import type { PlayerState } from '@tabrega/shared/api'
 import { onThemeChange } from '../theme.ts'
-import { barRange, exactRange, type BarRange } from './loop.ts'
+import { barRange, exactRange, wholeSong, type BarRange } from './loop.ts'
 import type { LoopRange } from './seamless-loop.ts'
 
 const HOLD_MS = 350
@@ -247,8 +247,10 @@ export class ScorePlayer {
   private applyLoop(): void {
     const { score, tickCache } = this.api
     if (!this.ready || !this.midiLoaded || !score || !tickCache) return
-    const bars = this.loop ?? (this.passSpeeds && { startBar: 0, endBar: score.masterBars.length - 1 })
-    const range: LoopRange | null = bars && exactRange(tickCache, score, bars)
+    let range: LoopRange | null = this.loop && exactRange(tickCache, score, this.loop)
+    // Bars that are never played, such as after a jump, have no place in time to loop.
+    if (range && range.endTick <= range.startTick) range = null
+    if (!range && this.passSpeeds) range = wholeSong(tickCache)
     if (range && this.passSpeeds) range.passSpeeds = this.passSpeeds
     this.api.playbackRange = range
     this.api.isLooping = range !== null

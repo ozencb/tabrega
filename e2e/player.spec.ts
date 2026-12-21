@@ -168,3 +168,15 @@ test('a setlist can be walked through, skipping unavailable songs', async ({ pag
   await expect(page.getByRole('button', { name: 'Next song' })).toBeDisabled()
   await playable(page)
 })
+
+test('losing the network for a moment does not stop practice', async ({ page, app, context }) => {
+  await app.add('a.atex', tex('A'))
+  await page.goto(`${app.url}/songs/${await only(app)}`)
+  await playable(page)
+  await bar(page).getByRole('button', { name: 'Play' }).click()
+  await context.setOffline(true)
+  await page.waitForTimeout(300)
+  await context.setOffline(false)
+  await page.waitForTimeout(700)
+  await expect(bar(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+})

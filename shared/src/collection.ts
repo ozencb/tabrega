@@ -33,7 +33,7 @@ export interface Collection {
 export class CollectionError extends Error {}
 
 export function isSafePath(path: string): boolean {
-  if (/[\\\x00-\x1f]/.test(path) || /^[a-z][a-z\d+.-]*:/i.test(path)) return false
+  if (!path.isWellFormed() || /[\\\x00-\x1f]/.test(path) || /^[a-z][a-z\d+.-]*:/i.test(path)) return false
   return path.split('/').every(part => part !== '' && part !== '.' && part !== '..')
 }
 

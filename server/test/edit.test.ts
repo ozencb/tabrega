@@ -44,7 +44,7 @@ test('saving writes the text, updates the title and keeps the path', async () =>
   expect(json.song).toMatchObject({ id: song.id, title: 'Ağıt', path: song.path })
   expect(readFileSync(file, 'utf8')).toBe(next)
   expect(readdirSync(join(file, '..'))).toHaveLength(1)
-  expect(await scanLibrary(env.ctx)).toEqual({ added: 0, moved: 0, missing: 0 })
+  expect(await scanLibrary(env.ctx)).toMatchObject({ added: 0, moved: 0, missing: 0 })
   expect((await save(original, json.hash)).status).toBe(200)
 })
 

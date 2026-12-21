@@ -163,16 +163,16 @@ export async function refreshSource(ctx: Context, id: number): Promise<{ source:
     storeCollection(ctx, id, url, result.collection)
   } catch (error) {
     if (!(error instanceof HttpError) || error.code === 'no-such-source') throw error
-    ctx.db.prepare('UPDATE sources SET error = ?, fetched_at = ? WHERE id = ?').run(error.message, new Date().toISOString(), id)
+    ctx.db.prepare('UPDATE sources SET error = ? WHERE id = ?').run(error.message, id)
   }
   return { source: getSource(ctx, id), skipped }
 }
 
-export async function refreshStale(ctx: Context): Promise<Source[]> {
+export async function refreshStale(ctx: Context): Promise<{ refreshed: number }> {
   const before = new Date(Date.now() - STALE_AFTER_MS).toISOString()
-  const ids = ctx.db.prepare<[string], number>("SELECT id FROM sources WHERE kind = 'collection' AND fetched_at < ?").pluck().all(before)
+  const ids = ctx.db.prepare<[string], number>("SELECT id FROM sources WHERE kind = 'collection' AND (fetched_at < ? OR error IS NOT NULL)").pluck().all(before)
   await Promise.allSettled(ids.map(id => refreshSource(ctx, id)))
-  return listSources(ctx)
+  return { refreshed: ids.length }
 }
 
 export function removeSource(ctx: Context, id: number): void {

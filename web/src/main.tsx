@@ -11,7 +11,12 @@ import { ToastProvider } from './ui/Toast.tsx'
 applyTheme(savedTheme())
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  defaultOptions: {
+    // Tabrega often runs on this computer or the local network, so the browser's idea of being
+    // online says nothing about it. Refetching on reconnect would interrupt playing and editing.
+    queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, networkMode: 'always' },
+    mutations: { networkMode: 'always' },
+  },
 })
 
 function NotFound() {

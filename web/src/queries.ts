@@ -35,7 +35,12 @@ export function useFavorite() {
   }
   return useMutation({
     mutationFn: (song: Song) => api.setFavorite(song.id, !song.favorite),
-    onMutate: song => update(song.id, !song.favorite),
+    onMutate: async song => {
+      update(song.id, !song.favorite)
+      // A list that is already on its way does not know about this change yet.
+      await client.cancelQueries({ queryKey: ['songs'] })
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: ['songs'] }),
     onError: (error, song) => {
       update(song.id, song.favorite)
       toast(error.message)

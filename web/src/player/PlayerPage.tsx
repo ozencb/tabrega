@@ -23,10 +23,11 @@ import { fitState, usePlayerState } from './usePlayerState.ts'
 export function PlayerPage() {
   const id = Number(useParams().id)
   const details = useQuery({ queryKey: ['song', id], queryFn: () => api.song(id), staleTime: 0 })
-  const file = useQuery({ queryKey: ['song-file', id], queryFn: () => api.songFile(id), staleTime: 0, gcTime: 0 })
+  const file = useQuery({ queryKey: ['player-file', id], queryFn: () => api.songFile(id), staleTime: Infinity, gcTime: 0 })
   const song = details.data?.song
   const parsed = useMemo(() => (song && file.data ? parseSong(song.path, file.data.bytes) : null), [song?.path, file.data])
-  const problem = details.error ?? file.error
+  // Once a song is open, a failed refresh must not take it away.
+  const problem = parsed ? null : (details.error ?? file.error)
 
   return (
     <div className="page">
@@ -42,7 +43,7 @@ export function PlayerPage() {
       ) : parsed && 'errors' in parsed ? (
         <Mistakes errors={parsed.errors} />
       ) : parsed && details.data ? (
-        <Player key={id} song={details.data.song} saved={details.data.state} score={parsed.score} />
+        <Player key={`${id}-${file.dataUpdatedAt}`} song={details.data.song} saved={details.data.state} score={parsed.score} />
       ) : (
         <main className="score-sheet" aria-busy="true" />
       )}

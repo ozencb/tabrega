@@ -114,10 +114,14 @@ export function lastPlayed(ctx: Context): { song: Song; state: PlayerState } | n
   return row ? { song: getSong(ctx, row.song_id), state: JSON.parse(row.state) } : null
 }
 
-/** Songs that left their source stay listed only while something personal points at them. */
+/**
+ * Songs that left their source stay listed only while something would be lost with them:
+ * a favorite, a setlist place, practice settings, or where a saved copy came from.
+ */
 export function dropOrKeepMissing(ctx: Context, ids: number[]): number {
   const drop = ctx.db.prepare(
     `DELETE FROM songs WHERE id = ?
+       AND NOT (source_id = ${LIBRARY_ID} AND url IS NOT NULL)
        AND id NOT IN (SELECT song_id FROM favorites)
        AND id NOT IN (SELECT song_id FROM player_state)
        AND id NOT IN (SELECT song_id FROM setlist_songs)`,

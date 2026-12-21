@@ -7,6 +7,11 @@ import type { Config } from './context.ts'
 import { openDb } from './db.ts'
 import { scanLibrary } from './library.ts'
 
+function stop(message: string): never {
+  console.error(message)
+  process.exit(1)
+}
+
 const webDir = fileURLToPath(new URL('../../web/dist', import.meta.url))
 
 const config: Config = {
@@ -21,18 +26,32 @@ try {
   mkdirSync(join(config.dataDir, 'library'), { recursive: true })
   for (const dir of [config.dataDir, join(config.dataDir, 'library')]) accessSync(dir, constants.W_OK)
 } catch {
-  console.error(
-    `The data folder ${config.dataDir} is not writable. Create it and give the user running Tabrega write access, or set DATA_DIR to another folder.`,
-  )
-  process.exit(1)
+  stop(`The data folder ${config.dataDir} is not writable. Create it and give the user running Tabrega write access, or set DATA_DIR to another folder.`)
 }
 
-const db = openDb(join(config.dataDir, 'app.db'))
+if (config.publicOrigin && (!URL.canParse(config.publicOrigin) || new URL(config.publicOrigin).origin !== config.publicOrigin)) {
+  stop(`PUBLIC_ORIGIN must be a full address without a path, such as https://${config.publicOrigin.replace(/^\w+:\/\//, '').split('/')[0]}.`)
+}
+
+function openDatabase(file: string) {
+  try {
+    return openDb(file)
+  } catch (error) {
+    return stop(
+      `The database ${file} could not be opened: ${(error as Error).message}. Check that it is writable, or move it away to start a new one. Your songs are not affected, but favorites, setlists and links are kept in it.`,
+    )
+  }
+}
+
+const db = openDatabase(join(config.dataDir, 'app.db'))
 const ctx = { db, config }
 const app = createApp(ctx)
 const server = serve({ fetch: app.fetch, port: config.port }, info => {
   console.log(`Tabrega is running at http://localhost:${info.port}`)
-  scanLibrary(ctx).catch(error => console.error('Could not scan the library.', error))
+  scanLibrary(ctx).then(
+    ({ unreadable }) => unreadable.length && console.warn(`These could not be opened in the library folder:\n  ${unreadable.join('\n  ')}`),
+    error => console.error('Could not scan the library.', error),
+  )
 })
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

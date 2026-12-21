@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { expect, test } from 'vitest'
-import { exactRange } from '../src/player/loop.ts'
+import { exactRange, wholeSong } from '../src/player/loop.ts'
 import { installSeamlessLoop } from '../src/player/seamless-loop.ts'
 import { findClicks, intervalsMs } from './clicks.ts'
 
@@ -31,7 +31,7 @@ const FRAMES_PER_BUFFER = 2048
  * Runs alphaTab's real synthesizer against a simulated sound card. Like in the
  * browser, messages between the two take time, and an empty buffer means silence.
  */
-function record(options: { bpm: number; speed: number; seconds: number; loop?: [number, number]; passSpeeds?: number[]; onPass?: () => void; during?: { second: number; run(player: synth.AlphaSynth): void }; onEnd?: (player: synth.AlphaSynth) => void }): Float32Array {
+function record(options: { bpm: number; speed: number; seconds: number; loop?: [number, number]; passSpeeds?: number[]; countIn?: boolean; onPass?: () => void; during?: { second: number; run(player: synth.AlphaSynth): void }; onEnd?: (player: synth.AlphaSynth) => void }): Float32Array {
   const settings = new Settings()
   const reader = new importer.AlphaTexImporter()
   reader.initFromString(`\\tempo ${options.bpm}\n${Array(64).fill('r.1').join(' | ')} |`, settings)
@@ -75,6 +75,7 @@ function record(options: { bpm: number; speed: number; seconds: number; loop?: [
   player.loadMidiFile(file)
   player.metronomeVolume = 1
   player.playbackSpeed = options.speed
+  player.countInVolume = options.countIn ? 1 : 0
   player.finished.on(() => options.onPass?.())
   if (options.loop) {
     const range = exactRange(generator.tickLookup, score, { startBar: options.loop[0], endBar: options.loop[1] })
@@ -158,4 +159,37 @@ test('ending a loop while its next pass is already prepared keeps the position r
   })
   expect(position).toBeGreaterThan(9_900)
   expect(position).toBeLessThan(10_050)
+})
+
+test.each([{ loop: undefined }, { loop: [4, 5] as [number, number] }])('the song starts right on the beat after a count-in, loop $loop', ({ loop }) => {
+  let position = 0
+  const samples = record({ bpm: 120, speed: 0.6, seconds: 12, countIn: true, ...(loop && { loop }), onEnd: player => (position = player.timePosition) })
+  const intervals = intervalsMs(findClicks(samples, SAMPLE_RATE), SAMPLE_RATE)
+  const beat = 500 / 0.6
+  expect(intervals.length).toBeGreaterThan(12)
+  expect(Math.max(...intervals.map(interval => Math.abs(interval - beat)))).toBeLessThan(3)
+  // 12 s minus a count-in of 4 beats, from where the song started.
+  const heard = 12_000 - 4 * beat
+  const start = loop ? 8000 / 0.6 : 0
+  const expected = start + (loop ? heard % (8 * beat) : heard)
+  expect(Math.abs(position - expected)).toBeLessThan(80)
+})
+
+test('seeking just before a pass ends keeps the trainer in step with the sound', () => {
+  let passes = 0
+  record({
+    bpm: 120, speed: 1, loop: [4, 4], passSpeeds: [1, 1.2, 1.5], seconds: 2.5, onPass: () => passes++,
+    during: { second: 1.98, run: player => (player.tickPosition = player.playbackRange!.startTick) },
+  })
+  expect(passes).toBe(1)
+})
+
+test('the whole song includes its repeats', () => {
+  const settings = new Settings()
+  const reader = new importer.AlphaTexImporter()
+  reader.initFromString('\\ro r.1 | r.1 | r.1 | \\rc 2 r.1 |', settings)
+  const score = reader.readScore()
+  const generator = new midi.MidiFileGenerator(score, settings, new midi.AlphaSynthMidiFileHandler(new midi.MidiFile()))
+  generator.generate()
+  expect(wholeSong(generator.tickLookup)).toEqual({ startTick: 0, endTick: 8 * 3840 })
 })

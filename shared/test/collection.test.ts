@@ -32,7 +32,7 @@ describe('parseCollection', () => {
 })
 
 describe('isSafePath', () => {
-  test.each(['../a.atex', 'a/../b.atex', '/a.atex', 'a//b.atex', 'a\\b.atex', './a.atex', 'http://x/a.atex', '', 'a\0.atex'])(
+  test.each(['../a.atex', 'a/../b.atex', '/a.atex', 'a//b.atex', 'a\\b.atex', './a.atex', 'http://x/a.atex', '', 'a\0.atex', 'a\ud800.atex'])(
     'rejects %j',
     path => expect(isSafePath(path)).toBe(false),
   )

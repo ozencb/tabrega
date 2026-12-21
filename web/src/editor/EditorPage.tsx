@@ -20,12 +20,13 @@ const PARSE_DELAY_MS = 300
 export function EditorPage() {
   const id = Number(useParams().id)
   const details = useQuery({ queryKey: ['song', id], queryFn: () => api.song(id), staleTime: 0 })
-  const file = useQuery({ queryKey: ['song-file', id], queryFn: () => api.songFile(id), staleTime: 0, gcTime: 0 })
+  const file = useQuery({ queryKey: ['editor-file', id], queryFn: () => api.songFile(id), staleTime: Infinity, gcTime: 0 })
   const content = useMemo(() => file.data && readSongText(file.data.bytes), [file.data])
   const song = details.data?.song
   const problem = details.error ?? file.error
 
-  if (song?.editable && file.data && content && !file.isFetching) {
+  // A new load replaces the text, so it happens only when the page opens or the user asks for it.
+  if (song?.editable && file.data && content) {
     return <Editor key={`${id}-${file.dataUpdatedAt}`} song={song} content={content} hash={file.data.hash} reload={() => void file.refetch()} />
   }
   const reason =

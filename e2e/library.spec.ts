@@ -85,3 +85,26 @@ test('the theme can be switched and is remembered', async ({ page, app }) => {
   await page.reload()
   expect(await background()).toBe('rgb(26, 32, 39)')
 })
+
+test('a favorite set while the list reloads is not undone', async ({ page, app, isPhone }) => {
+  await app.add('a.atex', tex('First'))
+  await page.goto(app.url)
+  await expect(songs(page)).toHaveCount(1)
+  await page.waitForLoadState('networkidle')
+  let reloading = false
+  await page.route(/\/api\/songs$/, async route => {
+    const response = await route.fetch()
+    reloading = true
+    await new Promise(resolve => setTimeout(resolve, 600))
+    await route.fulfill({ response }).catch(() => {})
+  })
+  await openSidebar(page, isPhone)
+  await page.getByRole('button', { name: 'Options for My library' }).click()
+  await page.getByRole('menuitem', { name: 'Rescan' }).click()
+  if (isPhone) await page.keyboard.press('Escape')
+  await expect.poll(() => reloading).toBe(true)
+  const heart = page.getByRole('button', { name: 'Favorite First' })
+  await heart.click()
+  await page.waitForTimeout(1600)
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
+})

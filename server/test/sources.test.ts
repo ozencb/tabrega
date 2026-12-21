@@ -174,3 +174,14 @@ test('linking the same collection twice is reported', async () => {
   const again = await env.call('POST', '/api/sources', { url: `${site.url}/tabs/collection.json` })
   expect(again.status).toBe(409)
 })
+
+test('a source that failed is tried again the next time, not a day later', async () => {
+  const { env, site, source, songs } = await linked()
+  const good = site.songs
+  site.setIndex('x' as never)
+  await env.call('POST', `/api/sources/${source.id}/refresh`)
+  expect((await songs())[0]?.unavailable).toBe('source-unreachable')
+  site.setIndex(good)
+  await env.call('POST', '/api/sources/refresh-stale')
+  expect((await songs())[0]?.unavailable).toBeNull()
+})

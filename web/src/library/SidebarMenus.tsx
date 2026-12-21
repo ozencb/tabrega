@@ -77,7 +77,11 @@ export function SourceMenu({ source }: { source: Source }) {
   const toast = useToast()
   const navigate = useNavigate()
   const [removing, setRemoving] = useState(false)
-  const rescan = useChange(api.rescan, ({ added, moved, missing }) => toast(`Rescan finished: ${added} added, ${moved} moved, ${missing} missing.`))
+  const rescan = useChange(api.rescan, ({ added, moved, missing, unreadable }) =>
+    toast(
+      `Rescan finished: ${added} added, ${moved} moved, ${missing} missing.${unreadable.length ? ` Could not open ${unreadable.slice(0, 3).join(', ')}${unreadable.length > 3 ? ` and ${unreadable.length - 3} more` : ''}.` : ''}`,
+    ),
+  )
   const refresh = useChange(api.refreshSource, result => toast(result.source.error ?? `${result.source.name} is up to date.`))
   const remove = useChange(api.removeSource, () => void navigate('/'))
   if (source.kind === 'files') return null

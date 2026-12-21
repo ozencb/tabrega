@@ -55,7 +55,12 @@ function useBackgroundRefresh(): boolean {
   useEffect(() => {
     if (checkedStaleSources) return
     checkedStaleSources = true
-    api.refreshStale().then(() => refreshLibrary(client), () => {})
+    api.refreshStale().then(
+      ({ refreshed }) => {
+        if (refreshed) void refreshLibrary(client)
+      },
+      () => {},
+    )
   }, [client])
 
   return scanning

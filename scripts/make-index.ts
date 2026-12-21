@@ -22,8 +22,8 @@ export async function makeIndex(folder: string, name?: string): Promise<{ songs:
   const kept = new Map(existing?.songs.map(song => [song.path, song]))
 
   const songs: CollectionSong[] = []
-  const unreadable: string[] = []
-  const paths = (await findFiles(root)).map(found => found.path).filter(isSafePath)
+  const { files, unreadable } = await findFiles(root)
+  const paths = files.map(found => found.path).filter(isSafePath)
   for (const path of paths.sort()) {
     const meta = await readMetadata(await readFile(join(root, path)))
     if (!meta) unreadable.push(path)
