@@ -1,4 +1,5 @@
 import { importer, Logger, LogLevel, Settings } from '@coderline/alphatab'
+import { isSongText } from '@tabrega/shared/formats'
 import { parentPort } from 'node:worker_threads'
 import type { Metadata } from './metadata.ts'
 
@@ -8,6 +9,7 @@ Logger.logLevel = LogLevel.None
 const clean = (value: string) => value.replace(/\s+/g, ' ').trim()
 
 function read(bytes: Uint8Array): Metadata | null {
+  if (!isSongText(bytes)) return null
   try {
     const score = importer.ScoreLoader.loadScoreFromBytes(bytes, new Settings())
     return {

@@ -24,8 +24,8 @@ export function setup(overrides: Partial<Config> = {}) {
     return app.request(path, {
       method,
       headers: {
-        host: 'tabs.test',
-        origin: 'http://tabs.test',
+        host: 'tabs.local',
+        origin: 'http://tabs.local',
         ...(body !== undefined && !isForm ? { 'content-type': 'application/json' } : {}),
         ...headers,
       },

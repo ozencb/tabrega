@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { createApp } from './app.ts'
 import type { Config } from './context.ts'
 import { openDb } from './db.ts'
+import { scanLibrary } from './library.ts'
 
 const webDir = fileURLToPath(new URL('../../web/dist', import.meta.url))
 
@@ -27,17 +28,16 @@ try {
 }
 
 const db = openDb(join(config.dataDir, 'app.db'))
-const app = createApp({ db, config })
+const ctx = { db, config }
+const app = createApp(ctx)
 const server = serve({ fetch: app.fetch, port: config.port }, info => {
   console.log(`Tabrega is running at http://localhost:${info.port}`)
+  scanLibrary(ctx).catch(error => console.error('Could not scan the library.', error))
 })
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
-    server.close(() => {
-      db.close()
-      process.exit(0)
-    })
+    server.close(() => process.exit(0))
     if ('closeAllConnections' in server) server.closeAllConnections()
   })
 }

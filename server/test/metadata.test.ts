@@ -1,3 +1,4 @@
+import { exporter, importer, Settings } from '@coderline/alphatab'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -31,4 +32,12 @@ test('a stuck file times out and does not block the next one', async () => {
   const [stuck, next] = await Promise.all([read(new Uint8Array([0])), read(new Uint8Array([1]))])
   expect(stuck).toBeNull()
   expect(next).toMatchObject({ title: 'ok' })
+})
+
+test('never unpacks archives, whatever they are called', async () => {
+  const settings = new Settings()
+  const score = importer.ScoreLoader.loadScoreFromBytes(fixture('ode-to-joy.atex'), settings)
+  const zip = new exporter.Gp7Exporter().export(score, settings)
+  expect(importer.ScoreLoader.loadScoreFromBytes(zip, settings).title).toBe('Ode to Joy')
+  expect(await readMetadata(zip)).toBeNull()
 })

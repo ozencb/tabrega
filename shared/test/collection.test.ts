@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { CollectionError, isSafePath, parseCollection } from '../src/collection.ts'
 import { DEFAULT_PLAYER_STATE, playerStateSchema } from '../src/api.ts'
-import { songExtension } from '../src/formats.ts'
+import { isSongText, songExtension } from '../src/formats.ts'
 
 const song = { path: 'a/b.atex', title: 'B' }
 const base = { format: 'tabrega-collection', version: 1, name: 'N', songs: [song] }
@@ -47,4 +47,11 @@ test('player state limits speed', () => {
   expect(playerStateSchema.safeParse(DEFAULT_PLAYER_STATE).success).toBe(true)
   expect(playerStateSchema.safeParse({ ...DEFAULT_PLAYER_STATE, speed: 500 }).success).toBe(false)
   expect(playerStateSchema.safeParse({ ...DEFAULT_PLAYER_STATE, loop: { startBar: 3, endBar: 2 } }).success).toBe(false)
+})
+
+test('isSongText accepts text and refuses archives and binary data', () => {
+  const bytes = (value: string) => new TextEncoder().encode(value)
+  expect(isSongText(bytes('\\title "Işık"\n0.1.4 |'))).toBe(true)
+  expect(isSongText(bytes(''))).toBe(true)
+  for (const value of ['PK\x03\x04abc', 'BCFZabcd', 'BCFSabcd', 'ab\0c']) expect([value, isSongText(bytes(value))]).toEqual([value, false])
 })

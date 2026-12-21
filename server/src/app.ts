@@ -2,7 +2,9 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import type { ApiError } from '@tabrega/shared/api'
 import { Hono } from 'hono'
 import { compress } from 'hono/compress'
+import { isIP } from 'node:net'
 import { HttpError, type Context } from './context.ts'
+import { apiRoutes } from './routes.ts'
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -16,6 +18,19 @@ const CONTENT_SECURITY_POLICY = [
 ].join('; ')
 
 const apiError = (code: string, message: string): ApiError => ({ error: { code, message } })
+
+const LOCAL_NAME = /(^[^.]+|\.(localhost|local|lan|internal|home\.arpa))$/
+
+/**
+ * A hostile site can point its own domain at this server and then pass any
+ * origin check. It cannot do that with IP addresses or local-only names.
+ */
+function isAllowedHost(host: string | undefined, publicOrigin: string | null): boolean {
+  if (!host || !URL.canParse(`http://${host}`)) return false
+  if (publicOrigin && host === new URL(publicOrigin).host) return true
+  const name = new URL(`http://${host}`).hostname
+  return isIP(name.replace(/^\[|\]$/g, '')) !== 0 || LOCAL_NAME.test(name)
+}
 
 function isAllowedOrigin(origin: string | undefined, host: string | undefined, publicOrigin: string | null): boolean {
   if (!origin || !URL.canParse(origin)) return false
@@ -33,6 +48,12 @@ export function createApp(ctx: Context): Hono {
     c.res.headers.set('Referrer-Policy', 'no-referrer')
     c.res.headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY)
   })
+  app.use(async (c, next) => {
+    if (!isAllowedHost(c.req.header('host'), config.publicOrigin)) {
+      return c.json(apiError('bad-host', 'Tabrega does not know this address. Set PUBLIC_ORIGIN to the address you use, such as https://tabs.example.com.'), 403)
+    }
+    await next()
+  })
   // There is no login, so this is what stops other websites from changing the library.
   app.use(async (c, next) => {
     const reads = c.req.method === 'GET' || c.req.method === 'HEAD'
@@ -41,6 +62,8 @@ export function createApp(ctx: Context): Hono {
     }
     await next()
   })
+
+  app.route('/api', apiRoutes(ctx))
 
   if (config.webDir) {
     const root = config.webDir
