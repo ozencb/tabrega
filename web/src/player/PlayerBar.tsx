@@ -16,6 +16,8 @@ interface Props {
   onPanel(panel: Panel): void
   onLoop(): void
   onClick(): void
+  /** The editor has its own controls for tracks, and no trainer. */
+  compact?: boolean
 }
 
 export function describeLoop(loop: PlayerState['loop']): string {
@@ -23,7 +25,7 @@ export function describeLoop(loop: PlayerState['loop']): string {
   return loop.startBar === loop.endBar ? `Bar ${loop.startBar + 1}` : `${loop.startBar + 1} to ${loop.endBar + 1}`
 }
 
-export function PlayerBar({ state, speed, training, ready, playing, panel, onPlay, onPanel, onLoop, onClick }: Props) {
+export function PlayerBar({ state, speed, training, ready, playing, panel, onPlay, onPanel, onLoop, onClick, compact }: Props) {
   const button = (icon: IconName, label: string, text: ReactNode, props: object, run: () => void) => (
     <button type="button" className="button" aria-label={label} disabled={!ready} onClick={run} {...props}>
       <Icon name={icon} />
@@ -37,9 +39,9 @@ export function PlayerBar({ state, speed, training, ready, playing, panel, onPla
       </button>
       {button('speed', `Speed ${speed}%`, `${speed}%`, { 'aria-expanded': panel === 'speed' }, () => onPanel('speed'))}
       {button('loop', state.loop ? `Stop looping ${describeLoop(state.loop)}` : 'Loop', describeLoop(state.loop), { 'aria-pressed': state.loop !== null }, onLoop)}
-      {button('trainer', 'Trainer', 'Trainer', { 'aria-expanded': panel === 'trainer', className: training ? 'button training' : 'button' }, () => onPanel('trainer'))}
+      {!compact && button('trainer', 'Trainer', 'Trainer', { 'aria-expanded': panel === 'trainer', className: training ? 'button training' : 'button' }, () => onPanel('trainer'))}
       {button('click', 'Metronome', 'Click', { 'aria-pressed': state.click }, onClick)}
-      {button('tracks', 'Tracks', 'Tracks', { 'aria-expanded': panel === 'tracks' }, () => onPanel('tracks'))}
+      {!compact && button('tracks', 'Tracks', 'Tracks', { 'aria-expanded': panel === 'tracks' }, () => onPanel('tracks'))}
     </div>
   )
 }

@@ -12,9 +12,7 @@ A free, open source, self-hosted web app for playing, practicing and collecting 
 - **Speed trainer:** repeats a passage and speeds up as you go
 - **Library:** upload songs and keep them as plain files on your own server, with search, favorites and setlists
 - **Linked collections:** paste a link to a song or a collection hosted elsewhere, then play it or save a copy
-- **Text editing:** fix a song as text and see the score update live
-
-A full in-browser score editor is planned for later.
+- **Editor:** click the tab and type frets, or edit the song as text. Both views stay in step, and you can play from any beat
 
 ## Quick start
 

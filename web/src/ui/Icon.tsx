@@ -17,6 +17,8 @@ const PATHS = {
   edit: 'M4 20l1-5L16 4l4 4L9 19z',
   more: 'M5 12v.1M12 12v.1M19 12v.1',
   theme: 'M12 4a8 8 0 100 16zM12 4a8 8 0 010 16',
+  undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-3',
+  redo: 'M16 5l4 4-4 4M20 9H10a5 5 0 000 10h3',
   drag: 'M9 6v.1M15 6v.1M9 12v.1M15 12v.1M9 18v.1M15 18v.1',
 }
 

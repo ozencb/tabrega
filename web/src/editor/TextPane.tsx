@@ -1,8 +1,8 @@
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
+import { defaultKeymap, history, historyKeymap, isolateHistory, redo, redoDepth, undo, undoDepth } from '@codemirror/commands'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { EditorState } from '@codemirror/state'
 import { EditorView, highlightActiveLine, keymap, lineNumbers } from '@codemirror/view'
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from 'react'
 import type { TextError } from '../player/parse-song.ts'
 
 const theme = EditorView.theme({
@@ -17,18 +17,54 @@ const theme = EditorView.theme({
   '.cm-tooltip': { backgroundColor: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)' },
 })
 
+export interface TextChange {
+  text: string
+  /** Typed by hand, so more is probably coming. */
+  typed: boolean
+  canUndo: boolean
+  canRedo: boolean
+}
+
+export interface TextHandle {
+  /** Changes only the part that differs, as one step to undo. */
+  replace(text: string): void
+  undo(): void
+  redo(): void
+}
+
 interface Props {
+  ref: Ref<TextHandle>
   initial: string
   errors: TextError[]
-  onChange(text: string): void
+  visible: boolean
+  onChange(change: TextChange): void
   onSave(): void
 }
 
-export function TextPane({ initial, errors, onChange, onSave }: Props) {
+function difference(before: string, after: string) {
+  let from = 0
+  while (from < before.length && from < after.length && before[from] === after[from]) from++
+  let end = 0
+  while (end < before.length - from && end < after.length - from && before.at(-1 - end) === after.at(-1 - end)) end++
+  return { from, to: before.length - end, insert: after.slice(from, after.length - end) }
+}
+
+/** Holds the song's text and its undo history, also while it is hidden. */
+export function TextPane({ ref, initial, errors, visible, onChange, onSave }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView>(null)
   const changed = useEffectEvent(onChange)
   const save = useEffectEvent(onSave)
+
+  useImperativeHandle(ref, () => ({
+    replace(text) {
+      const editor = view.current
+      if (!editor) return
+      editor.dispatch({ changes: difference(editor.state.doc.toString(), text), annotations: isolateHistory.of('full') })
+    },
+    undo: () => void (view.current && undo(view.current)),
+    redo: () => void (view.current && redo(view.current)),
+  }))
 
   useEffect(() => {
     const editor = new EditorView({
@@ -43,16 +79,25 @@ export function TextPane({ initial, errors, onChange, onSave }: Props) {
           keymap.of([{ key: 'Mod-s', preventDefault: true, run: () => (save(), true) }, ...historyKeymap, ...defaultKeymap]),
           EditorView.contentAttributes.of({ 'aria-label': 'Song text', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off' }),
           EditorView.updateListener.of(update => {
-            if (update.docChanged) changed(update.state.doc.toString())
+            if (!update.docChanged) return
+            changed({
+              text: update.state.doc.toString(),
+              typed: update.transactions.some(step => step.isUserEvent('input') || step.isUserEvent('delete')),
+              canUndo: undoDepth(update.state) > 0,
+              canRedo: redoDepth(update.state) > 0,
+            })
           }),
           theme,
         ],
       }),
     })
     view.current = editor
-    editor.focus()
     return () => editor.destroy()
   }, [initial])
+
+  useEffect(() => {
+    if (visible) view.current?.focus()
+  }, [visible])
 
   useEffect(() => {
     const editor = view.current

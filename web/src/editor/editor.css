@@ -1,14 +1,44 @@
 .split { flex: 1; min-height: 0; display: flex; }
-.split .source { display: flex; flex-direction: column; width: 42%; min-width: 0; border-right: 1px solid var(--line); }
-.split .score-sheet { flex: 1; min-width: 0; }
+.split .source { display: flex; flex-direction: column; width: 38%; min-width: 0; border-right: 1px solid var(--line); }
+.split.no-text .source { display: none; }
+.score-side { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .text-pane { flex: 1; min-height: 0; overflow: hidden; }
 .text-pane > div { height: 100%; }
 .problems { min-height: 44px; max-height: 30%; overflow: auto; padding: 11px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
 .problems.bad { color: var(--ink); box-shadow: inset 4px 0 var(--danger); }
-.track-select { height: 40px; max-width: 160px; padding: 0 8px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); font: inherit; color: inherit; }
+.toggle[aria-pressed='true'] { background: var(--soft); color: var(--accent); font-weight: 600; }
 
+.editor-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.track-select, .field select { height: 40px; min-width: 0; padding: 0 8px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); font: inherit; color: inherit; }
+.track-select { max-width: 180px; }
+.bar-problem { color: var(--danger); font-weight: 600; }
+.paused { display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--soft); box-shadow: inset 4px 0 var(--danger); }
+
+.editor-tools { border-top: 1px solid var(--line); }
+.editor-tools [role='toolbar'] { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 8px 16px; }
+.editor-tools [role='toolbar'] [role='group'] { display: flex; flex-wrap: wrap; gap: 2px; }
+.editor-tools .button { height: 36px; min-width: 36px; padding: 0 9px; font-size: 14px; }
+.editor-tools [aria-pressed='true'] { background: var(--soft); color: var(--accent); font-weight: 700; }
+.fret-pad { display: none; }
+
+.song-settings h3 { margin: 6px 0 10px; font-size: 16px; }
+.field-row { display: flex; gap: 10px; }
+.field-row > * { flex: 1; min-width: 0; }
+.field select { width: 100%; height: 42px; background: var(--bg); }
+.track-settings { margin-bottom: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.track-settings .field { margin-bottom: 10px; }
+.song-settings + .actions { margin-top: 16px; }
+
+@media (pointer: coarse), (max-width: 699px) {
+  .fret-pad { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; padding: 0 8px 8px; }
+  .editor-tools .fret-pad .button { min-width: 0; height: 42px; padding: 0; background: var(--paper); border: 1px solid var(--line); }
+}
 @media (max-width: 699px) {
   .split { flex-direction: column; }
-  .split .source { width: auto; height: 46%; border-right: 0; border-bottom: 1px solid var(--line); }
-  .track-select { max-width: 96px; }
+  .split .source { width: auto; height: 32%; border-right: 0; border-bottom: 1px solid var(--line); }
+  .editor-status { padding: 6px 8px; }
+  .track-select { max-width: 110px; }
+  .editor-tools [role='toolbar'] { flex-wrap: nowrap; gap: 14px; padding: 6px 8px; overflow-x: auto; }
+  .editor-tools [role='toolbar'] [role='group'] { flex-wrap: nowrap; }
+  .editor-tools [role='toolbar'] .button { height: 42px; }
 }

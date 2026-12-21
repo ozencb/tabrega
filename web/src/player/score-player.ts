@@ -1,4 +1,4 @@
-import { AlphaTabApi, PlayerMode, ScrollMode, StaveProfile, model } from '@coderline/alphatab'
+import { AlphaTabApi, PlayerMode, ScrollMode, StaveProfile, model, type rendering } from '@coderline/alphatab'
 import type { PlayerState } from '@tabrega/shared/api'
 import { onThemeChange } from '../theme.ts'
 import { barRange, exactRange, wholeSong, type BarRange } from './loop.ts'
@@ -9,11 +9,23 @@ const TAP_SLOP = 8
 const NOTE_BAND_WIDTH = 18
 const STAFFS = { tab: StaveProfile.Tab, notes: StaveProfile.Score, both: StaveProfile.ScoreTab }
 
+/** A place in the score. Strings count from 1, the highest. */
+export interface Place {
+  track: number
+  staff: number
+  bar: number
+  voice: number
+  beat: number
+  string: number
+}
+
 export interface ScorePlayerEvents {
   ready: () => void
   playing: (playing: boolean) => void
   loop: (range: BarRange) => void
   passFinished: () => void
+  /** A click on the score. The string is known only on tab. */
+  pick: (beat: model.Beat, string: number | null) => void
   error: (message: string) => void
 }
 
@@ -51,11 +63,16 @@ export class ScorePlayer {
   private readonly host: HTMLElement
   private readonly loopBands = document.createElement('div')
   private readonly noteBand = document.createElement('div')
+  private readonly editCell = document.createElement('div')
+  private readonly badBars = document.createElement('div')
+  private place: Place | null = null
+  private markedBars: number[] = []
   private readonly listeners: { [E in keyof ScorePlayerEvents]: Set<ScorePlayerEvents[E]> } = {
     ready: new Set(),
     playing: new Set(),
     loop: new Set(),
     passFinished: new Set(),
+    pick: new Set(),
     error: new Set(),
   }
   private readonly cleanup: (() => void)[] = []
@@ -73,6 +90,8 @@ export class ScorePlayer {
     this.host = host
     this.loopBands.className = 'loop-bands'
     this.noteBand.className = 'note-band'
+    this.editCell.className = 'edit-cell'
+    this.badBars.className = 'bad-bars'
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     this.api = new AlphaTabApi(host, {
       core: { fontDirectory: '/font/' },
@@ -113,6 +132,8 @@ export class ScorePlayer {
     this.api.postRenderFinished.on(() => {
       this.showLoop()
       this.showNote(this.api.tickPosition)
+      this.showPlace(this.place)
+      this.markBars(this.markedBars)
     })
     this.api.playerPositionChanged.on(event => this.showNote(event.currentTick))
     this.api.error.on(error => this.emit('error', error.message))
@@ -152,6 +173,60 @@ export class ScorePlayer {
 
   pause(): void {
     this.api.pause()
+  }
+
+  /** Starts at a beat, or as close to it as the loop allows. */
+  playFrom(place: Place): void {
+    const beat = this.beatAt(place)
+    if (beat && this.api.tickCache) this.seek(this.api.tickCache.getBeatStart(beat))
+    this.api.play()
+  }
+
+  /** Outlines a string of a beat for editing, or the whole beat where there is no tab. */
+  showPlace(place: Place | null): void {
+    this.place = place
+    const beat = place && this.beatAt(place)
+    const staves = place ? this.staffBounds(place.bar, place.staff) : []
+    const bar = staves.at(-1)
+    const x = beat && bar?.beats.find(bounds => bounds.beat === beat)?.onNotesX
+    if (!place || !beat || !bar || typeof x !== 'number') {
+      this.editCell.remove()
+      return
+    }
+    const { y, h } = bar.visualBounds
+    const strings = this.hasTab(beat.voice.bar.staff) ? beat.voice.bar.staff.tuning.length : 0
+    const gap = strings > 1 ? h / (strings - 1) : h
+    const width = 22
+    Object.assign(this.editCell.style, {
+      width: `${width}px`,
+      height: `${strings ? gap : h + 24}px`,
+      transform: `translate(${x - width / 2}px, ${strings ? y + (place.string - 1.5) * gap : y - 12}px)`,
+    })
+    if (this.editCell.parentElement !== this.host) this.host.append(this.editCell)
+  }
+
+  revealPlace(): void {
+    this.editCell.scrollIntoView({ block: 'nearest' })
+  }
+
+  /** Tints bars that are too long or too short. */
+  markBars(bars: number[]): void {
+    this.markedBars = bars
+    this.badBars.replaceChildren(...this.barBlocks(index => bars.includes(index)))
+    if (this.badBars.parentElement !== this.host) this.host.prepend(this.badBars)
+  }
+
+  private beatAt({ track, staff, bar, voice, beat }: Place): model.Beat | undefined {
+    return this.api.score?.tracks[track]?.staves[staff]?.bars[bar]?.voices[voice]?.beats[beat]
+  }
+
+  private staffBounds(bar: number, staff: number): rendering.BarBounds[] {
+    const master = this.api.boundsLookup?.staffSystems.flatMap(system => system.bars).find(bounds => bounds.index === bar)
+    return master?.bars.filter(bounds => bounds.beats[0]?.beat.voice.bar.staff.index === staff) ?? []
+  }
+
+  private hasTab(staff: model.Staff): boolean {
+    return staff.isStringed && !staff.isPercussion && this.staff !== 'notes'
   }
 
   get currentBar(): number {
@@ -277,26 +352,33 @@ export class ScorePlayer {
 
   /** Draws the loop itself, because alphaTab shows nothing for a bar with a single note. */
   private showLoop(range: BarRange | null = this.loop): void {
-    const blocks = (range ? (this.api.boundsLookup?.staffSystems ?? []) : []).flatMap(system => {
-      const bars = system.bars.filter(bar => bar.index >= range!.startBar && bar.index <= range!.endBar)
-      const [first, last] = [bars[0]?.realBounds, bars.at(-1)?.realBounds]
-      if (!first || !last) return []
-      const block = document.createElement('div')
-      Object.assign(block.style, {
-        left: `${first.x}px`,
-        top: `${first.y}px`,
-        width: `${last.x + last.w - first.x}px`,
-        height: `${first.h}px`,
-      })
-      return [block]
-    })
-    this.loopBands.replaceChildren(...blocks)
+    this.loopBands.replaceChildren(...(range ? this.barBlocks(index => index >= range.startBar && index <= range.endBar) : []))
     if (this.loopBands.parentElement !== this.host) this.host.prepend(this.loopBands)
+  }
+
+  /** Boxes over the chosen bars, joined where they are next to each other. */
+  private barBlocks(isChosen: (bar: number) => boolean): HTMLElement[] {
+    return (this.api.boundsLookup?.staffSystems ?? []).flatMap(system => {
+      const runs: { x: number; y: number; end: number; h: number }[] = []
+      let joined = false
+      for (const { index, realBounds } of system.bars) {
+        const chosen = isChosen(index)
+        const last = runs.at(-1)
+        if (chosen && joined && last) last.end = realBounds.x + realBounds.w
+        else if (chosen) runs.push({ x: realBounds.x, y: realBounds.y, end: realBounds.x + realBounds.w, h: realBounds.h })
+        joined = chosen
+      }
+      return runs.map(run => {
+        const block = document.createElement('div')
+        Object.assign(block.style, { left: `${run.x}px`, top: `${run.y}px`, width: `${run.end - run.x}px`, height: `${run.h}px` })
+        return block
+      })
+    })
   }
 
   /** Drag to loop with a mouse. With touch, dragging scrolls, so hold first. A click or tap moves the cursor. */
   private listenForSelection(host: HTMLElement): () => void {
-    let start: { bar: number; tick: number; x: number; y: number } | null = null
+    let start: { beat: model.Beat; bar: number; tick: number; x: number; y: number } | null = null
     let end = 0
     let selecting = false
     let hold = 0
@@ -314,7 +396,7 @@ export class ScorePlayer {
       const beat = event.button === 0 && beatAt(event)
       if (!beat) return
       const { bar } = beat.voice
-      start = { bar: bar.index, tick: this.api.tickCache?.getBeatStart(beat) ?? 0, x: event.clientX, y: event.clientY }
+      start = { beat, bar: bar.index, tick: this.api.tickCache?.getBeatStart(beat) ?? 0, x: event.clientX, y: event.clientY }
       end = bar.index
       if (event.pointerType === 'touch') {
         hold = window.setTimeout(() => {
@@ -338,7 +420,7 @@ export class ScorePlayer {
     }
     const up = (event: PointerEvent) => {
       if (!start) return
-      const { bar, tick } = start
+      const { bar, tick, beat } = start
       const wasSelecting = selecting
       reset()
       if (wasSelecting && (event.pointerType === 'touch' || bar !== end)) {
@@ -346,6 +428,7 @@ export class ScorePlayer {
       } else {
         this.showLoop()
         this.seek(tick)
+        this.emit('pick', beat, this.stringAt(beat, event.clientY - host.getBoundingClientRect().top))
       }
     }
     const cancel = () => {
@@ -368,6 +451,15 @@ export class ScorePlayer {
       removeEventListener('pointerup', up)
       removeEventListener('pointercancel', cancel)
     }
+  }
+
+  private stringAt(beat: model.Beat, y: number): number | null {
+    const { staff, index } = beat.voice.bar
+    const bounds = this.staffBounds(index, staff.index).at(-1)?.visualBounds
+    const strings = staff.tuning.length
+    if (!bounds || !this.hasTab(staff) || strings < 2) return null
+    const string = Math.round(((y - bounds.y) / bounds.h) * (strings - 1)) + 1
+    return string >= 0 && string <= strings + 1 ? Math.min(Math.max(string, 1), strings) : null
   }
 
   private seek(tick: number): void {

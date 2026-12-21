@@ -3,8 +3,10 @@
 .score { isolation: isolate; max-width: 1180px; margin: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .score .at-cursors { visibility: hidden; }
 .note-band { position: absolute; top: 0; left: 0; z-index: -1; background: var(--accent); opacity: 0.32; border-radius: 3px; pointer-events: none; }
-.loop-bands { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.loop-bands, .bad-bars { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .loop-bands div { position: absolute; background: var(--accent); opacity: 0.16; }
+.bad-bars div { position: absolute; background: var(--danger); opacity: 0.1; }
+.edit-cell { position: absolute; top: 0; left: 0; border: 2px solid var(--accent); border-radius: 4px; pointer-events: none; }
 
 .player-bar { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 14px; padding-bottom: max(9px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .player-bar .button { height: 46px; padding: 0 13px; }
