@@ -19,6 +19,13 @@ const CONTENT_SECURITY_POLICY = [
 
 const apiError = (code: string, message: string): ApiError => ({ error: { code, message } })
 
+function cacheControl(path: string): string {
+  if (path.startsWith('/assets/')) return 'public, max-age=31536000, immutable'
+  // These come from a pinned alphaTab version, and the sound file alone is over 1 MB.
+  if (/^\/(font|soundfont)\//.test(path)) return 'public, max-age=604800'
+  return 'no-cache'
+}
+
 const LOCAL_NAME = /(^[^.]+|\.(localhost|local|lan|internal|home\.arpa))$/
 
 /**
@@ -71,8 +78,7 @@ export function createApp(ctx: Context): Hono {
     app.use(async (c, next) => {
       await next()
       if (c.res.status !== 200 || c.req.path.startsWith('/api/')) return
-      const hashed = c.req.path.startsWith('/assets/')
-      c.res.headers.set('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : 'no-cache')
+      c.res.headers.set('Cache-Control', cacheControl(c.req.path))
     })
     app.get('*', async (c, next) => {
       if (c.req.path.startsWith('/api/')) return next()

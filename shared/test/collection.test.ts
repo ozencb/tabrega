@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { CollectionError, isSafePath, parseCollection } from '../src/collection.ts'
-import { DEFAULT_PLAYER_STATE, playerStateSchema } from '../src/api.ts'
+import { DEFAULT_PLAYER_STATE } from '../src/api.ts'
+import { playerStateSchema } from '../src/player-state.ts'
 import { isSongText, looksLike, songExtension } from '../src/formats.ts'
 
 const song = { path: 'a/b.atex', title: 'B' }

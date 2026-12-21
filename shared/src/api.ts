@@ -1,4 +1,6 @@
-import { z } from 'zod'
+import type { PlayerState } from './player-state.ts'
+
+export type { PlayerState }
 
 export type Unavailable = 'missing-file' | 'removed-from-source' | 'source-unreachable'
 
@@ -18,23 +20,6 @@ export interface Song {
   editable: boolean
   unavailable: Unavailable | null
 }
-
-const barIndex = z.number().int().min(0)
-
-export const playerStateSchema = z.object({
-  speed: z.number().min(25).max(150),
-  loop: z
-    .object({ startBar: barIndex, endBar: barIndex })
-    .refine(loop => loop.endBar >= loop.startBar)
-    .nullable(),
-  tracks: z.array(z.object({ mute: z.boolean(), solo: z.boolean(), volume: z.number().min(0).max(100) })).max(200),
-  shownTrack: z.number().int().min(0),
-  staff: z.enum(['tab', 'notes', 'both']),
-  click: z.boolean(),
-  countIn: z.boolean(),
-})
-
-export type PlayerState = z.infer<typeof playerStateSchema>
 
 export const DEFAULT_PLAYER_STATE: PlayerState = {
   speed: 100,

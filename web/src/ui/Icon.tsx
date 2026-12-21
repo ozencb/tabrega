@@ -24,7 +24,7 @@ export type IconName = keyof typeof PATHS
 
 export function Icon({ name }: { name: IconName }) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" {...(name === 'more' || name === 'drag' ? { strokeWidth: 3 } : {})}>
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" {...(name === 'more' || name === 'drag' ? { style: { strokeWidth: 3.2 } } : {})}>
       <path d={PATHS[name]} />
     </svg>
   )

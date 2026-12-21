@@ -46,8 +46,11 @@ export const test = base.extend<{ app: TestApp; site: Site; isPhone: boolean }>(
 
     const problems: string[] = []
     page.on('pageerror', error => problems.push(`page error: ${error.message}`))
+    await page.addInitScript(() =>
+      addEventListener('securitypolicyviolation', event => console.error(`blocked by policy: ${event.violatedDirective} ${event.blockedURI}`)),
+    )
     page.on('console', message => {
-      if (/content security policy/i.test(message.text())) problems.push(message.text())
+      if (message.text().startsWith('blocked by policy')) problems.push(message.text())
     })
     page.on('request', request => {
       if (!/^(blob:|data:)/.test(request.url()) && !request.url().startsWith(url)) problems.push(`request to ${request.url()}`)

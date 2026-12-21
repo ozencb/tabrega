@@ -1,0 +1,357 @@
+import { AlphaTabApi, PlayerMode, ScrollMode, StaveProfile, ToNextBeatAnimatingCursorHandler, model, type rendering } from '@coderline/alphatab'
+import type { PlayerState } from '@tabrega/shared/api'
+import { onThemeChange } from '../theme.ts'
+import { barRange, exactRange, type BarRange } from './loop.ts'
+import type { LoopRange } from './seamless-loop.ts'
+
+const HOLD_MS = 350
+const TAP_SLOP = 8
+const STAFFS = { tab: StaveProfile.Tab, notes: StaveProfile.Score, both: StaveProfile.ScoreTab }
+
+export interface ScorePlayerEvents {
+  ready: () => void
+  playing: (playing: boolean) => void
+  loop: (range: BarRange) => void
+  passFinished: () => void
+  error: (message: string) => void
+}
+
+/** A band behind the note instead of a line across it. */
+class BandCursor extends ToNextBeatAnimatingCursorHandler {
+  override placeBeatCursor(cursor: any, beat: rendering.BeatBounds, startX: number): void {
+    const bar = beat.barBounds.masterBarBounds.visualBounds
+    cursor.transitionToX(0, startX)
+    cursor.setBounds(startX, bar.y, 5, bar.h)
+  }
+}
+
+function themeColors() {
+  const probe = document.createElement('span')
+  document.body.append(probe)
+  const color = (name: string) => {
+    probe.style.color = `var(${name})`
+    return getComputedStyle(probe).color
+  }
+  const ink = color('--ink')
+  const muted = color('--muted')
+  probe.remove()
+  return {
+    staffLineColor: muted,
+    barSeparatorColor: muted,
+    barNumberColor: muted,
+    mainGlyphColor: ink,
+    secondaryGlyphColor: muted,
+    scoreInfoColor: ink,
+  }
+}
+
+/** alphaTab prints "All Rights Reserved" under every copyright line, which is wrong for free music. */
+function hideDefaultRights(score: model.Score): void {
+  score.style ??= new model.ScoreStyle()
+  const { headerAndFooter } = score.style
+  const line = model.ScoreSubElement.CopyrightSecondLine
+  if (!headerAndFooter.has(line)) headerAndFooter.set(line, new model.HeaderFooterStyle('', false))
+}
+
+/** The only code that talks to alphaTab's player. Setters can be called at any time and apply once it is ready. */
+export class ScorePlayer {
+  private readonly api: AlphaTabApi
+  private readonly host: HTMLElement
+  private readonly loopBands = document.createElement('div')
+  private readonly listeners: { [E in keyof ScorePlayerEvents]: Set<ScorePlayerEvents[E]> } = {
+    ready: new Set(),
+    playing: new Set(),
+    loop: new Set(),
+    passFinished: new Set(),
+    error: new Set(),
+  }
+  private readonly cleanup: (() => void)[] = []
+  private ready = false
+  private midiLoaded = false
+  private loop: BarRange | null = null
+  private passSpeeds: number[] | null = null
+  private tracks: PlayerState['tracks'] = []
+  private clickOnly = false
+  private click = false
+  private shownTrack = 0
+  private staff: PlayerState['staff'] = 'both'
+
+  constructor(host: HTMLElement, scroller: HTMLElement) {
+    this.host = host
+    this.loopBands.className = 'loop-bands'
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.api = new AlphaTabApi(host, {
+      core: { fontDirectory: '/font/' },
+      display: { resources: themeColors(), scale: host.clientWidth < 600 ? 0.9 : 1.1 },
+      player: {
+        playerMode: PlayerMode.EnabledSynthesizer,
+        soundFont: '/soundfont/sonivox.sf2',
+        scrollElement: scroller,
+        scrollMode: ScrollMode.Off,
+        scrollOffsetY: -24,
+        nativeBrowserSmoothScroll: !calm,
+        ...(calm ? { scrollSpeed: 0 } : {}),
+        // Selection is handled below: alphaTab's own cuts loops short and does not work with touch.
+        enablePlaybackRangeSelection: false,
+        enableSeekToClick: false,
+      },
+    })
+    this.api.customCursorHandler = new BandCursor()
+
+    this.api.playerReady.on(() => {
+      this.ready = true
+      this.applyMix()
+      this.applyLoop()
+      this.loopBands.firstElementChild?.scrollIntoView({ block: 'nearest' })
+      this.emit('ready')
+    })
+    this.api.midiLoaded.on(() => {
+      this.midiLoaded = true
+      this.applyLoop()
+    })
+    this.api.playerStateChanged.on(event => {
+      const playing = event.state === 1
+      // Following the cursor all the time would scroll the title away as soon as a song opens.
+      this.api.settings.player.scrollMode = playing ? ScrollMode.Continuous : ScrollMode.Off
+      this.api.updateSettings()
+      this.emit('playing', playing)
+    })
+    this.api.playerFinished.on(() => this.emit('passFinished'))
+    this.api.postRenderFinished.on(() => this.showLoop())
+    this.api.error.on(error => this.emit('error', error.message))
+
+    this.cleanup.push(
+      onThemeChange(() => {
+        this.api.settings.fillFromJson({ display: { resources: themeColors() } })
+        this.api.updateSettings()
+        this.api.render()
+      }),
+      this.listenForSelection(host),
+    )
+  }
+
+  on<E extends keyof ScorePlayerEvents>(event: E, listener: ScorePlayerEvents[E]): () => void {
+    this.listeners[event].add(listener)
+    return () => this.listeners[event].delete(listener)
+  }
+
+  private emit<E extends keyof ScorePlayerEvents>(event: E, ...args: Parameters<ScorePlayerEvents[E]>): void {
+    for (const listener of this.listeners[event]) (listener as (...values: typeof args) => void)(...args)
+  }
+
+  showScore(score: model.Score): void {
+    this.midiLoaded = false
+    hideDefaultRights(score)
+    if (this.loop && this.loop.endBar >= score.masterBars.length) this.loop = null
+    this.shownTrack = Math.min(this.shownTrack, score.tracks.length - 1)
+    this.api.settings.display.staveProfile = this.profileFor(score)
+    this.api.updateSettings()
+    this.api.renderScore(score, [this.shownTrack])
+  }
+
+  playPause(): void {
+    this.api.playPause()
+  }
+
+  pause(): void {
+    this.api.pause()
+  }
+
+  get currentBar(): number {
+    const beat = this.api.tickCache?.findBeat(new Set([this.shownTrack]), this.api.tickPosition)?.beat
+    return beat?.voice.bar.index ?? 0
+  }
+
+  setSpeed(percent: number): void {
+    this.api.playbackSpeed = percent / 100
+  }
+
+  /** Repeats the loop, or the whole song without one, at a planned speed for each pass. The last speed holds. */
+  startPasses(percents: number[]): void {
+    this.passSpeeds = percents.map(percent => percent / 100)
+    this.setSpeed(percents[0] ?? 100)
+    this.applyLoop()
+    this.api.play()
+  }
+
+  stopPasses(): void {
+    this.passSpeeds = null
+    this.applyLoop()
+  }
+
+  setLoop(range: BarRange | null): void {
+    this.loop = range
+    this.applyLoop()
+  }
+
+  setClick(on: boolean): void {
+    this.click = on
+    this.applyMix()
+  }
+
+  setClickOnly(on: boolean): void {
+    this.clickOnly = on
+    this.applyMix()
+  }
+
+  setCountIn(on: boolean): void {
+    this.api.countInVolume = on ? 1 : 0
+  }
+
+  setTracks(tracks: PlayerState['tracks']): void {
+    this.tracks = tracks
+    this.applyMix()
+  }
+
+  showTrack(index: number): void {
+    this.shownTrack = index
+    this.redraw()
+  }
+
+  setStaff(staff: PlayerState['staff']): void {
+    this.staff = staff
+    this.redraw()
+  }
+
+  destroy(): void {
+    this.cleanup.forEach(run => run())
+    this.api.destroy()
+  }
+
+  private redraw(): void {
+    const { score } = this.api
+    const track = score?.tracks[this.shownTrack]
+    if (!score || !track) return
+    this.api.settings.display.staveProfile = this.profileFor(score)
+    this.api.updateSettings()
+    this.api.renderTracks([track])
+  }
+
+  /** Drums and instruments without strings have no tab, so they always show notes. */
+  private profileFor(score: model.Score): StaveProfile {
+    const hasTab = score.tracks[this.shownTrack]?.staves.some(staff => staff.isStringed && !staff.isPercussion)
+    return hasTab ? STAFFS[this.staff] : StaveProfile.Default
+  }
+
+  private applyMix(): void {
+    this.api.metronomeVolume = this.click || this.clickOnly ? 1 : 0
+    if (!this.ready) return
+    this.api.score?.tracks.forEach((track, index) => {
+      const { mute = false, solo = false, volume = 100 } = this.tracks[index] ?? {}
+      this.api.changeTrackMute([track], mute || this.clickOnly)
+      this.api.changeTrackSolo([track], solo && !this.clickOnly)
+      this.api.changeTrackVolume([track], volume / 100)
+    })
+  }
+
+  private applyLoop(): void {
+    const { score, tickCache } = this.api
+    if (!this.ready || !this.midiLoaded || !score || !tickCache) return
+    const bars = this.loop ?? (this.passSpeeds && { startBar: 0, endBar: score.masterBars.length - 1 })
+    const range: LoopRange | null = bars && exactRange(tickCache, score, bars)
+    if (range && this.passSpeeds) range.passSpeeds = this.passSpeeds
+    this.api.playbackRange = range
+    this.api.isLooping = range !== null
+    this.showLoop()
+  }
+
+  /** Draws the loop itself, because alphaTab shows nothing for a bar with a single note. */
+  private showLoop(range: BarRange | null = this.loop): void {
+    const blocks = (range ? (this.api.boundsLookup?.staffSystems ?? []) : []).flatMap(system => {
+      const bars = system.bars.filter(bar => bar.index >= range!.startBar && bar.index <= range!.endBar)
+      const [first, last] = [bars[0]?.realBounds, bars.at(-1)?.realBounds]
+      if (!first || !last) return []
+      const block = document.createElement('div')
+      Object.assign(block.style, {
+        left: `${first.x}px`,
+        top: `${first.y}px`,
+        width: `${last.x + last.w - first.x}px`,
+        height: `${first.h}px`,
+      })
+      return [block]
+    })
+    this.loopBands.replaceChildren(...blocks)
+    if (this.loopBands.parentElement !== this.host) this.host.prepend(this.loopBands)
+  }
+
+  /** Drag to loop with a mouse. With touch, dragging scrolls, so hold first. A click or tap moves the cursor. */
+  private listenForSelection(host: HTMLElement): () => void {
+    let start: { bar: number; tick: number; x: number; y: number } | null = null
+    let end = 0
+    let selecting = false
+    let hold = 0
+
+    const beatAt = (event: PointerEvent) => {
+      const box = host.getBoundingClientRect()
+      return this.api.boundsLookup?.getBeatAtPos(event.clientX - box.left, event.clientY - box.top) ?? null
+    }
+    const reset = () => {
+      clearTimeout(hold)
+      start = null
+      selecting = false
+    }
+    const down = (event: PointerEvent) => {
+      const beat = event.button === 0 && beatAt(event)
+      if (!beat) return
+      const { bar } = beat.voice
+      start = { bar: bar.index, tick: this.api.tickCache?.getBeatStart(beat) ?? 0, x: event.clientX, y: event.clientY }
+      end = bar.index
+      if (event.pointerType === 'touch') {
+        hold = window.setTimeout(() => {
+          selecting = true
+          this.showLoop(barRange(end, end))
+          navigator.vibrate?.(10)
+        }, HOLD_MS)
+      }
+    }
+    const move = (event: PointerEvent) => {
+      if (!start) return
+      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_SLOP
+      if (!selecting) {
+        if (!moved) return
+        if (event.pointerType === 'touch') return reset()
+        selecting = true
+      }
+      const beat = beatAt(event)
+      if (beat) end = beat.voice.bar.index
+      this.showLoop(barRange(start.bar, end))
+    }
+    const up = (event: PointerEvent) => {
+      if (!start) return
+      const { bar, tick } = start
+      const wasSelecting = selecting
+      reset()
+      if (wasSelecting && (event.pointerType === 'touch' || bar !== end)) {
+        this.emit('loop', barRange(bar, end))
+      } else {
+        this.showLoop()
+        this.seek(tick)
+      }
+    }
+    const cancel = () => {
+      reset()
+      this.showLoop()
+    }
+    // Scrolling must stay possible until the hold is recognized, and stop after it.
+    const touchMove = (event: TouchEvent) => selecting && event.preventDefault()
+    const menu = (event: Event) => (selecting || start) && event.preventDefault()
+
+    host.addEventListener('pointerdown', down)
+    host.addEventListener('touchmove', touchMove, { passive: false })
+    host.addEventListener('contextmenu', menu)
+    addEventListener('pointermove', move)
+    addEventListener('pointerup', up)
+    addEventListener('pointercancel', cancel)
+    return () => {
+      reset()
+      removeEventListener('pointermove', move)
+      removeEventListener('pointerup', up)
+      removeEventListener('pointercancel', cancel)
+    }
+  }
+
+  private seek(tick: number): void {
+    const range = this.api.playbackRange
+    this.api.tickPosition = range ? Math.min(Math.max(tick, range.startTick), range.endTick - 1) : tick
+  }
+}

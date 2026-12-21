@@ -1,0 +1,218 @@
+import './player.css'
+import type { model } from '@coderline/alphatab'
+import { useQuery } from '@tanstack/react-query'
+import type { PlayerState, Song } from '@tabrega/shared/api'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { api } from '../api.ts'
+import { SongMenu } from '../library/SongMenu.tsx'
+import { useChange, useFavorite, useSetlists, useSongs } from '../queries.ts'
+import { Icon } from '../ui/Icon.tsx'
+import { IconButton } from '../ui/IconButton.tsx'
+import { useToast } from '../ui/Toast.tsx'
+import { parseSong, type TextError } from './parse-song.ts'
+import { PlayerBar, type Panel } from './PlayerBar.tsx'
+import { ScorePlayer } from './score-player.ts'
+import { SpeedPanel } from './SpeedPanel.tsx'
+import { TracksPanel } from './TracksPanel.tsx'
+import { fitState, usePlayerState } from './usePlayerState.ts'
+
+export function PlayerPage() {
+  const id = Number(useParams().id)
+  const details = useQuery({ queryKey: ['song', id], queryFn: () => api.song(id), staleTime: 0 })
+  const file = useQuery({ queryKey: ['song-file', id], queryFn: () => api.songFile(id), staleTime: 0, gcTime: 0 })
+  const song = details.data?.song
+  const parsed = useMemo(() => (song && file.data ? parseSong(song.path, file.data.bytes) : null), [song?.path, file.data])
+  const problem = details.error ?? file.error
+
+  return (
+    <div className="page">
+      <PlayerHeader song={song} />
+      {problem ? (
+        <main className="notice">
+          <h2>This song could not be opened</h2>
+          <p>{problem.message}</p>
+          <button type="button" className="button primary" onClick={() => void (details.refetch(), file.refetch())}>
+            Try again
+          </button>
+        </main>
+      ) : parsed && 'errors' in parsed ? (
+        <Mistakes errors={parsed.errors} />
+      ) : parsed && details.data ? (
+        <Player key={id} song={details.data.song} saved={details.data.state} score={parsed.score} />
+      ) : (
+        <main className="score-sheet" aria-busy="true" />
+      )}
+    </div>
+  )
+}
+
+function Mistakes({ errors }: { errors: TextError[] }) {
+  return (
+    <main className="score-sheet">
+      <div className="mistakes">
+        <h2>This song has mistakes in its text</h2>
+        <ul>
+          {errors.slice(0, 20).map((error, index) => (
+            <li key={index} className="problem">
+              Line {error.line}, column {error.column}: {error.message}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </main>
+  )
+}
+
+function PlayerHeader({ song }: { song: Song | undefined }) {
+  const navigate = useNavigate()
+  const toast = useToast()
+  const favorite = useFavorite()
+  const [params] = useSearchParams()
+  const setlistId = Number(params.get('setlist'))
+  const setlist = useSetlists().data?.find(list => list.id === setlistId)
+  const songs = useSongs().data
+  const query = setlist ? `?setlist=${setlist.id}` : ''
+  const save = useChange(api.saveCopy, copy => {
+    toast(`Saved ${copy.title} to your library`)
+    void navigate(`/songs/${copy.id}${query}`, { replace: true })
+  })
+
+  // Songs that cannot be played right now are skipped.
+  const playable = setlist?.songIds.filter(id => id === song?.id || songs?.some(other => other.id === id && !other.unavailable)) ?? []
+  const position = song ? playable.indexOf(song.id) : -1
+  const go = (step: number) => void navigate(`/songs/${playable[position + step]}${query}`, { replace: true })
+
+  return (
+    <header className="topbar">
+      <Link className="button" to={`/${query}`} aria-label="Back to library" title="Back to library">
+        <Icon name="back" />
+      </Link>
+      <div className="grow">
+        <h1 className="player-title">{song?.title}</h1>
+        <small className="muted">{setlist?.name ?? song?.sourceName}</small>
+      </div>
+      {setlist && song && (
+        <>
+          <IconButton icon="back" label="Previous song" disabled={position < 1} onClick={() => go(-1)} />
+          <IconButton icon="next" label="Next song" disabled={position < 0 || position >= playable.length - 1} onClick={() => go(1)} />
+        </>
+      )}
+      {song && (
+        <>
+          {song.linked && (
+            <button type="button" className="button" aria-label="Save to my library" title="Save to my library" disabled={save.isPending} onClick={() => save.mutate(song.id)}>
+              <Icon name="save" />
+              <span className="wide-only">Save</span>
+            </button>
+          )}
+          <IconButton
+            icon="heart"
+            label="Favorite"
+            className={song.favorite ? 'active' : ''}
+            aria-pressed={song.favorite}
+            onClick={() => favorite.mutate(song)}
+          />
+          <SongMenu song={song} onDeleted={() => void navigate(`/${query}`)} />
+        </>
+      )}
+    </header>
+  )
+}
+
+interface PlayerProps {
+  song: Song
+  saved: PlayerState | null
+  score: model.Score
+}
+
+function Player({ song, saved, score }: PlayerProps) {
+  const toast = useToast()
+  const scroller = useRef<HTMLElement>(null)
+  const host = useRef<HTMLDivElement>(null)
+  const [player, setPlayer] = useState<ScorePlayer | null>(null)
+  const [ready, setReady] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [state, change] = usePlayerState(song.id, fitState(saved, { bars: score.masterBars.length, tracks: score.tracks.length }))
+
+  const onEvent = useEffectEvent((message: string) => toast(message))
+  useEffect(() => {
+    const next = new ScorePlayer(host.current!, scroller.current!)
+    next.on('ready', () => setReady(true))
+    next.on('playing', setPlaying)
+    next.on('loop', loop => change({ loop }))
+    next.on('error', onEvent)
+    setPlayer(next)
+    return () => {
+      next.destroy()
+      setPlayer(null)
+      setReady(false)
+      setPlaying(false)
+    }
+  }, [change])
+
+  useEffect(() => player?.showTrack(state.shownTrack), [player, state.shownTrack])
+  useEffect(() => player?.setStaff(state.staff), [player, state.staff])
+  useEffect(() => player?.setSpeed(state.speed), [player, state.speed])
+  useEffect(() => player?.setLoop(state.loop), [player, state.loop])
+  useEffect(() => player?.setClick(state.click), [player, state.click])
+  useEffect(() => player?.setCountIn(state.countIn), [player, state.countIn])
+  useEffect(() => player?.setTracks(state.tracks), [player, state.tracks])
+  useEffect(() => player?.showScore(score), [player, score])
+
+  function toggleLoop() {
+    if (state.loop || !player) return change({ loop: null })
+    const bar = player.currentBar
+    change({ loop: { startBar: bar, endBar: bar } })
+    toast(
+      matchMedia('(pointer: coarse)').matches
+        ? 'Looping this bar. To loop more, hold a bar on the score, then drag.'
+        : 'Looping this bar. To loop more, drag across the score.',
+    )
+  }
+
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    const target = event.target as HTMLElement
+    if (event.ctrlKey || event.metaKey || event.altKey || target.closest('dialog, [popover], input:not([type=range]):not([type=checkbox]), textarea')) return
+    if (event.key === 'Escape') setPanel(null)
+    if (!ready) return
+    if (event.code === 'Space' && !target.closest('button, a, input')) {
+      event.preventDefault()
+      player?.playPause()
+    } else if (event.key.toLowerCase() === 'l') {
+      toggleLoop()
+    }
+  })
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onKey(event)
+    addEventListener('keydown', listener)
+    return () => removeEventListener('keydown', listener)
+  }, [])
+
+  return (
+    <>
+      <main className="score-sheet" ref={scroller}>
+        <div className="score" ref={host} aria-label={`Score of ${song.title}`} role="img" />
+      </main>
+      <div className="panel-anchor">
+        {panel && (
+          <section className="panel" aria-label={panel === 'speed' ? 'Speed' : 'Tracks'}>
+            {panel === 'speed' && <SpeedPanel speed={state.speed} onChange={speed => change({ speed })} />}
+            {panel === 'tracks' && <TracksPanel names={score.tracks.map(track => track.name)} state={state} onChange={change} />}
+          </section>
+        )}
+      </div>
+      <PlayerBar
+        state={state}
+        ready={ready}
+        playing={playing}
+        panel={panel}
+        onPlay={() => player?.playPause()}
+        onPanel={next => setPanel(panel === next ? null : next)}
+        onLoop={toggleLoop}
+        onClick={() => change({ click: !state.click })}
+      />
+    </>
+  )
+}

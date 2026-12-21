@@ -27,6 +27,8 @@ function NotFound() {
 
 const router = createBrowserRouter([
   { path: '/', element: <LibraryPage /> },
+  // Loaded on demand, so the library opens without waiting for the score engine.
+  { path: '/songs/:id', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./player/PlayerPage.tsx')).PlayerPage }) },
   { path: '*', element: <NotFound /> },
 ])
 

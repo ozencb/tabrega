@@ -1,4 +1,4 @@
-import { playerStateSchema } from '@tabrega/shared/api'
+import { playerStateSchema } from '@tabrega/shared/player-state'
 import { Hono, type Context as RequestContext } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'

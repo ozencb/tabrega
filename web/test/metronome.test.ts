@@ -1,0 +1,135 @@
+import { importer, Logger, LogLevel, midi, Settings, synth } from '@coderline/alphatab'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { expect, test } from 'vitest'
+import { exactRange } from '../src/player/loop.ts'
+import { installSeamlessLoop } from '../src/player/seamless-loop.ts'
+import { findClicks, intervalsMs } from './clicks.ts'
+
+Logger.logLevel = LogLevel.Error
+installSeamlessLoop(synth.AlphaSynthBase)
+const SAMPLE_RATE = 44_100
+const LATENCY_FRAMES = 1100 // 25 ms each way
+const soundFont = new Uint8Array(readFileSync(join(dirname(createRequire(import.meta.url).resolve('@coderline/alphatab')), 'soundfont/sonivox.sf2')))
+
+function emitter() {
+  const listeners: ((value: any) => void)[] = []
+  return {
+    on: (listener: (value: any) => void) => {
+      listeners.push(listener)
+      return () => {}
+    },
+    off: () => {},
+    trigger: (value?: unknown) => listeners.forEach(listener => listener(value)),
+  }
+}
+
+const FRAMES_PER_BUFFER = 2048
+
+/**
+ * Runs alphaTab's real synthesizer against a simulated sound card. Like in the
+ * browser, messages between the two take time, and an empty buffer means silence.
+ */
+function record(options: { bpm: number; speed: number; seconds: number; loop?: [number, number]; passSpeeds?: number[]; onPass?: () => void }): Float32Array {
+  const settings = new Settings()
+  const reader = new importer.AlphaTexImporter()
+  reader.initFromString(`\\tempo ${options.bpm}\n${Array(64).fill('r.1').join(' | ')} |`, settings)
+  const score = reader.readScore()
+  const file = new midi.MidiFile()
+  const generator = new midi.MidiFileGenerator(score, settings, new midi.AlphaSynthMidiFileHandler(file))
+  generator.generate()
+
+  let now = 0
+  const mail: { due: number; deliver: () => void }[] = []
+  const send = (deliver: () => void) => mail.push({ due: now + LATENCY_FRAMES, deliver })
+  let buffer: Float32Array[] = []
+  let read = 0
+  let buffered = 0
+  let requested = 0
+  const output = {
+    sampleRate: SAMPLE_RATE,
+    ready: emitter(),
+    samplesPlayed: emitter(),
+    sampleRequest: emitter(),
+    open: () => output.ready.trigger(),
+    addSamples: (stereo: Float32Array) =>
+      send(() => {
+        requested--
+        if (stereo.length) buffer.push(stereo)
+        buffered += stereo.length / 2
+      }),
+    resetSamples: () =>
+      send(() => {
+        buffer = []
+        read = 0
+        buffered = 0
+      }),
+    play() {},
+    pause() {},
+    destroy() {},
+    activate() {},
+  }
+  const player = new synth.AlphaSynth(output as never, 500)
+  player.loadSoundFont(soundFont, false)
+  player.loadMidiFile(file)
+  player.metronomeVolume = 1
+  player.playbackSpeed = options.speed
+  player.finished.on(() => options.onPass?.())
+  if (options.loop) {
+    const range = exactRange(generator.tickLookup, score, { startBar: options.loop[0], endBar: options.loop[1] })
+    player.playbackRange = Object.assign(range, options.passSpeeds && { passSpeeds: options.passSpeeds })
+    player.isLooping = true
+  }
+  player.play()
+
+  const recorded = new Float32Array(Math.ceil(options.seconds * SAMPLE_RATE))
+  const low = Math.floor((0.5 * SAMPLE_RATE) / FRAMES_PER_BUFFER / 2)
+  while (now < recorded.length) {
+    while (mail[0] && mail[0].due <= now) mail.shift()!.deliver()
+    if (buffered / FRAMES_PER_BUFFER + requested < low) {
+      requested += low
+      for (let i = 0; i < low; i++) send(() => output.sampleRequest.trigger())
+    }
+    let played = 0
+    for (let i = 0; i < 128 && now + i < recorded.length && buffer[0]; i++) {
+      recorded[now + i] = buffer[0][read]!
+      read += 2
+      played++
+      if (read >= buffer[0].length) {
+        buffer.shift()
+        read = 0
+      }
+    }
+    buffered -= played
+    if (played) send(() => output.samplesPlayed.trigger(played))
+    now += 128
+  }
+  return recorded
+}
+
+test.each([
+  { bpm: 120, speed: 1 },
+  { bpm: 97, speed: 0.65 },
+  { bpm: 173, speed: 0.85 },
+  { bpm: 120, speed: 1, loop: [4, 5] as [number, number] },
+  { bpm: 97, speed: 0.65, loop: [4, 5] as [number, number] },
+  { bpm: 173, speed: 0.85, loop: [7, 7] as [number, number] },
+])('every click is within 3 ms of its place: $bpm bpm at $speed, loop $loop', options => {
+  const seconds = 30
+  const beat = 60_000 / (options.bpm * options.speed)
+  const intervals = intervalsMs(findClicks(record({ ...options, seconds }), SAMPLE_RATE), SAMPLE_RATE)
+  expect(intervals.length).toBeGreaterThanOrEqual(Math.floor((seconds * 1000) / beat) - 1)
+  expect(Math.max(...intervals.map(interval => Math.abs(interval - beat)))).toBeLessThan(3)
+})
+
+test('the trainer changes speed exactly between passes', () => {
+  let passes = 0
+  const samples = record({ bpm: 120, speed: 1, loop: [4, 4], passSpeeds: [1, 1.2, 1.2, 1.5], seconds: 9, onPass: () => passes++ })
+  const intervals = intervalsMs(findClicks(samples, SAMPLE_RATE), SAMPLE_RATE)
+  const expected = [500, 500, 500, 500, ...Array(8).fill(500 / 1.2), ...Array(4).fill(500 / 1.5)]
+  expect(intervals.length).toBeGreaterThan(expected.length)
+  expected.forEach((beat, index) => expect(Math.abs(intervals[index]! - beat), `interval ${index}`).toBeLessThan(3))
+  // The last speed holds: 2000 + 2 * 1667 ms, then a pass every 1333 ms.
+  expect(passes).toBe(5)
+})
