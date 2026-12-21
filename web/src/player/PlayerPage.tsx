@@ -15,6 +15,8 @@ import { PlayerBar, type Panel } from './PlayerBar.tsx'
 import { ScorePlayer } from './score-player.ts'
 import { SpeedPanel } from './SpeedPanel.tsx'
 import { TracksPanel } from './TracksPanel.tsx'
+import { DEFAULT_TRAINER, finishPass, passSpeeds, startTrainer, type TrainerRun } from './trainer.ts'
+import { TrainerPanel, type TrainerOptions } from './TrainerPanel.tsx'
 import { fitState, usePlayerState } from './usePlayerState.ts'
 
 export function PlayerPage() {
@@ -46,6 +48,8 @@ export function PlayerPage() {
     </div>
   )
 }
+
+const PANEL_NAMES: Record<Panel, string> = { speed: 'Speed', trainer: 'Speed trainer', tracks: 'Tracks' }
 
 function Mistakes({ errors }: { errors: TextError[] }) {
   return (
@@ -134,6 +138,9 @@ function Player({ song, saved, score }: PlayerProps) {
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
+  const [trainer, setTrainer] = useState<TrainerOptions>({ settings: DEFAULT_TRAINER, metronome: true, clickOnly: false })
+  const [run, setRun] = useState<TrainerRun | null>(null)
+  const training = run !== null
   const [state, change] = usePlayerState(song.id, fitState(saved, { bars: score.masterBars.length, tracks: score.tracks.length }))
 
   const onEvent = useEffectEvent((message: string) => toast(message))
@@ -142,6 +149,7 @@ function Player({ song, saved, score }: PlayerProps) {
     next.on('ready', () => setReady(true))
     next.on('playing', setPlaying)
     next.on('loop', loop => change({ loop }))
+    next.on('passFinished', () => setRun(current => current && finishPass(current)))
     next.on('error', onEvent)
     setPlayer(next)
     return () => {
@@ -149,17 +157,42 @@ function Player({ song, saved, score }: PlayerProps) {
       setPlayer(null)
       setReady(false)
       setPlaying(false)
+      setRun(null)
     }
   }, [change])
 
   useEffect(() => player?.showTrack(state.shownTrack), [player, state.shownTrack])
   useEffect(() => player?.setStaff(state.staff), [player, state.staff])
-  useEffect(() => player?.setSpeed(state.speed), [player, state.speed])
-  useEffect(() => player?.setLoop(state.loop), [player, state.loop])
-  useEffect(() => player?.setClick(state.click), [player, state.click])
+  const setSpeed = useEffectEvent((speed: number) => {
+    if (!run) player?.setSpeed(speed)
+  })
+  useEffect(() => setSpeed(state.speed), [player, state.speed])
+  const setLoop = useEffectEvent((loop: PlayerState['loop']) => {
+    player?.setLoop(loop)
+    if (run) startTraining()
+  })
+  useEffect(() => setLoop(state.loop), [player, state.loop])
+  useEffect(() => player?.setClick(state.click || (training && trainer.metronome)), [player, state.click, training, trainer.metronome])
+  useEffect(() => player?.setClickOnly(training && trainer.clickOnly), [player, training, trainer.clickOnly])
   useEffect(() => player?.setCountIn(state.countIn), [player, state.countIn])
   useEffect(() => player?.setTracks(state.tracks), [player, state.tracks])
   useEffect(() => player?.showScore(score), [player, score])
+
+  function startTraining() {
+    setRun(startTrainer(trainer.settings, state.speed))
+    player?.startPasses(passSpeeds(trainer.settings))
+  }
+
+  function stopTraining(speed: number) {
+    setRun(null)
+    player?.stopPasses()
+    player?.setSpeed(speed)
+  }
+
+  function changeSpeed(speed: number) {
+    if (run) stopTraining(speed)
+    change({ speed })
+  }
 
   function toggleLoop() {
     if (state.loop || !player) return change({ loop: null })
@@ -197,14 +230,26 @@ function Player({ song, saved, score }: PlayerProps) {
       </main>
       <div className="panel-anchor">
         {panel && (
-          <section className="panel" aria-label={panel === 'speed' ? 'Speed' : 'Tracks'}>
-            {panel === 'speed' && <SpeedPanel speed={state.speed} onChange={speed => change({ speed })} />}
+          <section className="panel" aria-label={PANEL_NAMES[panel]}>
+            {panel === 'speed' && <SpeedPanel speed={run?.speed ?? state.speed} onChange={changeSpeed} />}
+            {panel === 'trainer' && (
+              <TrainerPanel
+                options={trainer}
+                run={run}
+                hasLoop={state.loop !== null}
+                onChange={setTrainer}
+                onStart={startTraining}
+                onStop={() => stopTraining(state.speed)}
+              />
+            )}
             {panel === 'tracks' && <TracksPanel names={score.tracks.map(track => track.name)} state={state} onChange={change} />}
           </section>
         )}
       </div>
       <PlayerBar
         state={state}
+        speed={run?.speed ?? state.speed}
+        training={training}
         ready={ready}
         playing={playing}
         panel={panel}

@@ -20,6 +20,8 @@ interface Wrap {
   /** How much sound is still to be heard before this pass begins. */
   frames: number
   speed: number
+  /** Where in the song it begins, at normal speed. */
+  startTime: number
 }
 
 interface LoopState {
@@ -49,16 +51,20 @@ export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): voi
   function stateOf(self: any): LoopState {
     const range: LoopRange | null = self.sequencer.mainPlaybackRange ?? null
     let state = states.get(self)
-    if (!state || state.range !== range) {
+    if (!state) {
       state = { range, pass: 0, heardSpeed: self.sequencer.playbackSpeed, wraps: [] }
       states.set(self, state)
+    } else if (state.range !== range) {
+      // Passes already prepared will still be heard, so they stay.
+      state.range = range
+      state.pass = 0
     }
     return state
   }
 
   const loops = (self: any): boolean => self.isLooping && self.sequencer.isPlayingMain
 
-  function rewind(self: any, state: LoopState): void {
+  function rewind(self: any, state: LoopState): number {
     const { sequencer } = self
     const main = sequencer._mainState
     const start = state.range ? main.playbackRangeStartTime : 0
@@ -69,6 +75,7 @@ export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): voi
     if (speeds?.length) sequencer.playbackSpeed = speeds[Math.min(state.pass, speeds.length - 1)]
     sequencer.mainSeek(start / sequencer.playbackSpeed)
     main.currentTime += extra
+    return start
   }
 
   player.onSampleRequest = function (this: any): void {
@@ -79,8 +86,8 @@ export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): voi
       this.sequencer.fillMidiEventQueue()
       this.synthesizer.synthesize(samples, offset, MICRO_BUFFER)
       if (this.sequencer.isFinished) {
-        rewind(this, state)
-        state.wraps.push({ frames: (this._notPlayedSamples + offset) / 2 + MICRO_BUFFER, speed: this.sequencer.playbackSpeed })
+        const startTime = rewind(this, state)
+        state.wraps.push({ frames: (this._notPlayedSamples + offset) / 2 + MICRO_BUFFER, speed: this.sequencer.playbackSpeed, startTime })
       }
     }
     this._notPlayedSamples += samples.length
@@ -100,7 +107,7 @@ export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): voi
     while (state.wraps[0] && state.wraps[0].frames <= 0) {
       const wrap = state.wraps.shift()!
       state.heardSpeed = wrap.speed
-      time = (state.range ? sequencer._mainState.playbackRangeStartTime : 0) / wrap.speed - wrap.frames * toMs
+      time = wrap.startTime / wrap.speed - wrap.frames * toMs
       passes++
     }
 

@@ -31,7 +31,7 @@ const FRAMES_PER_BUFFER = 2048
  * Runs alphaTab's real synthesizer against a simulated sound card. Like in the
  * browser, messages between the two take time, and an empty buffer means silence.
  */
-function record(options: { bpm: number; speed: number; seconds: number; loop?: [number, number]; passSpeeds?: number[]; onPass?: () => void }): Float32Array {
+function record(options: { bpm: number; speed: number; seconds: number; loop?: [number, number]; passSpeeds?: number[]; onPass?: () => void; during?: { second: number; run(player: synth.AlphaSynth): void }; onEnd?: (player: synth.AlphaSynth) => void }): Float32Array {
   const settings = new Settings()
   const reader = new importer.AlphaTexImporter()
   reader.initFromString(`\\tempo ${options.bpm}\n${Array(64).fill('r.1').join(' | ')} |`, settings)
@@ -85,7 +85,12 @@ function record(options: { bpm: number; speed: number; seconds: number; loop?: [
 
   const recorded = new Float32Array(Math.ceil(options.seconds * SAMPLE_RATE))
   const low = Math.floor((0.5 * SAMPLE_RATE) / FRAMES_PER_BUFFER / 2)
+  let { during } = options
   while (now < recorded.length) {
+    if (during && now >= during.second * SAMPLE_RATE) {
+      during.run(player)
+      during = undefined
+    }
     while (mail[0] && mail[0].due <= now) mail.shift()!.deliver()
     if (buffered / FRAMES_PER_BUFFER + requested < low) {
       requested += low
@@ -105,6 +110,7 @@ function record(options: { bpm: number; speed: number; seconds: number; loop?: [
     if (played) send(() => output.samplesPlayed.trigger(played))
     now += 128
   }
+  options.onEnd?.(player)
   return recorded
 }
 
@@ -132,4 +138,24 @@ test('the trainer changes speed exactly between passes', () => {
   expected.forEach((beat, index) => expect(Math.abs(intervals[index]! - beat), `interval ${index}`).toBeLessThan(3))
   // The last speed holds: 2000 + 2 * 1667 ms, then a pass every 1333 ms.
   expect(passes).toBe(5)
+})
+
+test('ending a loop while its next pass is already prepared keeps the position right', () => {
+  let position = 0
+  record({
+    bpm: 120,
+    speed: 1,
+    loop: [4, 5], // 8 s to 12 s in the song
+    seconds: 6,
+    during: {
+      second: 3.98,
+      run(player) {
+        player.playbackRange = null
+        player.isLooping = false
+      },
+    },
+    onEnd: player => (position = player.timePosition),
+  })
+  expect(position).toBeGreaterThan(9_900)
+  expect(position).toBeLessThan(10_050)
 })
