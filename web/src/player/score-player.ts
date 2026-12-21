@@ -1,4 +1,4 @@
-import { AlphaTabApi, PlayerMode, ScrollMode, StaveProfile, ToNextBeatAnimatingCursorHandler, model, type rendering } from '@coderline/alphatab'
+import { AlphaTabApi, PlayerMode, ScrollMode, StaveProfile, model } from '@coderline/alphatab'
 import type { PlayerState } from '@tabrega/shared/api'
 import { onThemeChange } from '../theme.ts'
 import { barRange, exactRange, wholeSong, type BarRange } from './loop.ts'
@@ -6,6 +6,7 @@ import type { LoopRange } from './seamless-loop.ts'
 
 const HOLD_MS = 350
 const TAP_SLOP = 8
+const NOTE_BAND_WIDTH = 18
 const STAFFS = { tab: StaveProfile.Tab, notes: StaveProfile.Score, both: StaveProfile.ScoreTab }
 
 export interface ScorePlayerEvents {
@@ -14,15 +15,6 @@ export interface ScorePlayerEvents {
   loop: (range: BarRange) => void
   passFinished: () => void
   error: (message: string) => void
-}
-
-/** A band behind the note instead of a line across it. */
-class BandCursor extends ToNextBeatAnimatingCursorHandler {
-  override placeBeatCursor(cursor: any, beat: rendering.BeatBounds, startX: number): void {
-    const bar = beat.barBounds.masterBarBounds.visualBounds
-    cursor.transitionToX(0, startX)
-    cursor.setBounds(startX, bar.y, 5, bar.h)
-  }
 }
 
 function themeColors() {
@@ -58,6 +50,7 @@ export class ScorePlayer {
   private readonly api: AlphaTabApi
   private readonly host: HTMLElement
   private readonly loopBands = document.createElement('div')
+  private readonly noteBand = document.createElement('div')
   private readonly listeners: { [E in keyof ScorePlayerEvents]: Set<ScorePlayerEvents[E]> } = {
     ready: new Set(),
     playing: new Set(),
@@ -79,6 +72,7 @@ export class ScorePlayer {
   constructor(host: HTMLElement, scroller: HTMLElement) {
     this.host = host
     this.loopBands.className = 'loop-bands'
+    this.noteBand.className = 'note-band'
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     this.api = new AlphaTabApi(host, {
       core: { fontDirectory: '/font/' },
@@ -96,7 +90,6 @@ export class ScorePlayer {
         enableSeekToClick: false,
       },
     })
-    this.api.customCursorHandler = new BandCursor()
 
     this.api.playerReady.on(() => {
       this.ready = true
@@ -117,7 +110,11 @@ export class ScorePlayer {
       this.emit('playing', playing)
     })
     this.api.playerFinished.on(() => this.emit('passFinished'))
-    this.api.postRenderFinished.on(() => this.showLoop())
+    this.api.postRenderFinished.on(() => {
+      this.showLoop()
+      this.showNote(this.api.tickPosition)
+    })
+    this.api.playerPositionChanged.on(event => this.showNote(event.currentTick))
     this.api.error.on(error => this.emit('error', error.message))
 
     this.cleanup.push(
@@ -255,6 +252,27 @@ export class ScorePlayer {
     this.api.playbackRange = range
     this.api.isLooping = range !== null
     this.showLoop()
+  }
+
+  /**
+   * Marks the note being heard. alphaTab's own cursor slides on towards the next
+   * note, and is drawn several frames late.
+   */
+  private showNote(tick: number): void {
+    const beat = this.api.tickCache?.findBeat(new Set([this.shownTrack]), tick)?.beat ?? this.firstBeat()
+    const bounds = beat && this.api.boundsLookup?.findBeat(beat)
+    if (!bounds) return
+    const bar = bounds.barBounds.masterBarBounds.visualBounds
+    Object.assign(this.noteBand.style, {
+      width: `${NOTE_BAND_WIDTH}px`,
+      height: `${bar.h}px`,
+      transform: `translate(${bounds.onNotesX - NOTE_BAND_WIDTH / 2}px, ${bar.y}px)`,
+    })
+    if (this.noteBand.parentElement !== this.host) this.host.prepend(this.noteBand)
+  }
+
+  private firstBeat(): model.Beat | undefined {
+    return this.api.score?.tracks[this.shownTrack]?.staves[0]?.bars[0]?.voices[0]?.beats[0]
   }
 
   /** Draws the loop itself, because alphaTab shows nothing for a bar with a single note. */
