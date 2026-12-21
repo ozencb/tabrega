@@ -1,0 +1,13 @@
+\title "Basic rock beat"
+\subtitle "Fill in the last bar"
+\artist "Tabrega exercises"
+\copyright "Public domain (CC0)"
+\tempo 90
+
+\track "Drums"
+\instrument percussion
+\articulation defaults
+(KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 (KickHit HiHatClosed).8 (KickHit HiHatClosed).8 (SnareHit HiHatClosed).8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 (KickHit HiHatClosed).8 (KickHit HiHatClosed).8 (SnareHit HiHatClosed).8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 (KickHit HiHatClosed).8 (KickHit HiHatClosed).8 (SnareHit HiHatClosed).8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 SnareHit.16 SnareHit.16 SnareHit.16 SnareHit.16 SnareHit.16 SnareHit.16 SnareHit.16 SnareHit.16 |

@@ -1,0 +1,15 @@
+\title "Amazing Grace"
+\subtitle "Tune: New Britain"
+\artist "Traditional"
+\copyright "Public domain"
+\tempo 84
+
+\track "Melody"
+\instrument 25
+\tuning (E4 B3 G3 D3 A2 E2)
+\ts (3 4)
+\ac 0.4.4 | 0.3.2 0.2.8 0.3.8 | 0.2.2 2.3.4 | 0.3.2 2.4.4 |
+0.4.2 0.4.4 | 0.3.2 0.2.8 0.3.8 | 0.2.2 2.3.4 | 3.2.2 {d} |
+3.2.2 0.2.4 | 3.2.4 {d} 0.2.8 3.2.8 0.2.8 | 0.3.2 0.4.4 | 2.4.4 {d} 0.3.8 0.3.8 2.4.8 |
+0.4.2 0.4.4 | 0.3.2 0.2.8 0.3.8 | 0.2.2 2.3.4 | 0.3.2 {d} |
+0.3.2 r.4 |

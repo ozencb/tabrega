@@ -1,0 +1,111 @@
+{
+  "format": "tabrega-collection",
+  "version": 1,
+  "name": "Tabrega exercises",
+  "songs": [
+    {
+      "path": "a-minor-pentatonic.atex",
+      "title": "A minor pentatonic",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "scales"
+      ],
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "alternate-picking.atex",
+      "title": "Alternate picking",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "picking"
+      ],
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "basic-rock-beat.atex",
+      "title": "Basic rock beat",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "drums",
+        "beginner"
+      ],
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "bass-root-fifth.atex",
+      "title": "Bass: root and fifth",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "bass",
+        "beginner"
+      ],
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "c-major-scale.atex",
+      "title": "C major scale",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "scales",
+        "beginner"
+      ],
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "chromatic-1234.atex",
+      "title": "Chromatic 1-2-3-4",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "warm-up"
+      ],
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "fingerpicking-arpeggio.atex",
+      "title": "Fingerpicking arpeggio",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "fingerpicking"
+      ],
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "hammer-ons-pull-offs.atex",
+      "title": "Hammer-ons and pull-offs",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "legato"
+      ],
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "open-chord-changes.atex",
+      "title": "Open chord changes",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "chords",
+        "beginner"
+      ],
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "string-skipping.atex",
+      "title": "String skipping",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "picking"
+      ],
+      "license": "CC0-1.0"
+    },
+    {
+      "path": "twelve-bar-blues.atex",
+      "title": "Twelve-bar blues in A",
+      "artist": "Tabrega exercises",
+      "tags": [
+        "rhythm",
+        "blues"
+      ],
+      "license": "CC0-1.0"
+    }
+  ]
+}

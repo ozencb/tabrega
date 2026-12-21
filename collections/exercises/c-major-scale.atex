@@ -1,0 +1,10 @@
+\title "C major scale"
+\subtitle "Open position"
+\artist "Tabrega exercises"
+\copyright "Public domain (CC0)"
+\tempo 80
+
+\track "Guitar"
+\instrument 25
+\tuning (E4 B3 G3 D3 A2 E2)
+3.5.8 0.4.8 2.4.8 3.4.8 0.3.8 2.3.8 0.2.8 1.2.8 | 3.2.8 1.2.8 0.2.8 2.3.8 0.3.8 3.4.8 2.4.8 0.4.8 | 3.5.1 |

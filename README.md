@@ -31,7 +31,7 @@ podman run -d --name tabrega --userns=keep-id:uid=1000,gid=1000 \
 
 Then open <http://localhost:3000>. To start Tabrega at boot on Linux, use [deploy/tabrega.container](deploy/tabrega.container).
 
-To run it without a container, use Node 22.18 or later: `npm ci && npm run build && npm start`.
+To run it without a container, use Node 22.18 or later: `npm ci && npm run build && npm start`. On some systems, `npm ci` also needs Python and a C++ compiler for the database library.
 
 ### Settings
 
@@ -49,6 +49,17 @@ Pass these to `podman run` with `-e NAME=value`.
 **There are no user accounts.** Anyone who can reach Tabrega can change and delete its songs, so by default only your own computer can connect. To use it from other devices, put it behind a proxy that requires a login, or on a private network such as a VPN.
 
 Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter.
+
+## Songs and exercises to start with
+
+This repository has two small collections. In Tabrega, choose **Add > Link a collection or file** and paste one of these:
+
+- **Songs:** `https://github.com/ozencb/tabrega/blob/main/collections/songs/collection.json`
+  Nine melodies in the public domain, from "Twinkle, Twinkle, Little Star" to the opening of "Für Elise". Some have several parts, so you can mute one and play it yourself.
+- **Exercises:** `https://github.com/ozencb/tabrega/blob/main/collections/exercises/collection.json`
+  Eleven exercises for guitar, bass and drums, including scales, picking, chords and a twelve-bar blues. They work well with the speed trainer.
+
+The arrangements and exercises are free to use for anything ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
 
 ## Your songs
 

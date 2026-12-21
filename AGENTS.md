@@ -31,7 +31,7 @@ npm run perf         performance budgets (build first)
 - **Containers use Podman**, rootless. Do not add Docker or compose files.
 - **The browser makes no third-party requests.** Serve fonts, SoundFonts and scripts from the app.
 - **Keep the "alphaTab.net" mark visible** on rendered scores. Removing it needs the maintainers' permission.
-- **Never commit copyrighted music.** Fixtures and examples must be original or public domain.
+- **Never commit copyrighted music.** Fixtures and examples must be original or public domain. In `collections/`, run `npm run make-index -- collections/<name>` after a change, and give every new song a `license`.
 
 ## Working rules
 

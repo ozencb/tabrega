@@ -1,0 +1,12 @@
+\title "Fingerpicking arpeggio"
+\subtitle "Thumb on the bass, then index, middle and ring"
+\artist "Tabrega exercises"
+\copyright "Public domain (CC0)"
+\tempo 72
+
+\track "Guitar"
+\instrument 25
+\tuning (E4 B3 G3 D3 A2 E2)
+3.5.8 0.3.8 1.2.8 0.1.8 1.2.8 0.3.8 1.2.8 0.3.8 | 0.5.8 2.3.8 1.2.8 0.1.8 1.2.8 2.3.8 1.2.8 2.3.8 |
+0.6.8 0.3.8 0.2.8 0.1.8 0.2.8 0.3.8 0.2.8 0.3.8 | 3.6.8 0.3.8 0.2.8 3.1.8 0.2.8 0.3.8 0.2.8 0.3.8 |
+(3.5 0.3 1.2 0.1).1 |
