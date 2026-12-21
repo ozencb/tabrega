@@ -36,6 +36,7 @@
 @media (max-width: 699px) {
   .split { flex-direction: column; }
   .split .source { width: auto; height: 32%; border-right: 0; border-bottom: 1px solid var(--line); }
+  .split:not(.no-text) .fret-pad { display: none; }
   .editor-status { padding: 6px 8px; }
   .track-select { max-width: 110px; }
   .editor-tools [role='toolbar'] { flex-wrap: nowrap; gap: 14px; padding: 6px 8px; overflow-x: auto; }
