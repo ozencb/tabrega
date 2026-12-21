@@ -15,7 +15,8 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
   try {
     response = await fetch(`/api${path}`, {
       method,
-      keepalive: method === 'PUT' && path.endsWith('/player-state'),
+      // Lets small changes finish when the page is closed right after them.
+      keepalive: /\/(player-state|favorite)$/.test(path),
       ...(body === undefined ? {} : { body: isForm ? body : JSON.stringify(body) }),
       ...(body === undefined || isForm ? {} : { headers: { 'Content-Type': 'application/json' } }),
     })

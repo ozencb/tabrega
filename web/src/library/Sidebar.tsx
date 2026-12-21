@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { useSetlists, useSongs, useSources } from '../queries.ts'
+import { NewSetlist, SetlistMenu, SourceMenu } from './SidebarMenus.tsx'
 import type { View } from './view.ts'
 
 interface Props {
@@ -24,10 +25,14 @@ export function Sidebar({ view, open, onNavigate }: Props) {
       {link('/', 'All songs', songs.length, view.kind === 'all')}
       {link('/?view=favorites', 'Favorites', songs.filter(song => song.favorite).length, view.kind === 'favorites')}
 
-      <h2>Setlists</h2>
+      <div className="sidebar-row">
+        <h2 className="grow">Setlists</h2>
+        <NewSetlist onCreated={onNavigate} />
+      </div>
       {setlists.map(list => (
         <div className="sidebar-row" key={list.id}>
           {link(`/?setlist=${list.id}`, list.name, list.songIds.length, view.kind === 'setlist' && view.id === list.id)}
+          <SetlistMenu list={list} />
         </div>
       ))}
 
@@ -37,6 +42,7 @@ export function Sidebar({ view, open, onNavigate }: Props) {
         .map(source => (
           <div className="sidebar-row" key={source.id}>
             {link(`/?source=${source.id}`, source.name, source.songCount, view.kind === 'source' && view.id === source.id)}
+            <SourceMenu source={source} />
           </div>
         ))}
     </nav>

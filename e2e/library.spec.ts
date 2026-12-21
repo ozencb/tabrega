@@ -26,8 +26,10 @@ test('favorites survive a reload and have their own view', async ({ page, app, i
   await app.add('a.atex', tex('First'))
   await app.add('b.atex', tex('Second'))
   await page.goto(app.url)
+  const saved = page.waitForResponse(/\/favorite$/)
   await page.getByRole('button', { name: 'Favorite Second' }).click()
   await expect(page.getByRole('button', { name: 'Favorite Second' })).toHaveAttribute('aria-pressed', 'true')
+  await saved
   await page.reload()
   await openSidebar(page, isPhone)
   await page.getByRole('link', { name: /^Favorites/ }).click()

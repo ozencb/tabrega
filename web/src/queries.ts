@@ -13,7 +13,7 @@ export const refreshLibrary = (client: QueryClient) =>
   Promise.all(['songs', 'song', 'sources', 'setlists', 'last-played'].map(key => client.invalidateQueries({ queryKey: [key] })))
 
 /** Runs a change, refreshes the library, and shows any failure as a message. */
-export function useChange<Input, Output>(change: (input: Input) => Promise<Output>, done?: (output: Output, input: Input) => void) {
+export function useChange<Input = void, Output = unknown>(change: (input: Input) => Promise<Output>, done?: (output: Output, input: Input) => void) {
   const client = useQueryClient()
   const toast = useToast()
   return useMutation({

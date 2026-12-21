@@ -8,6 +8,7 @@ import { applyTheme, savedTheme, type Theme } from '../theme.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
 import { Menu } from '../ui/Menu.tsx'
+import { AddMenu } from './AddMenu.tsx'
 import { ContinueStrip } from './ContinueStrip.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { SongList } from './SongList.tsx'
@@ -85,10 +86,12 @@ export function LibraryPage() {
     return () => removeEventListener('keydown', close)
   }, [drawerOpen])
 
+  const setlist = kind === 'setlist' ? (setlists.data?.find(list => list.id === id) ?? null) : null
+
   function content() {
     if (songs.isPending) return null
     if (songs.isError) return <Notice title="The library could not be loaded">{songs.error.message}</Notice>
-    if (found.length) return <SongList songs={found} setlist={kind === 'setlist' ? id : null} />
+    if (found.length) return <SongList songs={found} setlist={setlist} canReorder={!query} />
     if (inView.length) return <Notice title="No songs match">Try another title, artist or tag.</Notice>
     if (kind === 'favorites') return <Notice title="No favorites yet">Use the heart on a song to keep it here.</Notice>
     if (kind === 'setlist') return <Notice title="This setlist is empty">Add songs to it from the menu on each song.</Notice>
@@ -106,10 +109,7 @@ export function LibraryPage() {
           <input type="search" aria-label="Search songs" placeholder="Search songs" value={query} onChange={event => setQuery(event.target.value)} />
         </label>
         <ThemeMenu />
-        <button type="button" className="button primary" aria-label="Add">
-          <Icon name="plus" />
-          <span className="wide-only">Add</span>
-        </button>
+        <AddMenu />
       </header>
       <div className="library">
         <Sidebar view={view} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
