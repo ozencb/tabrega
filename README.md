@@ -2,11 +2,11 @@
 
 A free, open source, self-hosted web app for playing, practicing and collecting guitar tabs and scores.
 
-> **Status:** early development. There is nothing to install yet.
+> **Status:** early development. The first version works, but expect rough edges and breaking changes.
 
 > **AI disclaimer:** Tabrega is developed heavily with AI tools, including its design, code and documentation. Review it yourself before relying on it.
 
-## Planned for the first release
+## What it does
 
 - **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track
 - **Speed trainer:** repeats a passage and speeds up as you go
@@ -16,15 +16,72 @@ A free, open source, self-hosted web app for playing, practicing and collecting 
 
 A full in-browser score editor is planned for later.
 
-## Song format
+## Quick start
 
-Tabrega's native format is [alphaTex](https://alphatab.net/docs/alphatex/introduction), a readable text format that works well in git. MusicXML files will also play, but won't be editable. Guitar Pro files are not supported yet.
+You need [Podman](https://podman.io).
 
-A collection will be a folder of song files with a `collection.json` index, hosted anywhere that serves static files, such as a GitHub repository.
+```sh
+git clone https://github.com/ozencb/tabrega.git
+cd tabrega
+podman build --format docker -t tabrega .
+mkdir -p data
+podman run -d --name tabrega --userns=keep-id:uid=1000,gid=1000 \
+  -v ./data:/data:Z -p 127.0.0.1:3000:3000 tabrega
+```
 
-## Security
+Then open <http://localhost:3000>. To start Tabrega at boot on Linux, use [deploy/tabrega.container](deploy/tabrega.container).
 
-The first release will have no user accounts. Anyone who can reach an instance can change its library, so run it on a private network or behind a proxy that requires a login.
+To run it without a container, use Node 22.18 or later: `npm ci && npm run build && npm start`.
+
+### Settings
+
+Pass these to `podman run` with `-e NAME=value`.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `PUBLIC_ORIGIN` | none | The address you open Tabrega at, such as `https://tabs.example.com`. Needed for any domain name. `localhost`, IP addresses and local names such as `nas.local` work without it. |
+| `ALLOW_PRIVATE_SOURCES` | `false` | Set to `true` to link songs from your own network. |
+| `DATA_DIR` | `/data` in the container, `./data` outside | Where songs and the database are kept. |
+| `PORT` | `3000` | The port to listen on. |
+
+### Security
+
+**There are no user accounts.** Anyone who can reach Tabrega can change and delete its songs, so by default only your own computer can connect. To use it from other devices, put it behind a proxy that requires a login, or on a private network such as a VPN.
+
+Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter.
+
+## Your songs
+
+Songs are plain files in `data/library`. You can add, edit, move or delete them there yourself, then choose **Rescan** in the menu next to "My library". The folder can also be a git repository.
+
+`data/app.db` holds favorites, setlists, linked sources and practice settings. To back up everything, stop Tabrega and copy the `data` folder. If you lose `app.db`, your songs are still there.
+
+### Song format
+
+Tabrega's native format is [alphaTex](https://alphatab.net/docs/alphatex/introduction) (`.atex`), a readable text format that works well in git:
+
+```
+\title "Ode to Joy"
+\artist "Ludwig van Beethoven"
+\tempo 108
+\track "Lead"
+\tuning (E4 B3 G3 D3 A2 E2)
+
+0.1.4 0.1.4 1.1.4 3.1.4 | 3.1.4 1.1.4 0.1.4 3.2.4 |
+```
+
+Each note is `fret.string.duration`. MusicXML files (`.musicxml`) play too, but can't be edited. Guitar Pro files are not supported yet.
+
+## Share a collection
+
+A collection is a folder of song files with a `collection.json` index, hosted anywhere that serves static files.
+
+```sh
+npm ci
+npm run make-index -- path/to/songs --name "My tabs"
+```
+
+Push the folder to a public GitHub repository, and anyone can add it with **Add > Link a collection or file**. Run the command again when songs change. It keeps any `tags` and `license` you add to the index by hand.
 
 ## Copyright
 

@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+.git
+.github
+.superpowers
+data
+docs
+e2e
+fixtures
+test-results
+playwright-report
+web/public/font
+web/public/soundfont

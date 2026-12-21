@@ -1,0 +1,27 @@
+# Podman Quadlet unit. Copy it to ~/.config/containers/systemd/, then run:
+#   systemctl --user daemon-reload
+#   systemctl --user start tabrega
+# To start it at boot without logging in: loginctl enable-linger
+
+[Unit]
+Description=Tabrega
+
+[Container]
+Image=localhost/tabrega:latest
+UserNS=keep-id:uid=1000,gid=1000
+Volume=%h/tabrega/data:/data:Z
+
+# Only this computer can connect. To open it to your network, remove "127.0.0.1:".
+# There is no login, so everyone who can connect can change and delete your songs.
+PublishPort=127.0.0.1:3000:3000
+
+# Set this when you use a domain name, for example behind a proxy.
+#Environment=PUBLIC_ORIGIN=https://tabs.example.com
+# Allows linking to collections on your own network.
+#Environment=ALLOW_PRIVATE_SOURCES=true
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
