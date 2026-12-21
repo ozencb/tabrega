@@ -28,6 +28,7 @@ test('setlists can be made, filled, reordered, renamed and deleted', async ({ pa
   await expect.poll(() => titles(page)).toEqual(['B two', 'A one', 'C three'])
   await expect(page.getByRole('button', { name: 'Move A one' })).toBeFocused()
 
+  if (isPhone) await expect(page.getByRole('navigation', { name: 'Library' })).toBeHidden()
   const from = (await page.getByRole('button', { name: 'Move C three' }).boundingBox())!
   const to = (await page.getByRole('button', { name: 'Move B two' }).boundingBox())!
   await page.mouse.move(from.x + 10, from.y + 20)
