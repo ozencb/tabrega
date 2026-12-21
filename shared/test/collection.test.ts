@@ -1,0 +1,50 @@
+import { describe, expect, test } from 'vitest'
+import { CollectionError, isSafePath, parseCollection } from '../src/collection.ts'
+import { DEFAULT_PLAYER_STATE, playerStateSchema } from '../src/api.ts'
+import { songExtension } from '../src/formats.ts'
+
+const song = { path: 'a/b.atex', title: 'B' }
+const base = { format: 'tabrega-collection', version: 1, name: 'N', songs: [song] }
+
+describe('parseCollection', () => {
+  test('accepts a minimal index and ignores unknown fields', () => {
+    expect(parseCollection({ ...base, extra: 1, songs: [{ ...song, extra: 1 }] })).toEqual({ collection: base, skipped: 0 })
+  })
+
+  test('names the version it cannot read', () => {
+    expect(() => parseCollection({ ...base, version: 2 })).toThrow(/version 2/)
+  })
+
+  test.each([{}, null, 'text', { ...base, name: '' }, { ...base, format: 'x' }, { ...base, songs: 'x' }])(
+    'rejects a bad index: %j',
+    value => {
+      expect(() => parseCollection(value)).toThrow(CollectionError)
+    },
+  )
+
+  test('skips bad songs and duplicate paths, keeps good ones', () => {
+    const songs = [song, { path: '../x.atex', title: 'X' }, { path: 'c.pdf', title: 'C' }, { path: 'd.atex' }, { ...song, title: 'Again' }]
+    const result = parseCollection({ ...base, songs })
+    expect(result.collection.songs).toEqual([song])
+    expect(result.skipped).toBe(4)
+  })
+})
+
+describe('isSafePath', () => {
+  test.each(['../a.atex', 'a/../b.atex', '/a.atex', 'a//b.atex', 'a\\b.atex', './a.atex', 'http://x/a.atex', '', 'a\0.atex'])(
+    'rejects %j',
+    path => expect(isSafePath(path)).toBe(false),
+  )
+
+  test.each(['a.atex', 'My songs/#1 100%?.atex', 'a/b..c.atex'])('accepts %j', path => expect(isSafePath(path)).toBe(true))
+})
+
+test('songExtension knows the supported formats only', () => {
+  expect(['A.ATEX', 'b.musicxml', 'c.gp', 'atex', '.atex'].map(songExtension)).toEqual(['.atex', '.musicxml', null, null, null])
+})
+
+test('player state limits speed', () => {
+  expect(playerStateSchema.safeParse(DEFAULT_PLAYER_STATE).success).toBe(true)
+  expect(playerStateSchema.safeParse({ ...DEFAULT_PLAYER_STATE, speed: 500 }).success).toBe(false)
+  expect(playerStateSchema.safeParse({ ...DEFAULT_PLAYER_STATE, loop: { startBar: 3, endBar: 2 } }).success).toBe(false)
+})

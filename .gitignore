@@ -5,3 +5,11 @@ data/
 
 # AI working documents
 docs/superpowers/
+
+# Test output
+test-results/
+playwright-report/
+
+# Copied from alphaTab at build time
+web/public/font/
+web/public/soundfont/

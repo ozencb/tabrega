@@ -7,7 +7,16 @@ Rules for anyone, human or AI, working on Tabrega: a self-hosted web app for pla
 - TypeScript in npm workspaces: `web/` (React, Vite, alphaTab), `server/` (Node, Hono, SQLite), `shared/` (collection schema, API types)
 - Tests: Vitest for unit and integration, Playwright for end-to-end
 
-The code is not scaffolded yet. Add the real build, test and lint commands here when it is.
+Node 22.18 or later. The server and scripts run as TypeScript directly, so use `.ts` import extensions and erasable syntax only (no enums or parameter properties).
+
+```
+npm run dev          server and web app with live reload
+npm run typecheck
+npm test             unit and integration tests
+npm run build        web app
+npm run e2e          browser tests (build first)
+npm run perf         performance budgets
+```
 
 ## Project rules
 
@@ -17,6 +26,9 @@ The code is not scaffolded yet. Add the real build, test and lint commands here 
 - **Fetch remote URLs only through the safe-fetch module.** It blocks private addresses and limits redirects, time and size. Never add an endpoint that fetches an arbitrary URL.
 - **Treat linked collections and song files as untrusted input.** Validate them, keep paths inside their folder, and never render their text as HTML.
 - **There is no authentication.** Keep the `Origin` check on every request that changes data.
+- **The metronome must stay accurate.** Clicks come from alphaTab's synth, never from JavaScript timers, and must stay within 3 ms.
+- **Keep it fast.** Run `npm run perf` after changing library, search or page-load code.
+- **Containers use Podman**, rootless. Do not add Docker or compose files.
 - **The browser makes no third-party requests.** Serve fonts, SoundFonts and scripts from the app.
 - **Keep the "alphaTab.net" mark visible** on rendered scores. Removing it needs the maintainers' permission.
 - **Never commit copyrighted music.** Fixtures and examples must be original or public domain.
@@ -52,7 +64,7 @@ Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.
 ```
 
 - **Types:** `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`
-- **Scopes:** `web`, `player`, `library`, `editor`, `server`, `sources`, `collection`, `docker`. Leave it out for wider changes.
+- **Scopes:** `web`, `player`, `library`, `editor`, `server`, `sources`, `collection`, `container`. Leave it out for wider changes.
 - **Summary:** imperative, lower case, no final period, 72 characters at most
 - **Breaking changes:** add `!` before the colon and a `BREAKING CHANGE:` footer. This includes changes to the collection format or stored data.
 

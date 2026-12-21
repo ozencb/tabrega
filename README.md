@@ -18,7 +18,7 @@ A full in-browser score editor is planned for later.
 
 ## Song format
 
-Tabrega's native format is [alphaTex](https://alphatab.net/docs/alphatex/introduction), a readable text format that works well in git. Guitar Pro and MusicXML files will also play, but won't be editable.
+Tabrega's native format is [alphaTex](https://alphatab.net/docs/alphatex/introduction), a readable text format that works well in git. MusicXML files will also play, but won't be editable. Guitar Pro files are not supported yet.
 
 A collection will be a folder of song files with a `collection.json` index, hosted anywhere that serves static files, such as a GitHub repository.
 
