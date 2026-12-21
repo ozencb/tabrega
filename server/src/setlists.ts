@@ -1,5 +1,6 @@
 import type { Setlist } from '@tabrega/shared/api'
 import { HttpError, type Context } from './context.ts'
+import { LIBRARY_ID } from './db.ts'
 
 export function listSetlists(ctx: Context): Setlist[] {
   const lists = ctx.db.prepare<[], { id: number; name: string }>('SELECT id, name FROM setlists ORDER BY name COLLATE NOCASE, id').all()
@@ -23,13 +24,20 @@ export function updateSetlist(ctx: Context, id: number, change: { name?: string 
   ctx.db.transaction(() => {
     if (change.name) ctx.db.prepare('UPDATE setlists SET name = ? WHERE id = ?').run(change.name, id)
     if (!change.songIds) return
-    const exists = ctx.db.prepare('SELECT 1 FROM songs WHERE id = ?')
-    if (!change.songIds.every(songId => exists.get(songId))) {
+    // A linked song that was saved is hidden behind its copy, so the copy goes in the setlist.
+    const find = ctx.db
+      .prepare<[number, number], number>(
+        `SELECT coalesce((SELECT id FROM songs AS copy WHERE copy.url = songs.url AND copy.source_id = ? AND copy.missing = 0), id)
+         FROM songs WHERE id = ?`,
+      )
+      .pluck()
+    const songIds = change.songIds.map(songId => find.get(LIBRARY_ID, songId))
+    if (songIds.includes(undefined)) {
       throw new HttpError(400, 'no-such-song', 'One of these songs no longer exists. Reload the page and try again.')
     }
     ctx.db.prepare('DELETE FROM setlist_songs WHERE setlist_id = ?').run(id)
     const insert = ctx.db.prepare('INSERT INTO setlist_songs (setlist_id, song_id, position) VALUES (?, ?, ?)')
-    change.songIds.forEach((songId, position) => insert.run(id, songId, position))
+    songIds.forEach((songId, position) => insert.run(id, songId, position))
   })()
   return getSetlist(ctx, id)
 }

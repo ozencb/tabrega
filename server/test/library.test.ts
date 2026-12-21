@@ -167,3 +167,26 @@ test('absurdly long titles are cut short instead of stalling the server', async 
   expect(performance.now() - start).toBeLessThan(1500)
   expect([linked.title.length, own.title.length, own.artist.length].every(n => n <= 500)).toBe(true)
 })
+
+test('the server says while it is scanning', async () => {
+  const env = setup()
+  const scanning = async () => ((await (await env.call('GET', '/api/status')).json()) as { scanning: boolean }).scanning
+  const scan = scanLibrary(env.ctx)
+  expect(await scanning()).toBe(true)
+  await scan
+  expect(await scanning()).toBe(false)
+})
+
+test('a rescan requested during a scan still sees files added since', async () => {
+  const env = setup()
+  for (let i = 0; i < 20; i++) put(env, `s${i}.atex`, tex(`S${i}`))
+  const first = scanLibrary(env.ctx)
+  await new Promise(resolve => setTimeout(resolve, 5))
+  put(env, 's0.atex', tex('Changed title'))
+  put(env, 'late.atex', tex('Late'))
+  await scanLibrary(env.ctx)
+  await first
+  const titles = listSongs(env.ctx).map(s => s.title)
+  expect(titles).toContain('Late')
+  expect(titles).toContain('Changed title')
+})

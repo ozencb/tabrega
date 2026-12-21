@@ -17,3 +17,7 @@ export function isSongText(bytes: Uint8Array): boolean {
   const magic = String.fromCharCode(...bytes.subarray(0, 3))
   return !magic.startsWith('PK') && magic !== 'BCF' && !bytes.includes(0)
 }
+
+export const isXml = (bytes: Uint8Array): boolean => new TextDecoder().decode(bytes.subarray(0, 1000)).trimStart().startsWith('<')
+
+export const looksLike = (ext: string, bytes: Uint8Array): boolean => isSongText(bytes) && isXml(bytes) === (ext === '.musicxml')

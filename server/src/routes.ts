@@ -4,7 +4,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { HttpError, type Context } from './context.ts'
 import { LIBRARY_ID } from './db.ts'
-import { addFile, deleteSong, hashBytes, saveText, scanLibrary } from './library.ts'
+import { addFile, deleteSong, hashBytes, isScanning, saveText, scanLibrary } from './library.ts'
 import { blankSong } from './new-song.ts'
 import { createSetlist, deleteSetlist, listSetlists, updateSetlist } from './setlists.ts'
 import { getPlayerState, getSong, getSongRow, lastPlayed, listSongs, setFavorite, setPlayerState } from './songs.ts'
@@ -109,6 +109,7 @@ export function apiRoutes(ctx: Context): Hono {
   })
 
   api.get('/last-played', c => c.json(lastPlayed(ctx)))
+  api.get('/status', c => c.json({ scanning: isScanning(ctx) }))
   api.post('/library/rescan', async c => c.json(await scanLibrary(ctx)))
 
   return api

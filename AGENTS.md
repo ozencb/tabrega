@@ -14,8 +14,8 @@ npm run dev          server and web app with live reload
 npm run typecheck
 npm test             unit and integration tests
 npm run build        web app
-npm run e2e          browser tests (build first)
-npm run perf         performance budgets
+npm run e2e          builds, then runs browser tests
+npm run perf         performance budgets (build first)
 ```
 
 ## Project rules

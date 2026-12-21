@@ -41,3 +41,8 @@ test('never unpacks archives, whatever they are called', async () => {
   expect(importer.ScoreLoader.loadScoreFromBytes(zip, settings).title).toBe('Ode to Joy')
   expect(await readMetadata(zip)).toBeNull()
 })
+
+test('reads very short songs', async () => {
+  expect(await readMetadata(text('\\title "A"\n0.1.4 |'))).toMatchObject({ title: 'A' })
+  expect(await readMetadata(text('\uFEFF\\title "B"'))).toMatchObject({ title: 'B' })
+})

@@ -1,5 +1,5 @@
 import type { Song } from '@tabrega/shared/api'
-import { isSongText, MAX_FIELD_LENGTH, MAX_FILE_BYTES, songExtension } from '@tabrega/shared/formats'
+import { looksLike, MAX_FIELD_LENGTH, MAX_FILE_BYTES, songExtension } from '@tabrega/shared/formats'
 import { searchText } from '@tabrega/shared/search'
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
@@ -94,7 +94,7 @@ export async function addFile(ctx: Context, input: NewFile): Promise<Song> {
   if (!ext) throw new HttpError(400, 'unsupported-format', 'Only .atex and .musicxml files are supported.')
   if (input.bytes.length > MAX_FILE_BYTES) throw new HttpError(400, 'file-too-large', 'This file is larger than 10 MB.')
   const meta = await readMetadata(input.bytes)
-  if (!isSongText(input.bytes) || (!meta && ext !== '.atex')) {
+  if (!looksLike(ext, input.bytes) || (!meta && ext !== '.atex')) {
     throw new HttpError(400, 'unreadable-file', 'This file could not be read. It may be damaged or in another format.')
   }
 
@@ -242,12 +242,20 @@ async function scan(ctx: Context): Promise<ScanResult> {
   return result
 }
 
-const scans = new WeakMap<object, Promise<ScanResult>>()
+interface Scans {
+  running: Promise<ScanResult>
+  next: Promise<ScanResult> | null
+}
 
+const scans = new WeakMap<object, Scans>()
+
+export const isScanning = (ctx: Context): boolean => scans.has(ctx.db)
+
+/** Requests made during a scan share one more scan after it, so none of them misses a recent change. */
 export function scanLibrary(ctx: Context): Promise<ScanResult> {
-  const running = scans.get(ctx.db)
-  if (running) return running
-  const started = exclusively(ctx, () => scan(ctx)).finally(() => scans.delete(ctx.db))
-  scans.set(ctx.db, started)
-  return started
+  const current = scans.get(ctx.db)
+  if (current) return (current.next ??= current.running.catch(() => {}).then(() => scanLibrary(ctx)))
+  const running = exclusively(ctx, () => scan(ctx)).finally(() => scans.delete(ctx.db))
+  scans.set(ctx.db, { running, next: null })
+  return running
 }

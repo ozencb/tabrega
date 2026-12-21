@@ -1,9 +1,11 @@
+import { chromium } from '@playwright/test'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 
 const SONGS = 10_000
 const dataDir = mkdtempSync(join(tmpdir(), 'tabrega-perf-'))
@@ -53,6 +55,37 @@ try {
   for (let i = 0; i < 20; i++) lists.push(await time(songs))
   report(`list ${SONGS} songs (p95)`, lists.sort((a, b) => a - b)[18]!, 100)
   report('rescan with no changes', await time(() => fetch(`${url}/api/library/rescan`, { method: 'POST', headers: { origin: url } }).then(r => r.text())), 3000)
+
+  const dist = fileURLToPath(new URL('../web/dist/', import.meta.url))
+  const scripts = [...readFileSync(join(dist, 'index.html'), 'utf8').matchAll(/(?:src|href)="\/(assets\/[^"]+\.js)"/g)]
+  const bytes = scripts.reduce((sum, [, path]) => sum + gzipSync(readFileSync(join(dist, path!))).length, 0)
+  report('library page JavaScript, gzipped', bytes / 1000, 150, 'KB')
+
+  const browser = await chromium.launch()
+  try {
+    const page = await browser.newPage()
+    await page.goto(url)
+    await page.getByRole('listitem').first().waitFor()
+    const keystrokes: number[] = []
+    for (const query of ['s', 'so', 'song', 'song 9', 'song 99', 'song 9', 'artist 12', '']) {
+      keystrokes.push(
+        await page.evaluate(async value => {
+          const input = document.querySelector<HTMLInputElement>('input[type=search]')!
+          const before = document.querySelector('main ul')?.getAttribute('style')
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+          const start = performance.now()
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          const isUpdated = () => document.querySelector('main ul')?.getAttribute('style') !== before
+          while (!isUpdated() && performance.now() - start < 200) await new Promise(requestAnimationFrame)
+          // Queries that match every song change nothing, so they only count until the next frame.
+          return isUpdated() ? performance.now() - start : 0
+        }, query),
+      )
+    }
+    report('slowest search keystroke', Math.max(...keystrokes), 50)
+  } finally {
+    await browser.close()
+  }
 } finally {
   server.kill()
   rmSync(dataDir, { recursive: true })

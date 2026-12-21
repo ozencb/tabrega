@@ -34,3 +34,16 @@ test('setlists can be created, filled, reordered, renamed and deleted', async ()
   expect(await lists()).toEqual([])
   expect(listSongs(env.ctx)).toHaveLength(2)
 })
+
+test('a linked song that was already saved is added as the saved copy', async () => {
+  const env = setup()
+  const copy = await addFile(env.ctx, {
+    name: 'x.atex',
+    bytes: text('0.1.4 |'),
+    extra: { url: 'http://x.test/a.atex', title: 'A', artist: '', tags: [], license: '' },
+  })
+  const { lastInsertRowid } = env.ctx.db.prepare(`INSERT INTO songs (source_id, path, title, url, search) VALUES (2, 'a.atex', 'A', 'http://x.test/a.atex', 'a')`).run()
+  const list = (await (await env.call('POST', '/api/setlists', { name: 'Set' })).json()) as Setlist
+  const updated = await env.call('PUT', `/api/setlists/${list.id}`, { songIds: [Number(lastInsertRowid)] })
+  expect(await updated.json()).toMatchObject({ songIds: [copy.id] })
+})

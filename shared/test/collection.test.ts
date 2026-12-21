@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import { CollectionError, isSafePath, parseCollection } from '../src/collection.ts'
 import { DEFAULT_PLAYER_STATE, playerStateSchema } from '../src/api.ts'
-import { isSongText, songExtension } from '../src/formats.ts'
+import { isSongText, looksLike, songExtension } from '../src/formats.ts'
 
 const song = { path: 'a/b.atex', title: 'B' }
 const base = { format: 'tabrega-collection', version: 1, name: 'N', songs: [song] }
@@ -54,4 +54,13 @@ test('isSongText accepts text and refuses archives and binary data', () => {
   expect(isSongText(bytes('\\title "Işık"\n0.1.4 |'))).toBe(true)
   expect(isSongText(bytes(''))).toBe(true)
   for (const value of ['PK\x03\x04abc', 'BCFZabcd', 'BCFSabcd', 'ab\0c']) expect([value, isSongText(bytes(value))]).toEqual([value, false])
+})
+
+test('looksLike compares content with the extension', () => {
+  const bytes = (value: string) => new TextEncoder().encode(value)
+  expect(looksLike('.musicxml', bytes('\uFEFF \n<?xml version="1.0"?>'))).toBe(true)
+  expect(looksLike('.musicxml', bytes('0.1.4 |'))).toBe(false)
+  expect(looksLike('.atex', bytes('0.1.4 |'))).toBe(true)
+  expect(looksLike('.atex', bytes('<score/>'))).toBe(false)
+  expect(looksLike('.atex', bytes('PK\x03\x04'))).toBe(false)
 })

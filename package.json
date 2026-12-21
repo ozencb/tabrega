@@ -18,7 +18,7 @@
     "build": "npm run build -w web",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "e2e": "playwright test",
+    "e2e": "npm run build && playwright test",
     "perf": "node scripts/perf.ts",
     "make-index": "node scripts/make-index.ts",
     "start": "node server/src/index.ts"

@@ -1,0 +1,41 @@
+import '@fontsource-variable/nunito-sans/wght.css'
+import './theme.css'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { createBrowserRouter, Link, RouterProvider } from 'react-router'
+import { LibraryPage } from './library/LibraryPage.tsx'
+import { applyTheme, savedTheme } from './theme.ts'
+import { ToastProvider } from './ui/Toast.tsx'
+
+applyTheme(savedTheme())
+
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+})
+
+function NotFound() {
+  return (
+    <main className="notice">
+      <h1>There is nothing here</h1>
+      <Link className="button primary" to="/">
+        Go to the library
+      </Link>
+    </main>
+  )
+}
+
+const router = createBrowserRouter([
+  { path: '/', element: <LibraryPage /> },
+  { path: '*', element: <NotFound /> },
+])
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
+    </QueryClientProvider>
+  </StrictMode>,
+)
