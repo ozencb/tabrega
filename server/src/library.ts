@@ -58,7 +58,7 @@ function fileNamePart(value: string): string {
   return name.trimEnd()
 }
 
-const stem = (path: string) => basename(path).slice(0, -(songExtension(path)?.length ?? 0))
+export const titleFromPath = (path: string) => basename(path).slice(0, -(songExtension(path)?.length ?? 0))
 
 async function writeNew(ctx: Context, folder: string, name: string, ext: string, bytes: Uint8Array): Promise<string> {
   await mkdir(join(libraryDir(ctx), folder), { recursive: true })
@@ -74,7 +74,7 @@ async function writeNew(ctx: Context, folder: string, name: string, ext: string,
 }
 
 function insertSong(ctx: Context, file: FoundFile, hash: string, meta: Metadata, extra?: NewFile['extra']): number {
-  const title = (meta.title || extra?.title || stem(file.path)).slice(0, MAX_FIELD_LENGTH)
+  const title = (meta.title || extra?.title || titleFromPath(file.path)).slice(0, MAX_FIELD_LENGTH)
   const artist = (meta.artist || extra?.artist || '').slice(0, MAX_FIELD_LENGTH)
   const tags = extra?.tags ?? []
   const { lastInsertRowid } = ctx.db
@@ -100,7 +100,7 @@ export async function addFile(ctx: Context, input: NewFile): Promise<Song> {
 
   return exclusively(ctx, async () => {
     const folder = fileNamePart(meta?.artist || input.extra?.artist || '') || 'Unknown artist'
-    const name = fileNamePart(meta?.title || input.extra?.title || stem(input.name)) || 'Untitled'
+    const name = fileNamePart(meta?.title || input.extra?.title || titleFromPath(input.name)) || 'Untitled'
     const path = await writeNew(ctx, folder, name, ext, input.bytes)
     const info = await stat(libraryPath(ctx, path))
     const file = { path, mtimeMs: info.mtimeMs, size: info.size }
@@ -150,7 +150,7 @@ export async function saveText(ctx: Context, id: number, input: { text: string; 
   })
 }
 
-async function findFiles(root: string, folder = ''): Promise<FoundFile[]> {
+export async function findFiles(root: string, folder = ''): Promise<FoundFile[]> {
   let entries
   try {
     entries = await readdir(join(root, folder), { withFileTypes: true })
@@ -175,7 +175,7 @@ async function findFiles(root: string, folder = ''): Promise<FoundFile[]> {
 /** Saves what is known about a file whose content changed. Unreadable content keeps the old details. */
 export function updateSong(ctx: Context, row: SongRow, file: FoundFile, hash: string, meta: Metadata | null): void {
   const next = meta
-    ? { title: meta.title || stem(file.path), artist: meta.artist, album: meta.album, copyright: meta.copyright }
+    ? { title: meta.title || titleFromPath(file.path), artist: meta.artist, album: meta.album, copyright: meta.copyright }
     : { title: row.title, artist: row.artist, album: row.album, copyright: row.copyright }
   ctx.db
     .prepare(
