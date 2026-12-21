@@ -3,8 +3,10 @@ import { Hono, type Context as RequestContext } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { HttpError, type Context } from './context.ts'
-import { addFile, deleteSong, hashBytes, readSongFile, scanLibrary } from './library.ts'
+import { LIBRARY_ID } from './db.ts'
+import { addFile, deleteSong, hashBytes, scanLibrary } from './library.ts'
 import { getPlayerState, getSong, getSongRow, lastPlayed, listSongs, setFavorite, setPlayerState } from './songs.ts'
+import { addSource, listSources, readSong, refreshSource, refreshStale, removeSource, saveCopy, unlinkSong } from './sources.ts'
 
 const MAX_REQUEST_BYTES = 110 * 1024 * 1024
 const songId = '/songs/:id{[0-9]+}'
@@ -48,13 +50,15 @@ export function apiRoutes(ctx: Context): Hono {
   api.get(songId, c => c.json({ song: getSong(ctx, idOf(c)), state: getPlayerState(ctx, idOf(c)) }))
 
   api.delete(songId, async c => {
-    await deleteSong(ctx, idOf(c))
+    const row = getSongRow(ctx, idOf(c))
+    if (row.source_id === LIBRARY_ID) await deleteSong(ctx, row.id)
+    else unlinkSong(ctx, row)
     return c.json({ ok: true })
   })
 
   api.get(`${songId}/file`, async c => {
     const row = getSongRow(ctx, idOf(c))
-    const bytes = await readSongFile(ctx, row)
+    const bytes = await readSong(ctx, row)
     return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
       'Content-Type': 'application/octet-stream',
       'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(row.path.split('/').at(-1) ?? 'song')}`,
@@ -70,6 +74,17 @@ export function apiRoutes(ctx: Context): Hono {
 
   api.put(`${songId}/player-state`, async c => {
     setPlayerState(ctx, idOf(c), await bodyOf(c, playerStateSchema))
+    return c.json({ ok: true })
+  })
+
+  api.post(`${songId}/save`, async c => c.json(await saveCopy(ctx, idOf(c))))
+
+  api.get('/sources', c => c.json(listSources(ctx)))
+  api.post('/sources', async c => c.json(await addSource(ctx, (await bodyOf(c, z.object({ url: z.string().max(4000) }))).url)))
+  api.post('/sources/refresh-stale', async c => c.json(await refreshStale(ctx)))
+  api.post('/sources/:id{[0-9]+}/refresh', async c => c.json(await refreshSource(ctx, idOf(c))))
+  api.delete('/sources/:id{[0-9]+}', c => {
+    removeSource(ctx, idOf(c))
     return c.json({ ok: true })
   })
 

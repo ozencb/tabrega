@@ -58,6 +58,9 @@ export function listSongs(ctx: Context, filter: { q?: string; source?: number } 
   if (filter.source !== undefined) {
     where.push('songs.source_id = ?')
     params.push(filter.source)
+  } else {
+    where.push(`NOT (songs.source_id <> ${LIBRARY_ID} AND EXISTS (
+      SELECT 1 FROM songs AS copy WHERE copy.url = songs.url AND copy.source_id = ${LIBRARY_ID} AND copy.missing = 0))`)
   }
   for (const term of searchTerms(filter.q ?? '')) {
     where.push('instr(songs.search, ?) > 0')
