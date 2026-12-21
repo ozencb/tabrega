@@ -1,0 +1,14 @@
+.split { flex: 1; min-height: 0; display: flex; }
+.split .source { display: flex; flex-direction: column; width: 42%; min-width: 0; border-right: 1px solid var(--line); }
+.split .score-sheet { flex: 1; min-width: 0; }
+.text-pane { flex: 1; min-height: 0; overflow: hidden; }
+.text-pane > div { height: 100%; }
+.problems { min-height: 44px; max-height: 30%; overflow: auto; padding: 11px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.problems.bad { color: var(--ink); box-shadow: inset 4px 0 var(--danger); }
+.track-select { height: 40px; max-width: 160px; padding: 0 8px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); font: inherit; color: inherit; }
+
+@media (max-width: 699px) {
+  .split { flex-direction: column; }
+  .split .source { width: auto; height: 46%; border-right: 0; border-bottom: 1px solid var(--line); }
+  .track-select { max-width: 96px; }
+}

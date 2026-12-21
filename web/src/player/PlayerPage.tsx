@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
 import { SongMenu } from '../library/SongMenu.tsx'
 import { useChange, useFavorite, useSetlists, useSongs } from '../queries.ts'
+import { ConfirmDialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
 import { useToast } from '../ui/Toast.tsx'
@@ -68,6 +69,38 @@ function Mistakes({ errors }: { errors: TextError[] }) {
   )
 }
 
+function EditButton({ song, query }: { song: Song; query: string }) {
+  const navigate = useNavigate()
+  const [asking, setAsking] = useState(false)
+  const copy = useChange(api.saveCopy, saved => void navigate(`/songs/${saved.id}/edit${query}`))
+  const label = (
+    <>
+      <Icon name="edit" />
+      <span className="wide-only">Edit</span>
+    </>
+  )
+  if (song.editable) {
+    return (
+      <Link className="button" to={`/songs/${song.id}/edit${query}`} aria-label="Edit" title="Edit">
+        {label}
+      </Link>
+    )
+  }
+  if (!song.linked || !song.path.toLowerCase().endsWith('.atex')) return null
+  return (
+    <>
+      <button type="button" className="button" aria-label="Edit" title="Edit" onClick={() => setAsking(true)}>
+        {label}
+      </button>
+      {asking && (
+        <ConfirmDialog title="Save a copy to edit" action="Save copy and edit" onConfirm={() => copy.mutate(song.id)} onClose={() => setAsking(false)}>
+          This song is kept somewhere else. Editing works on your own copy, and the original stays as it is.
+        </ConfirmDialog>
+      )}
+    </>
+  )
+}
+
 function PlayerHeader({ song }: { song: Song | undefined }) {
   const navigate = useNavigate()
   const toast = useToast()
@@ -110,6 +143,7 @@ function PlayerHeader({ song }: { song: Song | undefined }) {
               <span className="wide-only">Save</span>
             </button>
           )}
+          <EditButton song={song} query={query} />
           <IconButton
             icon="heart"
             label="Favorite"
