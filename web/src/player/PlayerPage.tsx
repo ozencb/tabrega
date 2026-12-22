@@ -2,8 +2,8 @@ import './player.css'
 import type { model } from '@coderline/alphatab'
 import { useQuery } from '@tanstack/react-query'
 import type { PlayerState, Song } from '@tabrega/shared/api'
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
 import { SongMenu } from '../library/SongMenu.tsx'
 import { useKeys, type KeyMap } from '../keys.ts'
@@ -36,6 +36,9 @@ export function PlayerPage() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const setlist = Number(params.get('setlist'))
+  const { running, next } = useSetlistRun(song)
+  // Opening, reloading and going back are all POP. Sound starts only when the run itself moves here.
+  const autoStart = useNavigationType() !== 'POP' && running
   const back = () => void navigate(setlist ? `/?setlist=${setlist}` : '/')
   // With a player shown, Escape is its to handle, as it may have a panel to close first.
   const playable = !problem && parsed && !('errors' in parsed) && details.data
@@ -55,7 +58,7 @@ export function PlayerPage() {
       ) : parsed && 'errors' in parsed ? (
         <Mistakes errors={parsed.errors} />
       ) : parsed && details.data ? (
-        <Player key={`${id}-${file.dataUpdatedAt}`} onBack={back} song={details.data.song} saved={details.data.state} score={parsed.score} />
+        <Player key={`${id}-${params.get('at')}-${file.dataUpdatedAt}`} running={running} autoStart={autoStart} onFinished={next} onBack={back} song={details.data.song} saved={details.data.state} score={parsed.score} />
       ) : (
         <main className="score-sheet" aria-busy="true" />
       )}
@@ -80,6 +83,35 @@ function Mistakes({ errors }: { errors: TextError[] }) {
       </div>
     </main>
   )
+}
+
+/** Where the song is in its setlist, and how to move on. In a run, each song starts by itself. */
+function useSetlistRun(song: Song | undefined) {
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const setlistId = Number(params.get('setlist'))
+  const setlist = useSetlists().data?.find(list => list.id === setlistId)
+  const songs = useSongs().data
+  const running = setlist !== undefined && params.has('play')
+
+  // A song can be in a setlist twice, so the position is kept as well as the song.
+  const given = Number(params.get('at') ?? -1)
+  const at = setlist && song ? (setlist.songIds[given] === song.id ? given : setlist.songIds.indexOf(song.id)) : -1
+  // Songs that cannot be played right now are skipped.
+  const playable = (id: number) => songs?.some(other => other.id === id && !other.unavailable)
+  const goTo = (position: number) => {
+    const id = setlist?.songIds[position]
+    if (at < 0 || id === undefined) return undefined
+    return () => void navigate(`/songs/${id}?setlist=${setlistId}${running ? '&play=1' : ''}&at=${position}`, { replace: true })
+  }
+
+  return {
+    setlist,
+    running,
+    at,
+    previous: goTo(setlist?.songIds.slice(0, Math.max(at, 0)).findLastIndex(playable) ?? -1),
+    next: goTo(setlist?.songIds.findIndex((id, position) => position > at && playable(id)) ?? -1),
+  }
 }
 
 function EditButton({ song, query }: { song: Song; query: string }) {
@@ -119,20 +151,12 @@ function PlayerHeader({ song }: { song: Song | undefined }) {
   const toast = useToast()
   const favorite = useFavorite()
   const { openSettings } = usePopups()
-  const [params] = useSearchParams()
-  const setlistId = Number(params.get('setlist'))
-  const setlist = useSetlists().data?.find(list => list.id === setlistId)
-  const songs = useSongs().data
+  const { setlist, running, at, previous, next } = useSetlistRun(song)
   const query = setlist ? `?setlist=${setlist.id}` : ''
   const save = useChange(api.saveCopy, copy => {
     toast(`Saved ${copy.title} to your library`)
-    void navigate(`/songs/${copy.id}${query}`, { replace: true })
+    void navigate(`/songs/${copy.id}${query}${running ? '&play=1' : ''}${at < 0 ? '' : `&at=${at}`}`, { replace: true })
   })
-
-  // Songs that cannot be played right now are skipped.
-  const playable = setlist?.songIds.filter(id => id === song?.id || songs?.some(other => other.id === id && !other.unavailable)) ?? []
-  const position = song ? playable.indexOf(song.id) : -1
-  const go = (step: number) => void navigate(`/songs/${playable[position + step]}${query}`, { replace: true })
 
   return (
     <header className="topbar">
@@ -145,8 +169,8 @@ function PlayerHeader({ song }: { song: Song | undefined }) {
       </div>
       {setlist && song && (
         <>
-          <IconButton icon="back" label="Previous song" disabled={position < 1} onClick={() => go(-1)} />
-          <IconButton icon="next" label="Next song" disabled={position < 0 || position >= playable.length - 1} onClick={() => go(1)} />
+          <IconButton icon="back" label="Previous song" disabled={!previous} onClick={previous} />
+          <IconButton icon="next" label="Next song" disabled={!next} onClick={next} />
         </>
       )}
       {song && (
@@ -157,7 +181,7 @@ function PlayerHeader({ song }: { song: Song | undefined }) {
               <span className="wide-only">Save</span>
             </button>
           )}
-          <EditButton song={song} query={query} />
+          <EditButton key={`edit-${song.id}`} song={song} query={query} />
           <IconButton
             icon="heart"
             label="Favorite"
@@ -166,7 +190,7 @@ function PlayerHeader({ song }: { song: Song | undefined }) {
             onClick={() => favorite.mutate(song)}
           />
           <IconButton icon="settings" label="Settings" onClick={openSettings} />
-          <SongMenu song={song} onDeleted={() => void navigate(`/${query}`)} />
+          <SongMenu key={`menu-${song.id}`} song={song} onDeleted={() => void navigate(`/${query}`)} />
         </>
       )}
     </header>
@@ -177,10 +201,15 @@ interface PlayerProps {
   song: Song
   saved: PlayerState | null
   score: model.Score
+  /** Move on when the song ends. */
+  running: boolean
+  /** Play as soon as the song is ready. */
+  autoStart: boolean
+  onFinished: (() => void) | undefined
   onBack(): void
 }
 
-function Player({ song, saved, score, onBack }: PlayerProps) {
+function Player({ song, saved, score, running, autoStart, onFinished, onBack }: PlayerProps) {
   const toast = useToast()
   const scroller = useRef<HTMLElement>(null)
   const host = useRef<HTMLDivElement>(null)
@@ -194,14 +223,30 @@ function Player({ song, saved, score, onBack }: PlayerProps) {
   const training = run !== null
   const [state, change] = usePlayerState(song.id, fitState(saved, { bars: score.masterBars.length, tracks: score.tracks.length }))
 
+  // A saved loop would keep a run on one song, so it waits until a loop is chosen again.
+  const [loopHeld, setLoopHeld] = useState(running)
+  const loop = loopHeld ? null : state.loop
+  const changeLoop = useCallback(
+    (next: PlayerState['loop']) => {
+      setLoopHeld(false)
+      change({ loop: next })
+    },
+    [change],
+  )
+
   const onEvent = useEffectEvent((message: string) => toast(message))
+  const onPassFinished = useEffectEvent(() => {
+    setRun(current => current && finishPass(current))
+    // A loop or the trainer repeats, so the song has not ended.
+    if (running && !run && !loop) onFinished?.()
+  })
   useEffect(() => {
     const next = new ScorePlayer(host.current!, scroller.current!)
     next.on('ready', () => setReady(true))
     next.on('playing', setPlaying)
     next.on('bar', setCurrentBar)
-    next.on('loop', loop => change({ loop }))
-    next.on('passFinished', () => setRun(current => current && finishPass(current)))
+    next.on('loop', changeLoop)
+    next.on('passFinished', onPassFinished)
     next.on('error', onEvent)
     setPlayer(next)
     return () => {
@@ -212,7 +257,7 @@ function Player({ song, saved, score, onBack }: PlayerProps) {
       setCurrentBar(0)
       setRun(null)
     }
-  }, [change])
+  }, [changeLoop])
 
   useEffect(() => player?.showTracks(state.shownTracks), [player, state.shownTracks])
   useEffect(() => player?.setStaff(state.staff), [player, state.staff])
@@ -224,12 +269,18 @@ function Player({ song, saved, score, onBack }: PlayerProps) {
     player?.setLoop(loop)
     if (run) startTraining()
   })
-  useEffect(() => setLoop(state.loop), [player, state.loop])
+  useEffect(() => setLoop(loop), [player, loop])
   useEffect(() => player?.setClick(state.click || (training && trainer.metronome)), [player, state.click, training, trainer.metronome])
   useEffect(() => player?.setClickOnly(training && trainer.clickOnly), [player, training, trainer.clickOnly])
   useEffect(() => player?.setCountIn(state.countIn), [player, state.countIn])
   useEffect(() => player?.setTracks(state.tracks), [player, state.tracks])
   useEffect(() => player?.showScore(score), [player, score])
+  const start = useEffectEvent(() => {
+    if (autoStart) player?.play()
+  })
+  useEffect(() => {
+    if (ready) start()
+  }, [ready])
 
   function startTraining() {
     setRun(startTrainer(trainer.settings, state.speed))
@@ -248,9 +299,9 @@ function Player({ song, saved, score, onBack }: PlayerProps) {
   }
 
   function toggleLoop() {
-    if (state.loop || !player) return change({ loop: null })
+    if (loop || !player) return changeLoop(null)
     const bar = player.currentBar
-    change({ loop: { startBar: bar, endBar: bar } })
+    changeLoop({ startBar: bar, endBar: bar })
     toast(
       matchMedia('(pointer: coarse)').matches
         ? 'Looping this bar. To loop more, hold a bar on the score, then drag.'
@@ -262,14 +313,14 @@ function Player({ song, saved, score, onBack }: PlayerProps) {
   const togglePanel = (next: Panel) => setPanel(current => (current === next ? null : next))
   const lastBar = score.masterBars.length - 1
   const loopFrom = (ends: (bar: number) => BarRange) => {
-    if (player) change({ loop: ends(player.currentBar) })
+    if (player) changeLoop(ends(player.currentBar))
   }
   const playerKeys: KeyMap = {
     Space: () => player?.playPause(),
     ArrowLeft: () => player?.seekBar(player.currentBar - 1),
     ArrowRight: () => player?.seekBar(player.currentBar + 1),
-    '[': () => loopFrom(bar => withStart(state.loop, bar, lastBar)),
-    ']': () => loopFrom(bar => withEnd(state.loop, bar)),
+    '[': () => loopFrom(bar => withStart(loop, bar, lastBar)),
+    ']': () => loopFrom(bar => withEnd(loop, bar)),
     l: toggleLoop,
     '-': () => changeSpeed(stepSpeed(speed, -1)),
     '+': () => changeSpeed(stepSpeed(speed, 1)),
@@ -298,7 +349,7 @@ function Player({ song, saved, score, onBack }: PlayerProps) {
               <TrainerPanel
                 options={trainer}
                 run={run}
-                hasLoop={state.loop !== null}
+                hasLoop={loop !== null}
                 onChange={setTrainer}
                 onStart={startTraining}
                 onStop={() => stopTraining(state.speed)}
@@ -309,7 +360,7 @@ function Player({ song, saved, score, onBack }: PlayerProps) {
         )}
       </div>
       <PlayerBar
-        state={state}
+        state={{ ...state, loop }}
         speed={speed}
         training={training}
         ready={ready}
@@ -325,13 +376,13 @@ function Player({ song, saved, score, onBack }: PlayerProps) {
             <BarStrip
               bars={score.masterBars.length}
               current={currentBar}
-              loop={state.loop}
+              loop={loop}
               disabled={!ready}
               onJump={bar => player?.seekBar(bar)}
-              onLoop={loop => change({ loop })}
+              onLoop={changeLoop}
             />
-            {state.loop && (
-              <button type="button" className="button clear-loop" aria-label={`Stop looping ${describeLoop(state.loop)}`} title="Stop looping" onClick={toggleLoop}>
+            {loop && (
+              <button type="button" className="button clear-loop" aria-label={`Stop looping ${describeLoop(loop)}`} title="Stop looping" onClick={toggleLoop}>
                 ✕ <Key k="L" />
               </button>
             )}

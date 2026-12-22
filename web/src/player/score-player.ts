@@ -178,6 +178,10 @@ export class ScorePlayer {
     this.api.playPause()
   }
 
+  play(): void {
+    this.api.play()
+  }
+
   pause(): void {
     this.api.pause()
   }

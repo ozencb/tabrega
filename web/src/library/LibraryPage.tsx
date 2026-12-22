@@ -1,7 +1,7 @@
 import './library.css'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
 import { useKeys } from '../keys.ts'
 import { refreshLibrary, useLastPlayed, useSetlists, useSongs } from '../queries.ts'
@@ -82,6 +82,8 @@ export function LibraryPage() {
 
   const setlist = kind === 'setlist' ? (setlists.data?.find(list => list.id === id) ?? null) : null
 
+  const first = setlist ? inView.find(entry => !entry.song.unavailable)?.song : undefined
+
   function content() {
     if (songs.isPending) return null
     if (songs.isError) return <Notice title="The library could not be loaded">{songs.error.message}</Notice>
@@ -112,6 +114,12 @@ export function LibraryPage() {
         <button type="button" className="backdrop" aria-label="Close menu" onClick={() => setDrawerOpen(false)} />
         <main className="song-panel">
           {scanning && <p className="scanning">Reading your library folder. Songs appear here as they are found.</p>}
+          {setlist && first && (
+            <Link className="button primary play-setlist" to={`/songs/${first.id}?setlist=${setlist.id}&play=1&at=${setlist.songIds.indexOf(first.id)}`}>
+              <Icon name="play" />
+              Play setlist
+            </Link>
+          )}
           {content()}
         </main>
       </div>
