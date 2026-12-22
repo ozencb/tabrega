@@ -46,7 +46,8 @@ npm run perf         performance budgets (build first)
 
 ## Git
 
-- Commit, push or rewrite history only when the maintainer asks.
+- When a piece of work is complete, commit it and merge it into `main` without asking, unless it has a major issue: a failing check or an unfixed serious bug. Then leave it off `main` and say why. A test that fails the same way on `main` does not block.
+- Push or rewrite history only when the maintainer asks.
 - Stage files by name. Do not use `git add .` or `git add -A`.
 - One logical change per commit.
 - Do not add AI co-author trailers. The README covers AI use.
