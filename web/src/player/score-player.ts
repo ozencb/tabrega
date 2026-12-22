@@ -4,8 +4,8 @@ import { onThemeChange } from '../theme.ts'
 import { barRange, exactRange, wholeSong, type BarRange } from './loop.ts'
 import type { LoopRange } from './seamless-loop.ts'
 
-const HOLD_MS = 350
-const TAP_SLOP = 8
+export const HOLD_MS = 350
+export const TAP_SLOP = 8
 const NOTE_BAND_WIDTH = 18
 
 /** A place in the score. Strings count from 1, the highest. */
@@ -23,6 +23,8 @@ export interface ScorePlayerEvents {
   playing: (playing: boolean) => void
   loop: (range: BarRange) => void
   passFinished: () => void
+  /** The bar now being heard, or where the cursor is. */
+  bar: (bar: number) => void
   /** A click on the score. The string is known only on tab. */
   pick: (beat: model.Beat, string: number | null) => void
   error: (message: string) => void
@@ -65,12 +67,18 @@ export class ScorePlayer {
   private readonly editCell = document.createElement('div')
   private readonly badBars = document.createElement('div')
   private place: Place | null = null
+  private heardBar = 0
+  /** Where the cursor was just sent, until alphaTab reports being there. It answers late. */
+  private soughtBar: number | null = null
+  /** A bar to scroll to once the cursor is there. */
+  private revealBar: number | null = null
   private markedBars: number[] = []
   private readonly listeners: { [E in keyof ScorePlayerEvents]: Set<ScorePlayerEvents[E]> } = {
     ready: new Set(),
     playing: new Set(),
     loop: new Set(),
     passFinished: new Set(),
+    bar: new Set(),
     pick: new Set(),
     error: new Set(),
   }
@@ -122,6 +130,7 @@ export class ScorePlayer {
     })
     this.api.playerStateChanged.on(event => {
       const playing = event.state === 1
+      this.soughtBar = null
       // Following the cursor all the time would scroll the title away as soon as a song opens.
       this.api.settings.player.scrollMode = playing ? ScrollMode.Continuous : ScrollMode.Off
       this.api.updateSettings()
@@ -232,9 +241,28 @@ export class ScorePlayer {
     return staff.isStringed && !staff.isPercussion && this.staff !== 'notes'
   }
 
+  /** Moves the cursor to the start of a bar, or as close to it as the loop allows. */
+  seekBar(bar: number): void {
+    const { score, tickCache } = this.api
+    const master = score?.masterBars[Math.min(Math.max(bar, 0), score.masterBars.length - 1)]
+    if (!master || !tickCache) return
+    this.seek(tickCache.getMasterBarStart(master))
+    // While playing, alphaTab follows the cursor itself.
+    if (this.api.playerState !== 1) this.revealBar = this.soughtBar
+  }
+
   get currentBar(): number {
-    const beat = this.api.tickCache?.findBeat(new Set(this.shownTracks), this.api.tickPosition)?.beat
-    return beat?.voice.bar.index ?? 0
+    return this.soughtBar ?? this.barAtTick(this.api.tickPosition) ?? 0
+  }
+
+  private barAtTick(tick: number): number | undefined {
+    return this.api.tickCache?.findBeat(new Set(this.shownTracks), tick)?.beat.voice.bar.index
+  }
+
+  private heard(bar: number): void {
+    if (bar === this.heardBar) return
+    this.heardBar = bar
+    this.emit('bar', bar)
   }
 
   setSpeed(percent: number): void {
@@ -344,6 +372,9 @@ export class ScorePlayer {
    */
   private showNote(tick: number): void {
     const beat = this.api.tickCache?.findBeat(new Set(this.shownTracks), tick)?.beat ?? this.firstBeat()
+    const index = beat?.voice.bar.index
+    if (index === this.soughtBar) this.soughtBar = null
+    if (index !== undefined && this.soughtBar === null) this.heard(index)
     const bounds = beat && this.api.boundsLookup?.findBeat(beat)
     if (!bounds) return
     const bar = bounds.barBounds.masterBarBounds.visualBounds
@@ -353,6 +384,10 @@ export class ScorePlayer {
       transform: `translate(${bounds.onNotesX - NOTE_BAND_WIDTH / 2}px, ${bar.y}px)`,
     })
     if (this.noteBand.parentElement !== this.host) this.host.prepend(this.noteBand)
+    if (index !== undefined && index === this.revealBar) {
+      this.revealBar = null
+      this.noteBand.scrollIntoView({ block: 'nearest' })
+    }
   }
 
   private firstBeat(): model.Beat | undefined {
@@ -473,6 +508,9 @@ export class ScorePlayer {
 
   private seek(tick: number): void {
     const range = this.api.playbackRange
-    this.api.tickPosition = range ? Math.min(Math.max(tick, range.startTick), range.endTick - 1) : tick
+    const target = range ? Math.min(Math.max(tick, range.startTick), range.endTick - 1) : tick
+    this.soughtBar = this.barAtTick(target) ?? null
+    if (this.soughtBar !== null) this.heard(this.soughtBar)
+    this.api.tickPosition = target
   }
 }

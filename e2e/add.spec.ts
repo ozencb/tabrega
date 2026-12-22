@@ -49,7 +49,7 @@ test('links a collection, saves a song from it, and removes it', async ({ page, 
 
   await page.goto(app.url)
   await page.getByRole('button', { name: 'Save Greensleeves to my library' }).click()
-  await expect(songs(page).filter({ hasText: 'Greensleeves' })).toContainText('My library')
+  await expect(songs(page).filter({ hasText: 'Greensleeves' })).not.toContainText("Bob's tabs")
   await expect(songs(page)).toHaveCount(2)
 
   await openSidebar(page, isPhone)

@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { useLastPlayed } from '../queries.ts'
 import { Icon } from '../ui/Icon.tsx'
+import { Key } from '../ui/Key.tsx'
 import { describeProgress } from './view.ts'
 
 export function ContinueStrip() {
@@ -15,6 +16,7 @@ export function ContinueStrip() {
       <Link className="button primary" to={`/songs/${data.song.id}`}>
         <Icon name="play" />
         Resume
+        <Key k="R" />
       </Link>
     </section>
   )

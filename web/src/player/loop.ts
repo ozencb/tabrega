@@ -24,3 +24,15 @@ export function exactRange(lookup: midi.MidiTickLookup, score: model.Score, rang
     endTick: lookup.getMasterBarStart(last) + last.calculateDuration(),
   }
 }
+
+/** Loops from a bar on: to the end already set, or else to the last bar. */
+export function withStart(loop: BarRange | null, bar: number, last: number): BarRange {
+  return { startBar: bar, endBar: loop && loop.endBar >= bar ? loop.endBar : last }
+}
+
+/** Loops up to a bar: from the start already set, or else from the first bar. */
+export function withEnd(loop: BarRange | null, bar: number): BarRange {
+  return { startBar: loop && loop.startBar <= bar ? loop.startBar : 0, endBar: bar }
+}
+
+export const stepSpeed = (speed: number, direction: 1 | -1): number => Math.min(150, Math.max(25, speed + 5 * direction))

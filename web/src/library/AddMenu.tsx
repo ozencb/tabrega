@@ -4,6 +4,7 @@ import { api, type UploadResult } from '../api.ts'
 import { useChange } from '../queries.ts'
 import { Dialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
+import { Key } from '../ui/Key.tsx'
 import { Menu } from '../ui/Menu.tsx'
 import { useToast } from '../ui/Toast.tsx'
 import { TextDialog } from './TextDialog.tsx'
@@ -57,6 +58,7 @@ export function AddMenu() {
       <Menu
         label="Add"
         className="button primary"
+        hotkey="n"
         items={[
           { label: 'Upload files', detail: 'alphaTex or MusicXML', onSelect: () => picker.current?.click() },
           { label: 'Link a collection or file', detail: 'Play songs kept somewhere else', onSelect: () => setDialog('link') },
@@ -65,6 +67,7 @@ export function AddMenu() {
       >
         <Icon name="plus" />
         <span className="wide-only">{upload.isPending ? 'Adding' : 'Add'}</span>
+        <Key k="N" />
       </Menu>
       <input
         ref={picker}

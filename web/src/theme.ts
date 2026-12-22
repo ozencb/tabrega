@@ -1,20 +1,58 @@
-export type Theme = 'system' | 'light' | 'dark'
+export const THEMES = [
+  ['songbook', 'Songbook'],
+  ['gruvbox', 'Gruvbox'],
+  ['catppuccin', 'Catppuccin'],
+  ['nord', 'Nord'],
+  ['solarized', 'Solarized'],
+] as const
 
-const KEY = 'theme'
+export type ThemeName = (typeof THEMES)[number][0]
+export type Mode = 'system' | 'light' | 'dark'
 
-export function savedTheme(): Theme {
-  const value = localStorage.getItem(KEY)
-  return value === 'light' || value === 'dark' ? value : 'system'
+export interface Settings {
+  theme: ThemeName
+  mode: Mode
 }
 
-export function applyTheme(theme: Theme): void {
-  if (theme === 'system') {
-    localStorage.removeItem(KEY)
-    delete document.documentElement.dataset.theme
-  } else {
-    localStorage.setItem(KEY, theme)
-    document.documentElement.dataset.theme = theme
+const KEY = 'settings'
+/** Where earlier versions kept the light or dark choice. */
+const OLD_KEY = 'theme'
+
+const MODES: Mode[] = ['system', 'light', 'dark']
+
+export function parseSettings(stored: string | null, legacyTheme: string | null): Settings {
+  let saved: Partial<Settings> = {}
+  try {
+    saved = JSON.parse(stored ?? 'null') ?? { mode: legacyTheme as Mode }
+  } catch {
+    // Unreadable settings are the same as none.
   }
+  return {
+    theme: THEMES.find(([name]) => name === saved.theme)?.[0] ?? 'songbook',
+    mode: MODES.find(mode => mode === saved.mode) ?? 'system',
+  }
+}
+
+/** A browser can refuse storage, and settings are not worth a blank page. */
+export function savedSettings(): Settings {
+  try {
+    return parseSettings(localStorage.getItem(KEY), localStorage.getItem(OLD_KEY))
+  } catch {
+    return parseSettings(null, null)
+  }
+}
+
+export function applySettings(settings: Settings): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings))
+    localStorage.removeItem(OLD_KEY)
+  } catch {
+    // They still apply until the page is closed.
+  }
+  const root = document.documentElement
+  root.dataset.theme = settings.theme
+  if (settings.mode === 'system') delete root.dataset.mode
+  else root.dataset.mode = settings.mode
   window.dispatchEvent(new Event('themechange'))
 }
 

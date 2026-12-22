@@ -21,7 +21,7 @@
 .editor-tools [aria-pressed='true'] { background: var(--soft); color: var(--accent); font-weight: 700; }
 .fret-pad { display: none; }
 
-.song-settings h3 { margin: 6px 0 10px; font-size: 16px; }
+.song-settings h3 { margin: 6px 0 10px; font: 600 17px/1.3 var(--serif); }
 .field-row { display: flex; gap: 10px; }
 .field-row > * { flex: 1; min-width: 0; }
 .field select { width: 100%; height: 42px; background: var(--bg); }

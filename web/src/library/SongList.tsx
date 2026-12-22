@@ -1,9 +1,10 @@
 import type { Setlist, Song } from '@tabrega/shared/api'
 import { useQueryClient } from '@tanstack/react-query'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
-import { Link } from 'react-router'
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { api } from '../api.ts'
+import { useKeys } from '../keys.ts'
 import { useChange, useFavorite } from '../queries.ts'
 import { IconButton } from '../ui/IconButton.tsx'
 import { useToast } from '../ui/Toast.tsx'
@@ -30,7 +31,8 @@ function SongRow({ song, setlistId, onRemoveFromSetlist }: RowProps) {
   const toast = useToast()
   const favorite = useFavorite()
   const save = useChange(api.saveCopy, copy => toast(`Saved ${copy.title} to your library`))
-  const from = song.unavailable ? `${song.sourceName}, unavailable` : song.sourceName
+  // Songs of one's own library are the usual case, so only the others say where they are from.
+  const from = song.linked ? `${song.sourceName}${song.unavailable ? ', unavailable' : ''}` : song.unavailable ? 'Unavailable' : ''
   const title = (
     <>
       <span className="song-title">{song.title}</span>
@@ -50,8 +52,10 @@ function SongRow({ song, setlistId, onRemoveFromSetlist }: RowProps) {
           {title}
         </Link>
       )}
-      <span className="song-cell wide-only">{song.artist}</span>
-      <span className="song-cell muted wide-only">{from}</span>
+      <span className="song-cell wide-only">
+        {song.artist}
+        {from && <span className="song-source">{from}</span>}
+      </span>
       {song.unavailable ? (
         <IconButton icon="warning" label={`Why ${song.title} is unavailable`} onClick={explain} />
       ) : song.linked ? (
@@ -91,9 +95,11 @@ interface Props {
   songs: ListedSong[]
   setlist: Setlist | null
   canReorder: boolean
+  /** A change of view or search, which puts the choice back on the first song. */
+  resetKey: string
 }
 
-export function SongList({ songs, setlist, canReorder }: Props) {
+export function SongList({ songs, setlist, canReorder, resetKey }: Props) {
   const client = useQueryClient()
   const scroller = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<{ from: number; startY: number; offset: number } | null>(null)
@@ -107,6 +113,43 @@ export function SongList({ songs, setlist, canReorder }: Props) {
     estimateSize: () => rowHeight,
     overscan: 8,
   })
+
+  const navigate = useNavigate()
+  const toast = useToast()
+  const favorite = useFavorite()
+  // Remembered by row, so it stays on its song when the list shifts, and by place for when that row is gone.
+  const [choice, setChoice] = useState<{ view: string; row: string | undefined; index: number }>({ view: resetKey, row: undefined, index: 0 })
+  const found = choice.row === undefined ? -1 : keys.indexOf(choice.row)
+  const selected = choice.view !== resetKey ? 0 : found >= 0 ? found : Math.min(choice.index, songs.length - 1)
+  const choose = (index: number) => setChoice({ view: resetKey, row: keys[index], index })
+  useLayoutEffect(() => {
+    scroller.current!.scrollTop = 0
+  }, [resetKey])
+  const step = (by: number) => {
+    const next = Math.min(Math.max(selected + by, 0), songs.length - 1)
+    choose(next)
+    virtualizer.scrollToIndex(next)
+    // A button clicked earlier would otherwise keep Enter to itself.
+    const focused = document.activeElement
+    if (focused instanceof HTMLElement && !focused.matches('input')) focused.blur()
+  }
+  useKeys(
+    {
+      ArrowUp: () => step(-1),
+      ArrowDown: () => step(1),
+      Enter: () => {
+        const song = songs[selected]?.song
+        if (!song) return
+        if (song.unavailable) toast(whyUnavailable(song))
+        else void navigate(`/songs/${song.id}${setlist ? `?setlist=${setlist.id}` : ''}`)
+      },
+      f: () => {
+        const song = songs[selected]?.song
+        if (song) favorite.mutate(song)
+      },
+    },
+    ['ArrowUp', 'ArrowDown', 'Enter'],
+  )
 
   function update(songIds: number[]) {
     client.setQueryData<Setlist[]>(['setlists'], lists => lists?.map(list => (list.id === setlist!.id ? { ...list, songIds } : list)))
@@ -150,12 +193,6 @@ export function SongList({ songs, setlist, canReorder }: Props) {
 
   return (
     <>
-      <div className={`song-row song-head wide-only ${movable ? 'movable' : ''}`} aria-hidden="true">
-        {movable && <span />}
-        <span>Title</span>
-        <span>Artist</span>
-        <span>Source</span>
-      </div>
       <div className="song-scroll" ref={scroller}>
         <ul aria-label="Songs" style={{ height: songs.length * rowHeight, position: 'relative' }}>
           {virtualizer
@@ -167,7 +204,9 @@ export function SongList({ songs, setlist, canReorder }: Props) {
               return (
                 <li
                   key={keys[index]}
-                  className={`song-row ${movable ? 'movable' : ''} ${drag?.from === index ? 'moving' : ''} ${song.unavailable ? 'unavailable' : ''}`}
+                  className={`song-row ${movable ? 'movable' : ''} ${drag?.from === index ? 'moving' : ''} ${song.unavailable ? 'unavailable' : ''} ${index === selected ? 'selected' : ''}`}
+                  aria-current={index === selected ? 'true' : undefined}
+                  onFocus={() => choose(index)}
                   aria-setsize={songs.length}
                   aria-posinset={index + 1}
                   style={{ position: 'absolute', insetInline: 0, height: rowHeight, top: index * rowHeight, transform: `translateY(${offsetOf(index)}px)` }}

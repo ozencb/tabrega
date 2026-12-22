@@ -1,14 +1,17 @@
 import '@fontsource-variable/nunito-sans/wght.css'
+import '@fontsource-variable/literata/wght.css'
+import './themes.css'
 import './theme.css'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Link, RouterProvider } from 'react-router'
 import { LibraryPage } from './library/LibraryPage.tsx'
-import { applyTheme, savedTheme } from './theme.ts'
+import { applySettings, savedSettings } from './theme.ts'
+import { PopupsProvider } from './ui/popups.tsx'
 import { ToastProvider } from './ui/Toast.tsx'
 
-applyTheme(savedTheme())
+applySettings(savedSettings())
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -42,7 +45,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <RouterProvider router={router} />
+        <PopupsProvider>
+          <RouterProvider router={router} />
+        </PopupsProvider>
       </ToastProvider>
     </QueryClientProvider>
   </StrictMode>,

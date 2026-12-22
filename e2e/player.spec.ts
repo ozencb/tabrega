@@ -58,7 +58,7 @@ test('dragging across bars loops exactly those bars', async ({ page, app, isPhon
   await expect(bar(page).getByRole('button', { name: 'Stop looping 2 to 3' })).toBeVisible()
   await expect(page.locator('.loop-bands div').first()).toBeVisible()
   await page.keyboard.press('l')
-  await expect(bar(page).getByRole('button', { name: 'Loop', exact: true })).toBeVisible()
+  await expect(bar(page).getByRole('button', { name: /^Stop looping/ })).toHaveCount(0)
   await expect(page.locator('.loop-bands div')).toHaveCount(0)
 
   await page.mouse.click(third!.x, third!.y)
@@ -199,4 +199,191 @@ test('losing the network for a moment does not stop practice', async ({ page, ap
   await context.setOffline(false)
   await page.waitForTimeout(700)
   await expect(bar(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+})
+
+async function openSong(page: Page, app: TestApp, query = '') {
+  await app.add('a.atex', tex('A'))
+  const id = await only(app)
+  await page.goto(`${app.url}/songs/${id}${query}`)
+  await playable(page)
+  return id
+}
+
+test('bars and loop ends can be set from the keyboard', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  const id = await openSong(page, app)
+  const loop = async () => (await app.call('GET', `/api/songs/${id}`)).state.loop
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('[')
+  await expect.poll(loop).toEqual({ startBar: 1, endBar: expect.any(Number) })
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press(']')
+  await expect.poll(loop).toEqual({ startBar: 1, endBar: 2 })
+  await page.keyboard.press('l')
+  await expect.poll(loop).toBe(null)
+})
+
+test('the player is driven by keys', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  await openSong(page, app)
+  await page.keyboard.press('-')
+  await expect(bar(page).getByRole('button', { name: 'Speed 95%' })).toBeVisible()
+  await page.keyboard.press('+')
+  await expect(bar(page).getByRole('button', { name: 'Speed 100%' })).toBeVisible()
+  await page.keyboard.press('t')
+  await expect(page.getByRole('region', { name: 'Speed trainer' })).toBeVisible()
+  await page.keyboard.press('v')
+  await expect(page.getByRole('region', { name: 'Tracks' })).toBeVisible()
+  await page.keyboard.press('m')
+  await expect(bar(page).getByRole('button', { name: 'Metronome' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('Escape closes what is open, then goes back', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  const id = await openSong(page, app, '?setlist=1')
+  const here = `${app.url}/songs/${id}?setlist=1`
+  await page.keyboard.press('v')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('region', { name: 'Tracks' })).toHaveCount(0)
+  await page.keyboard.press(',')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Options for A' }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page).toHaveURL(here)
+  await page.keyboard.press('Escape')
+  await expect(page).not.toHaveURL(/songs/)
+})
+
+const cell = (page: Page, number: number) => page.getByRole('group', { name: 'Bars' }).getByRole('button', { name: `Bar ${number}`, exact: true })
+const center = async (page: Page, number: number) => {
+  const box = (await cell(page, number).boundingBox())!
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+test('the bar strip jumps on a click and loops on a drag', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'mouse')
+  await openSong(page, app)
+  const cursor = page.locator('.note-band')
+  const before = await cursor.boundingBox()
+  await cell(page, 3).click()
+  await expect(cell(page, 3)).toHaveAttribute('aria-current', 'true')
+  await expect.poll(() => cursor.boundingBox()).not.toEqual(before)
+  const [second, third] = [await center(page, 2), await center(page, 3)]
+  await page.mouse.move(second.x, second.y)
+  await page.mouse.down()
+  await page.mouse.move(third.x, third.y, { steps: 5 })
+  await page.mouse.up()
+  await expect(page.locator('.loop-bands div').first()).toBeVisible()
+  await bar(page).getByRole('button', { name: 'Stop looping 2 to 3' }).click()
+  await expect(page.locator('.loop-bands div')).toHaveCount(0)
+})
+
+test('touch: the bar strip loops on hold and drag, not on a swipe', async ({ page, app, isPhone }) => {
+  test.skip(!isPhone, 'touch')
+  await openSong(page, app)
+  const session = await page.context().newCDPSession(page)
+  const touch = (type: string, point?: { x: number; y: number }) =>
+    session.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: point ? [point] : [] })
+  const [first, second] = [await center(page, 1), await center(page, 2)]
+  await touch('touchStart', first)
+  await page.waitForTimeout(500)
+  await touch('touchMove', second)
+  await touch('touchEnd')
+  const loop = bar(page).getByRole('button', { name: 'Stop looping 1 to 2' })
+  await expect(loop).toBeVisible()
+  const third = await center(page, 3)
+  await touch('touchStart', third)
+  await touch('touchMove', { x: third.x - 60, y: third.y })
+  await touch('touchEnd')
+  await expect(loop).toBeVisible()
+})
+
+test('a long song scrolls the strip, not the page', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  await app.add('long.atex', `\\title "Long"\n\\tempo 120\n${'0.1.1 | '.repeat(300)}`)
+  await page.goto(`${app.url}/songs/${await only(app)}`)
+  await playable(page)
+  for (let i = 0; i < 80; i++) await page.keyboard.press('ArrowRight')
+  await expect(cell(page, 81)).toHaveAttribute('aria-current', 'true')
+  await expect(cell(page, 81)).toBeInViewport()
+  expect(await page.getByRole('group', { name: 'Bars' }).evaluate(strip => strip.scrollLeft)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => [scrollX, scrollY])).toEqual([0, 0])
+})
+
+test('speed steps with its buttons', async ({ page, app }) => {
+  await openSong(page, app)
+  await bar(page).getByRole('button', { name: 'Slower' }).click()
+  await expect(bar(page).getByRole('button', { name: 'Speed 95%' })).toBeVisible()
+  await bar(page).getByRole('button', { name: 'Faster' }).click()
+  await expect(bar(page).getByRole('button', { name: 'Speed 100%' })).toBeVisible()
+})
+
+const scrolled = (page: Page) => page.locator('.score-sheet').evaluate(sheet => sheet.scrollTop)
+const longSong = async (page: Page, app: TestApp) => {
+  await app.add('long.atex', `\\title "Long"\n\\tempo 120\n${'0.1.4 0.1.4 0.1.4 0.1.4 | '.repeat(120)}`)
+  await page.goto(`${app.url}/songs/${await only(app)}`)
+  await playable(page)
+}
+
+test('Space plays after using the dock with a mouse', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  await openSong(page, app)
+  await cell(page, 3).click()
+  await page.keyboard.press('Space')
+  await expect(bar(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+  await page.keyboard.press('Space')
+  await bar(page).getByRole('button', { name: 'Faster' }).click()
+  await page.keyboard.press('Space')
+  await expect(bar(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(bar(page).getByRole('button', { name: 'Speed 105%' })).toBeVisible()
+})
+
+test('a jump while paused brings the bar into view', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  await longSong(page, app)
+  expect(await scrolled(page)).toBe(0)
+  await cell(page, 50).click()
+  await expect.poll(() => scrolled(page)).toBeGreaterThan(100)
+  await expect(page.locator('.note-band')).toBeInViewport()
+})
+
+test('holding Space does not scroll the score', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  await longSong(page, app)
+  await page.locator('.score').click({ position: { x: 5, y: 5 } })
+  const before = await scrolled(page)
+  await page.keyboard.down('Space')
+  for (let i = 0; i < 5; i++) await page.keyboard.down('Space')
+  await page.keyboard.up('Space')
+  await page.waitForTimeout(300)
+  // Playing scrolls past the title, but a page scroll from the browser would be far more.
+  expect(await scrolled(page)).toBeLessThan(before + 200)
+})
+
+test('the current bar is marked in a readable colour inside a loop', async ({ page, app }) => {
+  await openSong(page, app)
+  await page.keyboard.press('l')
+  const [shadow, onAccent] = await cell(page, 1).evaluate(element => [getComputedStyle(element).boxShadow, getComputedStyle(element).color])
+  expect(shadow).toContain(onAccent)
+})
+
+test('Escape works from a panel field', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  await openSong(page, app)
+  await page.keyboard.press('t')
+  await page.getByRole('region', { name: 'Speed trainer' }).getByRole('spinbutton').first().focus()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('region', { name: 'Speed trainer' })).toHaveCount(0)
+  await expect(page).toHaveURL(/songs/)
+})
+
+test('Escape leaves a song that cannot be played', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  await app.add('a.atex', '\\title "Broken"\n0.1.4 0.9.4 |')
+  await page.goto(`${app.url}/songs/${await only(app)}`)
+  await expect(page.getByText('Note string is out of range')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page).not.toHaveURL(/songs/)
 })

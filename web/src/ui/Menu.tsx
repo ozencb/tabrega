@@ -10,12 +10,14 @@ export interface MenuItem {
 interface Props {
   label: string
   className?: string
+  /** The key that opens it, for the page to look up. */
+  hotkey?: string
   items: MenuItem[]
   children: ReactNode
 }
 
 /** A button that opens a list of actions. The browser's popover gives light dismiss and Escape. */
-export function Menu({ label, className = 'button', items, children }: Props) {
+export function Menu({ label, className = 'button', hotkey, items, children }: Props) {
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -36,6 +38,12 @@ export function Menu({ label, className = 'button', items, children }: Props) {
     list.current.querySelector('button')?.focus()
   }
 
+  // Chrome can leave focus on a hidden item, where it would swallow every key. This runs as
+  // the list closes, while `toggle` comes only after keys that are already waiting.
+  function handBack(event: ToggleEvent<HTMLDivElement>) {
+    if (event.newState === 'closed' && list.current?.contains(document.activeElement)) button.current?.focus()
+  }
+
   function move(event: KeyboardEvent<HTMLDivElement>) {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
     if (!step) return
@@ -47,10 +55,10 @@ export function Menu({ label, className = 'button', items, children }: Props) {
 
   return (
     <>
-      <button ref={button} type="button" className={className} aria-label={label} title={label} aria-haspopup="menu" popoverTarget={id}>
+      <button ref={button} type="button" className={className} aria-label={label} title={label} data-hotkey={hotkey} aria-haspopup="menu" popoverTarget={id}>
         {children}
       </button>
-      <div ref={list} id={id} className="menu" role="menu" aria-label={label} popover="auto" style={{ visibility: 'hidden' }} onToggle={place} onKeyDown={move}>
+      <div ref={list} id={id} className="menu" role="menu" aria-label={label} popover="auto" style={{ visibility: 'hidden' }} onBeforeToggle={handBack} onToggle={place} onKeyDown={move}>
         {items.map(item => (
           <button
             key={item.label}

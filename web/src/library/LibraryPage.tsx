@@ -1,41 +1,19 @@
 import './library.css'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
-import { refreshLibrary, useSetlists, useSongs } from '../queries.ts'
-import { applyTheme, savedTheme, type Theme } from '../theme.ts'
+import { useKeys } from '../keys.ts'
+import { refreshLibrary, useLastPlayed, useSetlists, useSongs } from '../queries.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
-import { Menu } from '../ui/Menu.tsx'
+import { Key } from '../ui/Key.tsx'
+import { usePopups } from '../ui/popups.tsx'
 import { AddMenu } from './AddMenu.tsx'
 import { ContinueStrip } from './ContinueStrip.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { SongList } from './SongList.tsx'
 import { search, songsInView, viewFrom } from './view.ts'
-
-const THEMES: [Theme, string][] = [
-  ['system', 'Same as system'],
-  ['light', 'Light'],
-  ['dark', 'Dark'],
-]
-
-function ThemeMenu() {
-  const [theme, setTheme] = useState(savedTheme)
-  const items = THEMES.map(([value, label]) => ({
-    label,
-    checked: theme === value,
-    onSelect: () => {
-      applyTheme(value)
-      setTheme(value)
-    },
-  }))
-  return (
-    <Menu label="Theme" items={items}>
-      <Icon name="theme" />
-    </Menu>
-  )
-}
 
 let checkedStaleSources = false
 
@@ -71,6 +49,7 @@ export function LibraryPage() {
   const [query, setQuery] = useState('')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const scanning = useBackgroundRefresh()
+  const { openSettings } = usePopups()
   const view = viewFrom(params)
   const songs = useSongs(view.kind === 'source' ? view.id : undefined)
   const setlists = useSetlists()
@@ -84,19 +63,29 @@ export function LibraryPage() {
   const deferredQuery = useDeferredValue(query)
   const found = useMemo(() => search(inView, deferredQuery), [inView, deferredQuery])
 
-  useEffect(() => {
-    if (!drawerOpen) return
-    const close = (event: KeyboardEvent) => event.key === 'Escape' && setDrawerOpen(false)
-    addEventListener('keydown', close)
-    return () => removeEventListener('keydown', close)
-  }, [drawerOpen])
+  const navigate = useNavigate()
+  const searchBox = useRef<HTMLInputElement>(null)
+  const last = useLastPlayed().data
+  useKeys(
+    {
+      '/': () => searchBox.current?.focus(),
+      r: () => (last ? void navigate(`/songs/${last.song.id}`) : false),
+      n: () => document.querySelector<HTMLElement>('[data-hotkey="n"]')?.click(),
+      Escape: () => {
+        if (drawerOpen) setDrawerOpen(false)
+        else if (document.activeElement === searchBox.current) searchBox.current?.blur()
+        else return false
+      },
+    },
+    ['Escape'],
+  )
 
   const setlist = kind === 'setlist' ? (setlists.data?.find(list => list.id === id) ?? null) : null
 
   function content() {
     if (songs.isPending) return null
     if (songs.isError) return <Notice title="The library could not be loaded">{songs.error.message}</Notice>
-    if (found.length) return <SongList songs={found} setlist={setlist} canReorder={!query} />
+    if (found.length) return <SongList songs={found} setlist={setlist} canReorder={!query} resetKey={`${kind}-${id}-${query}`} />
     if (inView.length) return <Notice title="No songs match">Try another title, artist or tag.</Notice>
     if (kind === 'favorites') return <Notice title="No favorites yet">Use the heart on a song to keep it here.</Notice>
     if (kind === 'setlist') return <Notice title="This setlist is empty">Add songs to it from the menu on each song.</Notice>
@@ -111,17 +100,18 @@ export function LibraryPage() {
         <h1 className="grow wide-only">Tabrega</h1>
         <label className="search">
           <Icon name="search" />
-          <input type="search" aria-label="Search songs" placeholder="Search songs" value={query} onChange={event => setQuery(event.target.value)} />
+          <input ref={searchBox} type="search" aria-label="Search songs" placeholder="Search songs" value={query} onChange={event => setQuery(event.target.value)} />
+          <Key k="/" />
         </label>
-        <ThemeMenu />
+        <IconButton icon="settings" label="Settings" onClick={openSettings} />
         <AddMenu />
       </header>
+      {!query && <ContinueStrip />}
       <div className="library">
         <Sidebar view={view} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
         <button type="button" className="backdrop" aria-label="Close menu" onClick={() => setDrawerOpen(false)} />
         <main className="song-panel">
           {scanning && <p className="scanning">Reading your library folder. Songs appear here as they are found.</p>}
-          {kind === 'all' && !query && <ContinueStrip />}
           {content()}
         </main>
       </div>

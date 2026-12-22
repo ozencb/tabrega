@@ -6,13 +6,18 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
 import { SongMenu } from '../library/SongMenu.tsx'
+import { useKeys, type KeyMap } from '../keys.ts'
 import { useChange, useFavorite, useSetlists, useSongs } from '../queries.ts'
 import { ConfirmDialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
+import { Key } from '../ui/Key.tsx'
+import { usePopups } from '../ui/popups.tsx'
 import { useToast } from '../ui/Toast.tsx'
+import { stepSpeed, withEnd, withStart, type BarRange } from './loop.ts'
+import { BarStrip } from './BarStrip.tsx'
 import { parseSong, type TextError } from './parse-song.ts'
-import { PlayerBar, type Panel } from './PlayerBar.tsx'
+import { describeLoop, PlayerBar, type Panel } from './PlayerBar.tsx'
 import { ScorePlayer } from './score-player.ts'
 import { SpeedPanel } from './SpeedPanel.tsx'
 import { TracksPanel } from './TracksPanel.tsx'
@@ -28,6 +33,13 @@ export function PlayerPage() {
   const parsed = useMemo(() => (song && file.data ? parseSong(song.path, file.data.bytes) : null), [song?.path, file.data])
   // Once a song is open, a failed refresh must not take it away.
   const problem = parsed ? null : (details.error ?? file.error)
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const setlist = Number(params.get('setlist'))
+  const back = () => void navigate(setlist ? `/?setlist=${setlist}` : '/')
+  // With a player shown, Escape is its to handle, as it may have a panel to close first.
+  const playable = !problem && parsed && !('errors' in parsed) && details.data
+  useKeys(playable ? {} : { Escape: back })
 
   return (
     <div className="page">
@@ -43,7 +55,7 @@ export function PlayerPage() {
       ) : parsed && 'errors' in parsed ? (
         <Mistakes errors={parsed.errors} />
       ) : parsed && details.data ? (
-        <Player key={`${id}-${file.dataUpdatedAt}`} song={details.data.song} saved={details.data.state} score={parsed.score} />
+        <Player key={`${id}-${file.dataUpdatedAt}`} onBack={back} song={details.data.song} saved={details.data.state} score={parsed.score} />
       ) : (
         <main className="score-sheet" aria-busy="true" />
       )}
@@ -106,6 +118,7 @@ function PlayerHeader({ song }: { song: Song | undefined }) {
   const navigate = useNavigate()
   const toast = useToast()
   const favorite = useFavorite()
+  const { openSettings } = usePopups()
   const [params] = useSearchParams()
   const setlistId = Number(params.get('setlist'))
   const setlist = useSetlists().data?.find(list => list.id === setlistId)
@@ -152,6 +165,7 @@ function PlayerHeader({ song }: { song: Song | undefined }) {
             aria-pressed={song.favorite}
             onClick={() => favorite.mutate(song)}
           />
+          <IconButton icon="settings" label="Settings" onClick={openSettings} />
           <SongMenu song={song} onDeleted={() => void navigate(`/${query}`)} />
         </>
       )}
@@ -163,15 +177,17 @@ interface PlayerProps {
   song: Song
   saved: PlayerState | null
   score: model.Score
+  onBack(): void
 }
 
-function Player({ song, saved, score }: PlayerProps) {
+function Player({ song, saved, score, onBack }: PlayerProps) {
   const toast = useToast()
   const scroller = useRef<HTMLElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const [player, setPlayer] = useState<ScorePlayer | null>(null)
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
+  const [currentBar, setCurrentBar] = useState(0)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [trainer, setTrainer] = useState<TrainerOptions>({ settings: DEFAULT_TRAINER, metronome: true, clickOnly: false })
   const [run, setRun] = useState<TrainerRun | null>(null)
@@ -183,6 +199,7 @@ function Player({ song, saved, score }: PlayerProps) {
     const next = new ScorePlayer(host.current!, scroller.current!)
     next.on('ready', () => setReady(true))
     next.on('playing', setPlaying)
+    next.on('bar', setCurrentBar)
     next.on('loop', loop => change({ loop }))
     next.on('passFinished', () => setRun(current => current && finishPass(current)))
     next.on('error', onEvent)
@@ -192,6 +209,7 @@ function Player({ song, saved, score }: PlayerProps) {
       setPlayer(null)
       setReady(false)
       setPlaying(false)
+      setCurrentBar(0)
       setRun(null)
     }
   }, [change])
@@ -240,23 +258,32 @@ function Player({ song, saved, score }: PlayerProps) {
     )
   }
 
-  const onKey = useEffectEvent((event: KeyboardEvent) => {
-    const target = event.target as HTMLElement
-    if (event.ctrlKey || event.metaKey || event.altKey || target.closest('dialog, [popover], input:not([type=range]):not([type=checkbox]), textarea')) return
-    if (event.key === 'Escape') setPanel(null)
-    if (!ready) return
-    if (event.code === 'Space' && !target.closest('button, a, input')) {
-      event.preventDefault()
-      player?.playPause()
-    } else if (event.key.toLowerCase() === 'l') {
-      toggleLoop()
-    }
+  const speed = run?.speed ?? state.speed
+  const togglePanel = (next: Panel) => setPanel(current => (current === next ? null : next))
+  const lastBar = score.masterBars.length - 1
+  const loopFrom = (ends: (bar: number) => BarRange) => {
+    if (player) change({ loop: ends(player.currentBar) })
+  }
+  const playerKeys: KeyMap = {
+    Space: () => player?.playPause(),
+    ArrowLeft: () => player?.seekBar(player.currentBar - 1),
+    ArrowRight: () => player?.seekBar(player.currentBar + 1),
+    '[': () => loopFrom(bar => withStart(state.loop, bar, lastBar)),
+    ']': () => loopFrom(bar => withEnd(state.loop, bar)),
+    l: toggleLoop,
+    '-': () => changeSpeed(stepSpeed(speed, -1)),
+    '+': () => changeSpeed(stepSpeed(speed, 1)),
+    t: () => togglePanel('trainer'),
+    m: () => change({ click: !state.click }),
+    v: () => togglePanel('tracks'),
+  }
+  useKeys({
+    Escape: () => {
+      if (panel) setPanel(null)
+      else onBack()
+    },
+    ...(ready ? playerKeys : {}),
   })
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => onKey(event)
-    addEventListener('keydown', listener)
-    return () => removeEventListener('keydown', listener)
-  }, [])
 
   return (
     <>
@@ -283,15 +310,33 @@ function Player({ song, saved, score }: PlayerProps) {
       </div>
       <PlayerBar
         state={state}
-        speed={run?.speed ?? state.speed}
+        speed={speed}
         training={training}
         ready={ready}
         playing={playing}
         panel={panel}
         onPlay={() => player?.playPause()}
-        onPanel={next => setPanel(panel === next ? null : next)}
+        onPanel={togglePanel}
         onLoop={toggleLoop}
         onClick={() => change({ click: !state.click })}
+        onSpeed={direction => changeSpeed(stepSpeed(speed, direction))}
+        strip={
+          <div className="strip-row">
+            <BarStrip
+              bars={score.masterBars.length}
+              current={currentBar}
+              loop={state.loop}
+              disabled={!ready}
+              onJump={bar => player?.seekBar(bar)}
+              onLoop={loop => change({ loop })}
+            />
+            {state.loop && (
+              <button type="button" className="button clear-loop" aria-label={`Stop looping ${describeLoop(state.loop)}`} title="Stop looping" onClick={toggleLoop}>
+                ✕ <Key k="L" />
+              </button>
+            )}
+          </div>
+        }
       />
     </>
   )
