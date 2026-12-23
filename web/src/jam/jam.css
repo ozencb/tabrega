@@ -1,0 +1,18 @@
+.neck { width: 100%; max-width: 640px; margin-inline: auto; }
+.neck.whole { max-width: none; overflow-x: auto; }
+.neck svg { display: block; width: 100%; }
+.neck.whole svg { min-width: 900px; }
+.neck text { font: 700 14px var(--font); text-anchor: middle; dominant-baseline: central; fill: var(--ink); }
+.neck text.fret { font-weight: 400; fill: var(--muted); }
+.neck .board { fill: var(--soft); }
+.neck .inlay { fill: var(--line); }
+.neck .wire, .neck .string { stroke: var(--muted); }
+.neck .wire { stroke-width: 1.5; }
+.neck .nut { stroke-width: 6; }
+.neck .dot { fill: var(--paper); stroke: var(--muted); stroke-width: 1.5; }
+.neck [data-kind='chord'] .dot { fill: var(--ink); stroke: none; }
+.neck [data-kind='chord'] text { fill: var(--paper); }
+.neck [data-kind='next'] .dot { stroke: none; }
+.neck [data-kind='root'] rect { fill: var(--accent); }
+.neck [data-kind='root'] text { fill: var(--on-accent); }
+.neck .ring { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 3; }
