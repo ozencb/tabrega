@@ -73,6 +73,7 @@ export const SHORTCUTS: { where: 'Anywhere' | 'Library' | 'Player' | 'Jam'; keys
   { where: 'Jam', keys: '← →', does: 'Previous or next bar' },
   { where: 'Jam', keys: '− +', does: 'Slower or faster' },
   { where: 'Jam', keys: '1 2 3', does: 'Show scale, chord notes or next chord' },
+  { where: 'Jam', keys: '4', does: 'Show or hide the theory chart' },
   { where: 'Jam', keys: 'M', does: 'Metronome' },
   { where: 'Jam', keys: 'V', does: 'Mix' },
   { where: 'Jam', keys: 'Esc', does: 'Back to the jams' },

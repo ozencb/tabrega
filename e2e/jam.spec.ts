@@ -130,6 +130,33 @@ test('menus keep the keyboard until it moves on', async ({ page, app }) => {
   await expect(tuning).toBeFocused()
 })
 
+const theory = (page: Page) => page.locator('.jam .theory')
+
+test('a theory chart is off until chosen, and follows the chord', async ({ page, app }) => {
+  await openJam(page, app)
+  await expect(theory(page)).toHaveCount(0)
+  await toggle(page, 'Circle').click()
+  await expect(theory(page).locator('[data-current=true]')).toHaveAttribute('data-index', '3')
+  await bar(page, 5).click()
+  await expect(theory(page).locator('[data-current=true]')).toHaveAttribute('data-index', '2')
+  await toggle(page, 'In key').click()
+  await expect(theory(page)).toContainText('D7 outside: F♯')
+  await page.locator('body').press('4')
+  await expect(theory(page)).toHaveCount(0)
+  await page.locator('body').press('4')
+  await page.reload()
+  await expect(theory(page)).toHaveAttribute('data-chart', 'key')
+})
+
+for (const name of ['Circle', 'In key', 'Intervals']) {
+  test(`the ${name} chart leaves the neck in view`, async ({ page, app, isPhone }) => {
+    await openJam(page, app)
+    await toggle(page, name).click()
+    if (isPhone) return expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    for (const target of [chord(page, 'A7'), mark(page, 1, 5), mark(page, 6, 5), bar(page, 12)]) await expect(target).toBeInViewport({ ratio: 1 })
+  })
+}
+
 test('an unknown track says so', async ({ page, app }) => {
   await page.goto(`${app.url}/jam/tracks/nope`)
   await expect(page.getByRole('heading', { name: 'There is no such jam' })).toBeVisible()

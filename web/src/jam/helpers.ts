@@ -8,10 +8,16 @@ export interface Helpers {
   tuning: TuningId
   /** The first fret of the position shown, or null for the whole neck. */
   position: number | null
+  /** Which theory chart, and whether it is shown. */
+  chart: ChartId
+  chartOn: boolean
 }
+
+export type ChartId = 'circle' | 'key' | 'intervals'
 
 const KEY = 'jam-helpers'
 const LABELS: Helpers['label'][] = ['note', 'role', 'none']
+const CHART_IDS: ChartId[] = ['circle', 'key', 'intervals']
 
 export function parseHelpers(stored: string | null, phone: boolean): Helpers {
   let saved: Record<string, unknown> = {}
@@ -29,6 +35,8 @@ export function parseHelpers(stored: string | null, phone: boolean): Helpers {
     label: LABELS.find(label => label === saved.label) ?? 'note',
     tuning: (Object.keys(TUNINGS) as TuningId[]).find(id => id === saved.tuning) ?? 'guitar',
     position: isPosition ? (position as number | null) : phone ? 5 : null,
+    chart: CHART_IDS.find(chart => chart === saved.chart) ?? 'circle',
+    chartOn: saved.chartOn === true,
   }
 }
 

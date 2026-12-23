@@ -6,6 +6,7 @@ import type { Helpers } from './helpers.ts'
 import type { Jam } from './chart.ts'
 import { LAST_POSITION, POSITION_FRETS, TUNINGS, type Layers, type TuningId } from './neck.ts'
 import type { PartKind } from './parts.ts'
+import { CHARTS } from './TheoryChart.tsx'
 import { keyName, SCALES, type ScaleId } from './theory.ts'
 
 export type Mix = Record<PartKind, { mute: boolean; volume: number }>
@@ -140,7 +141,7 @@ interface HelperProps {
 
 /** What the neck shows. */
 export function HelperBar({ jam, helpers, onHelpers, onScale }: HelperProps) {
-  const { layers, label, tuning, position } = helpers
+  const { layers, label, tuning, position, chart, chartOn } = helpers
   const group = (name: string, children: ReactNode) => (
     <div className="helper-group" role="group" aria-label={name}>
       <span className="muted">{name}</span>
@@ -179,6 +180,10 @@ export function HelperBar({ jam, helpers, onHelpers, onScale }: HelperProps) {
           </MenuSelect>
         </>,
       )}
+      {group('Theory', [
+        choice('Off', !chartOn, () => onHelpers({ chartOn: false })),
+        ...CHARTS.map(([id, name]) => choice(name, chartOn && chart === id, () => onHelpers({ chart: id, chartOn: true }))),
+      ])}
       {group(
         'Scale',
         <MenuSelect aria-label="Scale" value={jam.scale} onChange={event => onScale(event.target.value as ScaleId)}>

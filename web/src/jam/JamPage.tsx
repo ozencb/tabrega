@@ -28,6 +28,7 @@ import { Neck } from './Neck.tsx'
 import { neckMarks, type Layers } from './neck.ts'
 import type { PartKind } from './parts.ts'
 import { loadSounds } from './sounds.ts'
+import { TheoryChart } from './TheoryChart.tsx'
 import { noteName, role } from './theory.ts'
 import { BUILT_IN } from './tracks.ts'
 
@@ -155,8 +156,9 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
   const at = band.at.bar < bars.length ? band.at : { bar: 0, beat: 0 }
   const chord = chordAt(bars, at.bar, at.beat)
   const next = nextChord(bars, at.bar, at.beat)
+  const soon = next && next.beats <= BEATS ? next.chord : null
   const marks = useMemo(
-    () => neckMarks({ tuning: helpers.tuning, key: jam.key, scale: jam.scale, chord, next: next && next.beats <= BEATS ? next.chord : null, layers: helpers.layers }),
+    () => neckMarks({ tuning: helpers.tuning, key: jam.key, scale: jam.scale, chord, next: soon, layers: helpers.layers }),
     [helpers.tuning, helpers.layers, jam.key, jam.scale, chord, next?.chord, next && next.beats <= BEATS],
   )
 
@@ -241,6 +243,7 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
     1: () => toggleLayer('scale'),
     2: () => toggleLayer('chord'),
     3: () => toggleLayer('next'),
+    4: () => changeHelpers({ chartOn: !helpers.chartOn }),
     '-': () => band.changeSpeed(-1),
     '+': () => band.changeSpeed(1),
     m: () => band.setClick(!band.click),
@@ -280,18 +283,23 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
         <Builder draft={draft} problems={read && 'problems' in read ? read.problems : null} onChange={setDraft} />
       ) : (
         <main className="jam" onMouseDown={keepFocus}>
-          <div className="jam-chords">
-            <h2>{chord.name}</h2>
-            {next && (
-              <p>
-                <span>{next.chord.name}</span> <small className="muted">{whenIs(at.beat, next.beats)}</small>
-              </p>
-            )}
-          </div>
-          <div className="jam-beats" aria-hidden="true">
-            {Array.from({ length: BEATS }, (_, beat) => (
-              <i key={beat} className={band.playing && beat === at.beat ? 'on' : ''} />
-            ))}
+          <div className="jam-head">
+            {helpers.chartOn && <TheoryChart chart={helpers.chart} jam={jam} bars={bars} chord={chord} next={soon} />}
+            <div className="jam-now">
+              <div className="jam-chords">
+                <h2>{chord.name}</h2>
+                {next && (
+                  <p>
+                    <span>{next.chord.name}</span> <small className="muted">{whenIs(at.beat, next.beats)}</small>
+                  </p>
+                )}
+              </div>
+              <div className="jam-beats" aria-hidden="true">
+                {Array.from({ length: BEATS }, (_, beat) => (
+                  <i key={beat} className={band.playing && beat === at.beat ? 'on' : ''} />
+                ))}
+              </div>
+            </div>
           </div>
           <Neck
             marks={marks}
