@@ -27,6 +27,6 @@ test('a new key moves what it can read', () => {
 })
 
 test('a new style brings its tempo, unless another was chosen', () => {
-  expect(changeStyle(draft, 'shuffle').tempo).toBe('80')
-  expect(changeStyle({ ...draft, tempo: '93' }, 'shuffle').tempo).toBe('93')
+  expect(changeStyle(draft, 'swing')).toMatchObject({ style: 'swing', tempo: '120' })
+  expect(changeStyle({ ...draft, tempo: '93' }, 'swing')).toMatchObject({ style: 'swing', tempo: '93' })
 })

@@ -40,6 +40,6 @@ export function changeKey(draft: Draft, key: number): Draft {
 
 /** The tempo follows the style until another one is chosen. */
 export function changeStyle(draft: Draft, style: StyleId): Draft {
-  const isUsual = draft.tempo === String(STYLES[draft.style]!.tempo)
-  return { ...draft, style, tempo: isUsual ? String(STYLES[style]!.tempo) : draft.tempo }
+  const isUsual = draft.tempo === String(STYLES[draft.style].tempo)
+  return { ...draft, style, tempo: isUsual ? String(STYLES[style].tempo) : draft.tempo }
 }

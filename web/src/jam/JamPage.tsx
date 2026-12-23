@@ -237,7 +237,7 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
         </Link>
         <div className="grow">
           <h1 className="player-title">{draft ? draft.title : jam.title}</h1>
-          <small className="muted">{STYLES[(draft ?? jam).style]!.name}</small>
+          <small className="muted">{STYLES[(draft ?? jam).style].name}</small>
         </div>
         {!draft && (
           <button type="button" className="button" aria-label="Edit jam" title="Edit jam" onClick={edit}>

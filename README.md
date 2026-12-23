@@ -10,6 +10,7 @@ A free, open source, self-hosted web app for playing, practicing and collecting 
 
 - **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track
 - **Speed trainer:** repeats a passage and speeds up as you go
+- **Jam:** improvise over blues, rock, metal and jazz backing tracks, or build your own. A large neck shows the scale, the current chord and where the next one is close
 - **Library:** upload songs and keep them as plain files on your own server, with search, favorites and setlists
 - **Linked collections:** paste a link to a song or a collection hosted elsewhere, then play it or save a copy
 - **Keyboard:** find, open and practice songs without the mouse. Press `?` for the keys

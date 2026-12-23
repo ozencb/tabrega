@@ -1,5 +1,5 @@
-import { BASS, BASS_SETUP, bassRoot, bassTo, DRUM_SETUP, following, GUITAR, GUITAR_TUNING, isLast, nameOf, place, voiceAll, type Style } from '../parts.ts'
-import { chordNotes, type Chord } from '../theory.ts'
+import { BASS, BASS_SETUP, DRUM_SETUP, eachNote, GUITAR, GUITAR_TUNING, isLast, nameOf, place, voiceAll, walk, type Style } from '../parts.ts'
+import type { Chord } from '../theory.ts'
 
 /** The first two thirds of a beat, and the last third. */
 const long = (notes: string, dynamics = 'mf') => `${notes}.4{tu 3 dy ${dynamics}}`
@@ -16,25 +16,15 @@ function drums(bars: Chord[][], bar: number): string {
 }
 
 function bass(bars: Chord[][], bar: number): string {
-  const [first, second] = bars[bar] as [Chord, Chord?]
-  const next = following(bars, bar)
-  const root = bassRoot(first)
-  const above = chordNotes(first).slice(1).map(note => root + ((note - first.root + 12) % 12))
-  const fifth = above[1] ?? above[0]!
-  const walk = second
-    ? [root, bassTo(first, second), bassRoot(second), bassTo(second, next)]
-    : bar % 2
-      ? [root, fifth, root + 12, bassTo(first, next, root + 12)]
-      : [root, above[0]!, fifth, bassTo(first, next, fifth)]
-  const last = place([walk[3]!], BASS)
-  return `${walk.slice(0, 3).map(note => `${place([note], BASS)}.4{dy f}`).join(' ')} ${long(last)} ${short(last)}`
+  const [first, second, third, fourth] = walk(bars, bar).map(note => place([note], BASS)) as [string, string, string, string]
+  return `${[first, second, third].map(note => `${note}.4{dy f}`).join(' ')} ${long(fourth)} ${short(fourth)}`
 }
 
 function guitar(chords: Chord[], voicings: number[][], bar: number): string {
   const half = (index: number) => {
     const chord = chords[index]
     const notes = place(voicings[index] ?? voicings[0]!, GUITAR)
-    const clipped = notes.replace(/\d+\.\d/g, '$&{st}')
+    const clipped = eachNote(notes, 'st')
     const name = chord ? ` ${nameOf(chord)}` : ''
     if (bar % 2) {
       const tail = index ? `r.8{tu 3} ${short(notes)}` : 'r.4{tu 3}'
@@ -56,8 +46,8 @@ export const shuffle: Style = {
     return [
       { kind: 'drums', name: 'Drums', setup: `{volume 13}\n${DRUM_SETUP}`, bars: bars.map((_, bar) => drums(bars, bar)) },
       { kind: 'bass', name: 'Bass', setup: `{volume 15}\n\\instrument 33\n${BASS_SETUP}`, bars: bars.map((_, bar) => bass(bars, bar)) },
-      { kind: 'chords', name: 'Guitar', setup: `{volume 11 balance 11}\n\\instrument 27\n${GUITAR_TUNING}`, bars: bars.map((chords, bar) => guitar(chords, voicings[bar]!, bar)) },
-      { kind: 'chords', name: 'Organ', setup: `{volume 7 balance 5}\n\\instrument 16\n${GUITAR_TUNING}`, bars: voicings.map(organ) },
+      { kind: 'chords', name: 'Guitar', setup: `{volume 12 balance 11}\n\\instrument 27\n${GUITAR_TUNING}`, bars: bars.map((chords, bar) => guitar(chords, voicings[bar]!, bar)) },
+      { kind: 'chords', name: 'Organ', setup: `{volume 13 balance 5}\n\\instrument 16\n${GUITAR_TUNING}`, bars: voicings.map(organ) },
     ]
   },
 }

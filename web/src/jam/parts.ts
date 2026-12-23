@@ -6,7 +6,7 @@ export type PartKind = 'drums' | 'bass' | 'chords'
 export interface Part {
   kind: PartKind
   name: string
-  /** What comes between the track and its first bar. */
+  /** What comes between the track and its first bar. Volumes go up to 16, and 9 is already very quiet. */
   setup: string
   /** The alphaTex of each bar. */
   bars: string[]
@@ -110,3 +110,17 @@ export const nameOf = (chord: Chord): string => `ch ${JSON.stringify(chord.name)
 
 /** Whether a bar ends the form. A single bar has nowhere to put a fill. */
 export const isLast = (bars: Chord[][], bar: number): boolean => bars.length > 1 && bar === bars.length - 1
+
+/** Four quarter notes that walk through a bar and lead into the next. */
+export function walk(bars: Chord[][], bar: number): number[] {
+  const [first, second] = bars[bar] as [Chord, Chord?]
+  const next = following(bars, bar)
+  const root = bassRoot(first)
+  if (second) return [root, bassTo(first, second), bassRoot(second), bassTo(second, next)]
+  const above = chordNotes(first).slice(1).map(note => root + ((note - first.root + 12) % 12))
+  const [low, high] = above.length > 1 ? [above[0]!, above[1]!] : [above[0]!, root + 12]
+  return bar % 2 ? [root, high, high === root + 12 ? low : root + 12, bassTo(first, next, root + 12)] : [root, low, high, bassTo(first, next, high)]
+}
+
+/** The same effect on every note of a chord. */
+export const eachNote = (notes: string, effect: string): string => notes.replace(/\d+\.\d/g, `$&{${effect}}`)

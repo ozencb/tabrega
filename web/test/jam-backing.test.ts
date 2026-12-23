@@ -115,3 +115,29 @@ test('places notes on strings within reach', () => {
   expect(place([55, 61, 64], GUITAR)).toBe('(5.2 6.3 5.4)')
   expect(place([40], GUITAR)).toBe('0.6')
 })
+
+const lowest = (track: model.Track) => Math.min(...track.staves[0]!.bars.flatMap(bar => bar.voices[0]!.beats.flatMap(beat => beat.notes.map(note => note.realValue))))
+const builtIn = (slug: string) => play(BUILT_IN.find(track => track.slug === slug)!.jam)
+
+test('metal in D uses the low D', () => {
+  for (const [slug, guitar, bass] of [['drop-d-metal', 38, 26], ['phrygian-metal-in-e', 40, 28]] as const) {
+    const { score } = builtIn(slug)
+    expect([slug, lowest(score.tracks[2]!), lowest(score.tracks[1]!)]).toEqual([slug, guitar, bass])
+  }
+})
+
+test('the walking bass moves every beat', () => {
+  const jam = jamOf(STYLES.swing!, [['Dm7', 'G7'], ['C'], ['E5'], [], ['Am7', 'Am7'], ['Bdim7', 'E9'], ['Dsus4'], []])
+  const track = play(jam).score.tracks[1]!
+  resolveBars(jam).forEach((chords, bar) => {
+    const notes = beatsOf(track, bar).map(beat => beat.notes[0]!.realValue)
+    expect(notes).toHaveLength(4)
+    expect(notes[0]! % 12).toBe(chords[0]!.root)
+    if (chords[1]) expect(notes[2]! % 12).toBe(chords[1].root)
+    for (let beat = 1; beat < 4; beat++) expect([bar, notes[beat]]).not.toEqual([bar, notes[beat - 1]])
+  })
+})
+
+test('every style has two built-in tracks', () => {
+  expect(styles.map(style => [style.id, BUILT_IN.filter(({ jam }) => jam.style === style.id).length])).toEqual([['shuffle', 2], ['rock', 2], ['metal', 2], ['swing', 2]])
+})
