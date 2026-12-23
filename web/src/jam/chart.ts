@@ -85,3 +85,7 @@ export function parseBar(text: string): string[] | { problem: string } {
   }
   return names
 }
+
+/** Whether two jams sound the same. The scale is only shown, never played. */
+export const isSameChart = (a: Jam, b: Jam): boolean =>
+  JSON.stringify([a.title, a.key, a.style, a.tempo, a.bars]) === JSON.stringify([b.title, b.key, b.style, b.tempo, b.bars])

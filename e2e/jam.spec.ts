@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { findClicks, intervalsMs } from '../web/test/clicks.ts'
-import { expect, openSidebar, test, type TestApp } from './helpers.ts'
+import { expect, odeToJoy, openSidebar, test, type TestApp } from './helpers.ts'
 import { keepBusy, recordAudio } from './recorder.ts'
 
 const BLUES = '/jam/tracks/slow-blues-in-a'
@@ -137,7 +139,7 @@ test('opens a built-in track from the library', async ({ page, app, isPhone }) =
   await page.getByRole('link', { name: /Minor blues in A/ }).click()
   await expect(page.getByRole('heading', { name: 'Minor blues in A' })).toBeVisible()
   await page.locator('body').press('Escape')
-  await expect(page).toHaveURL(`${app.url}/jam`)
+  await expect(page.getByRole('heading', { name: 'Jam', level: 1, exact: true })).toBeVisible()
   await page.locator('body').press('Escape')
   await expect(page).toHaveURL(`${app.url}/`)
 })
@@ -197,6 +199,109 @@ test('builds from blank, and one chord never changes', async ({ page, app }) => 
   await expect(chord(page, 'Dm7')).toBeVisible()
   await expect(page.locator('.neck [data-coming=true]')).toHaveCount(0)
   await expect(bar(page, 2)).toHaveAttribute('aria-current', 'true', { timeout: 12_000 })
+})
+
+const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true })
+const jamFile = (app: TestApp) => join(app.library, 'Jams/Slow blues in A.atex')
+
+/** Saves slow blues with another chord in its second bar. */
+async function saveJam(page: Page, app: TestApp) {
+  await openJam(page, app)
+  await toggle(page, 'Edit jam').click()
+  await page.getByLabel('Bar 2', { exact: true }).fill('E7')
+  await toggle(page, 'Jam').click()
+  await save(page).click()
+  await expect(page).toHaveURL(/\/jam\/songs\/\d+$/)
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 15_000 })
+}
+
+test('saves a jam as a file and opens it again', async ({ page, app }) => {
+  await saveJam(page, app)
+  expect(readFileSync(jamFile(app), 'utf8')).toMatch(/^\/\/ tabrega-jam: /)
+  await page.goto(`${app.url}/jam`)
+  await page.getByRole('region', { name: 'Saved' }).getByRole('link', { name: /Slow blues in A/ }).click()
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 15_000 })
+  await bar(page, 2).click()
+  await expect(chord(page, 'E7')).toBeVisible()
+})
+
+test('saving twice keeps one file', async ({ page, app }) => {
+  await saveJam(page, app)
+  await expect(save(page)).toBeDisabled()
+  for (const name of ['Bm7', 'G7']) {
+    await toggle(page, 'Edit jam').click()
+    await page.getByLabel('Bar 3', { exact: true }).fill(name)
+    await save(page).click()
+    await expect(bar(page, 3)).toHaveText(name)
+    await expect.poll(() => readFileSync(jamFile(app), 'utf8')).toContain(`["${name}"]`)
+  }
+  expect(readdirSync(join(app.library, 'Jams'))).toEqual(['Slow blues in A.atex'])
+})
+
+test('asks before replacing hand-edited notes', async ({ page, app }) => {
+  await saveJam(page, app)
+  const edited = readFileSync(jamFile(app), 'utf8').replace('\\tempo 80', '\\tempo 81')
+  writeFileSync(jamFile(app), edited)
+  await app.call('POST', '/api/library/rescan')
+  await page.reload()
+  await toggle(page, 'Edit jam').click()
+  await page.getByLabel('Bar 3', { exact: true }).fill('Bm7')
+  await save(page).click()
+  const dialog = page.getByRole('dialog', { name: 'Replace the notes?' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  expect(readFileSync(jamFile(app), 'utf8')).toBe(edited)
+  await save(page).click()
+  await dialog.getByRole('button', { name: 'Replace notes' }).click()
+  await expect(bar(page, 3)).toHaveText('Bm7')
+  await expect.poll(() => readFileSync(jamFile(app), 'utf8')).toContain('["Bm7"]')
+})
+
+test('a new scale keeps hand-edited notes', async ({ page, app }) => {
+  await saveJam(page, app)
+  writeFileSync(jamFile(app), readFileSync(jamFile(app), 'utf8').replace('\\tempo 80', '\\tempo 81'))
+  await app.call('POST', '/api/library/rescan')
+  await page.reload()
+  await page.locator('select[aria-label=Scale]').selectOption('A blues')
+  await save(page).click()
+  await expect.poll(() => readFileSync(jamFile(app), 'utf8')).toContain('"scale":"blues"')
+  expect(readFileSync(jamFile(app), 'utf8')).toContain('\\tempo 81')
+})
+
+test('asks before leaving unsaved changes', async ({ page, app }) => {
+  await openJam(page, app)
+  await toggle(page, 'Edit jam').click()
+  await page.getByLabel('Bar 1', { exact: true }).fill('E7')
+  await page.getByRole('link', { name: 'Back to the jams' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Leave without saving?' })
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByLabel('Bar 1', { exact: true })).toHaveValue('E7')
+  await toggle(page, 'Jam').click()
+  await page.getByRole('link', { name: 'Back to the jams' }).click()
+  await dialog.getByRole('button', { name: 'Discard changes' }).click()
+  await expect(page).toHaveURL(`${app.url}/jam`)
+})
+
+test('opens from the song player', async ({ page, app }) => {
+  await saveJam(page, app)
+  await app.add('ode.atex', odeToJoy)
+  const all = await app.call<{ id: number; title: string }[]>('GET', '/api/songs')
+  const idOf = (title: string) => all.find(song => song.title === title)!.id
+  await page.goto(`${app.url}/songs/${idOf('Ode to Joy')}`)
+  await expect(page.getByRole('heading', { name: 'Ode to Joy' })).toBeVisible()
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
+  await expect(page.getByRole('link', { name: 'Open in Jam' })).toHaveCount(0)
+  await page.goto(`${app.url}/songs/${idOf('Slow blues in A')}`)
+  await page.getByRole('link', { name: 'Open in Jam' }).click()
+  await expect(chord(page, 'A7')).toBeVisible()
+})
+
+test('a broken chart can still be played as a song', async ({ page, app }) => {
+  await app.add('Jams/Broken.atex', `// tabrega-jam: {\n${odeToJoy}`)
+  const [{ id }] = await app.call('GET', '/api/songs')
+  await page.goto(`${app.url}/jam/songs/${id}`)
+  await expect(page.getByText("This jam's chart could not be read.")).toBeVisible()
+  await page.getByRole('link', { name: 'Play as a song' }).click()
+  await expect(page).toHaveURL(`${app.url}/songs/${id}`)
 })
 
 test.describe('sound', () => {

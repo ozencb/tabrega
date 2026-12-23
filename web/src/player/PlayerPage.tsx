@@ -5,6 +5,7 @@ import type { PlayerState, Song } from '@tabrega/shared/api'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
+import { readJam } from '../jam/jam-file.ts'
 import { SongMenu } from '../library/SongMenu.tsx'
 import { useKeys, type KeyMap } from '../keys.ts'
 import { useChange, useFavorite, useSetlists, useSongs } from '../queries.ts'
@@ -31,6 +32,10 @@ export function PlayerPage() {
   const file = useQuery({ queryKey: ['player-file', id], queryFn: () => api.songFile(id), staleTime: Infinity, gcTime: 0 })
   const song = details.data?.song
   const parsed = useMemo(() => (song && file.data ? parseSong(song.path, file.data.bytes) : null), [song?.path, file.data])
+  const isJam = useMemo(() => {
+    const jam = file.data && readJam(new TextDecoder().decode(file.data.bytes))
+    return !!jam && 'jam' in jam
+  }, [file.data])
   // Once a song is open, a failed refresh must not take it away.
   const problem = parsed ? null : (details.error ?? file.error)
   const navigate = useNavigate()
@@ -46,7 +51,7 @@ export function PlayerPage() {
 
   return (
     <div className="page">
-      <PlayerHeader song={song} />
+      <PlayerHeader song={song} isJam={isJam} />
       {problem ? (
         <main className="notice">
           <h2>This song could not be opened</h2>
@@ -146,7 +151,7 @@ function EditButton({ song, query }: { song: Song; query: string }) {
   )
 }
 
-function PlayerHeader({ song }: { song: Song | undefined }) {
+function PlayerHeader({ song, isJam }: { song: Song | undefined; isJam: boolean }) {
   const navigate = useNavigate()
   const toast = useToast()
   const favorite = useFavorite()
@@ -175,6 +180,12 @@ function PlayerHeader({ song }: { song: Song | undefined }) {
       )}
       {song && (
         <>
+          {isJam && (
+            <Link className="button" to={`/jam/songs/${song.id}`} aria-label="Open in Jam" title="Open in Jam">
+              <Icon name="loop" />
+              <span className="wide-only">Open in Jam</span>
+            </Link>
+          )}
           {song.linked && (
             <button type="button" className="button" aria-label="Save to my library" title="Save to my library" disabled={save.isPending} onClick={() => save.mutate(song.id)}>
               <Icon name="save" />

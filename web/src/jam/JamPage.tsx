@@ -1,21 +1,28 @@
 import '../player/player.css'
 import './jam.css'
 import type { model } from '@coderline/alphatab'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { Song } from '@tabrega/shared/api'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useBlocker, useNavigate, useParams } from 'react-router'
+import { api } from '../api.ts'
+import { readSongText } from '../editor/song-text.ts'
 import { useKeys, type KeyMap } from '../keys.ts'
 import { stepSpeed } from '../player/loop.ts'
 import { parseTex } from '../player/parse-song.ts'
 import { ScorePlayer } from '../player/score-player.ts'
+import { refreshLibrary } from '../queries.ts'
+import { ConfirmDialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
 import { usePopups } from '../ui/popups.tsx'
 import { useToast } from '../ui/Toast.tsx'
 import { STYLES, writeBacking } from './backing.ts'
 import { Builder } from './Builder.tsx'
-import { chordAt, nextChord, resolveBars, type Jam } from './chart.ts'
+import { chordAt, isSameChart, nextChord, resolveBars, type Jam } from './chart.ts'
 import { draftOf, readDraft, type Draft } from './draft.ts'
 import { useHelpers } from './helpers.ts'
+import { readJam, UNREADABLE, writeJam, type Notes } from './jam-file.ts'
 import { HelperBar, JamBar, MixPanel, type Mix } from './JamBar.tsx'
 import { Neck } from './Neck.tsx'
 import { neckMarks, type Layers } from './neck.ts'
@@ -45,8 +52,61 @@ const BLANK: Jam = { title: 'New jam', key: 9, scale: 'minor-pentatonic', style:
 
 export const BlankJam = () => <JamScreen initial={BLANK} isNew />
 
-/** A new jam opens in the builder. */
-function JamScreen({ initial, isNew = false }: { initial: Jam; isNew?: boolean }) {
+export function SavedJam() {
+  const id = Number(useParams().id)
+  const details = useQuery({ queryKey: ['song', id], queryFn: () => api.song(id), staleTime: 0 })
+  const file = useQuery({ queryKey: ['jam-file', id], queryFn: () => api.songFile(id), staleTime: Infinity, gcTime: 0 })
+  const opened = useMemo(() => {
+    const content = file.data && readSongText(file.data.bytes)
+    const jam = content && readJam(content.text)
+    if (!file.data || !content || !jam || 'problem' in jam) return null
+    const parsed = parseTex(jam.notes)
+    // The chart has to say what is heard, or the neck would show the wrong notes.
+    if ('errors' in parsed || parsed.score.masterBars.length !== jam.jam.bars.length) return null
+    return { jam: jam.jam, notes: jam, hash: file.data.hash, toFile: content.toFile }
+  }, [file.data])
+  const song = details.data?.song
+  const problem = opened && song ? null : (details.error ?? file.error)
+
+  if (problem) {
+    return (
+      <main className="notice">
+        <h1>This jam could not be opened</h1>
+        <p>{problem.message}</p>
+        <Link className="button primary" to="/jam">
+          See all jams
+        </Link>
+      </main>
+    )
+  }
+  if (!song || !file.data) return <main className="jam" aria-busy="true" />
+  if (opened) return <JamScreen key={id} initial={opened.jam} file={{ ...opened, song }} />
+  return (
+    <main className="notice">
+      <h1>{song.title}</h1>
+      <p>{UNREADABLE.problem}</p>
+      <Link className="button primary" to={`/songs/${id}`}>
+        Play as a song
+      </Link>
+    </main>
+  )
+}
+
+interface OpenedFile {
+  song: Song
+  notes: Notes & { edited: boolean }
+  hash: string
+  toFile(text: string): string
+}
+
+interface ScreenProps {
+  initial: Jam
+  /** Opens in the builder. */
+  isNew?: boolean
+  file?: OpenedFile
+}
+
+function JamScreen({ initial, isNew = false, file }: ScreenProps) {
   const navigate = useNavigate()
   const { openSettings } = usePopups()
   const [jam, setJam] = useState(initial)
@@ -54,7 +114,18 @@ function JamScreen({ initial, isNew = false }: { initial: Jam; isNew?: boolean }
   const [mixOpen, setMixOpen] = useState(false)
   const [draft, setDraft] = useState<Draft | null>(isNew ? draftOf(initial) : null)
   const [untouched, setUntouched] = useState(isNew)
-  const backing = useMemo(() => writeBacking(jam), [jam])
+  // The notes from the file, until the chart changes and they are written again.
+  const [kept, setKept] = useState(file?.notes ?? null)
+  const [stored, setStored] = useState({ jam: initial, hash: file?.hash ?? '' })
+  const [saving, setSaving] = useState(false)
+  const [asking, setAsking] = useState<{ next: Jam; andSave: boolean } | null>(null)
+  const leaving = useRef(false)
+  const toast = useToast()
+  const client = useQueryClient()
+  const backing = useMemo(() => {
+    const written = writeBacking(jam)
+    return { text: kept?.notes ?? written.text, kinds: written.kinds }
+  }, [jam, kept])
   const score = useMemo(() => {
     const parsed = parseTex(backing.text)
     if ('errors' in parsed) throw new Error(parsed.errors[0]?.message)
@@ -81,14 +152,61 @@ function JamScreen({ initial, isNew = false }: { initial: Jam; isNew?: boolean }
     setDraft(draftOf(jam))
   }
   const cancel = () => (untouched ? void navigate('/jam') : setDraft(null))
-  const apply = () => {
-    if (!read || !('jam' in read)) return
-    setJam(read.jam)
+  const isChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(draftOf(jam))
+  /** What the screen holds now, or null while the builder has mistakes. */
+  const current = !read ? jam : 'jam' in read ? read.jam : null
+
+  const change = (next: Jam, andSave: boolean) => {
+    const notes = isSameChart(next, jam) ? kept : null
+    if (!isSameChart(next, jam)) band.resetSpeed()
+    setAsking(null)
+    setJam(next)
+    setKept(notes)
     setDraft(null)
     setUntouched(false)
-    band.resetSpeed()
+    if (andSave) void save(next, notes)
   }
-  const isChanged = draft !== null && JSON.stringify(draft) !== JSON.stringify(draftOf(jam))
+  /** Notes someone wrote by hand are never replaced without asking. */
+  const requestChange = (andSave: boolean) => {
+    if (!current || saving) return
+    if (kept?.edited && !isSameChart(current, jam)) setAsking({ next: current, andSave })
+    else change(current, andSave)
+  }
+
+  // A linked jam belongs to someone else, so saving makes a copy.
+  const own = file?.song.editable ? file : null
+  const hasNews = isChanged || jam.scale !== stored.jam.scale || !isSameChart(jam, stored.jam)
+  async function save(next: Jam, notes: Notes | null) {
+    setSaving(true)
+    try {
+      const text = writeJam(next, notes ?? undefined)
+      if (own) {
+        const { hash } = await api.saveText(own.song.id, own.toFile(text), stored.hash)
+        setStored({ jam: next, hash })
+      } else {
+        const [result] = (await api.upload([new File([text], 'jam.atex')])).results
+        if (!result || result.error) throw new Error(result?.error?.message ?? 'The jam could not be saved.')
+        leaving.current = true
+        void navigate(`/jam/songs/${result.song.id}`, { replace: true })
+      }
+      toast('Saved')
+      void refreshLibrary(client)
+    } catch (error) {
+      toast((error as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Trying out scales is part of playing, so a scale alone is not worth a question.
+  const unsaved = isChanged || !isSameChart(jam, stored.jam)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => unsaved && !leaving.current && currentLocation.pathname !== nextLocation.pathname)
+  useEffect(() => {
+    if (!unsaved) return
+    const ask = (event: BeforeUnloadEvent) => event.preventDefault()
+    addEventListener('beforeunload', ask)
+    return () => removeEventListener('beforeunload', ask)
+  }, [unsaved])
 
   const playingKeys: KeyMap = {
     Escape: () => {
@@ -127,6 +245,10 @@ function JamScreen({ initial, isNew = false }: { initial: Jam; isNew?: boolean }
             <span className="wide-only">Edit jam</span>
           </button>
         )}
+        <button type="button" className="button" aria-label="Save" title="Save" disabled={!current || saving || (own !== null && !hasNews)} onClick={() => requestChange(true)}>
+          <Icon name="save" />
+          <span className="wide-only">Save</span>
+        </button>
         <IconButton icon="settings" label="Settings" onClick={openSettings} />
       </header>
       {draft ? (
@@ -187,7 +309,7 @@ function JamScreen({ initial, isNew = false }: { initial: Jam; isNew?: boolean }
           <button type="button" className="button outline" onClick={cancel}>
             Cancel
           </button>
-          <button type="button" className="button primary" disabled={!read || !('jam' in read)} onClick={apply}>
+          <button type="button" className="button primary" disabled={!current} onClick={() => requestChange(false)}>
             Jam
           </button>
         </div>
@@ -207,6 +329,16 @@ function JamScreen({ initial, isNew = false }: { initial: Jam; isNew?: boolean }
             onMix={() => setMixOpen(open => !open)}
           />
         </>
+      )}
+      {asking && (
+        <ConfirmDialog title="Replace the notes?" action="Replace notes" danger onConfirm={() => change(asking.next, asking.andSave)} onClose={() => setAsking(null)}>
+          This jam's notes were edited by hand. Changing the chart replaces them.
+        </ConfirmDialog>
+      )}
+      {blocker.state === 'blocked' && (
+        <ConfirmDialog title="Leave without saving?" action="Discard changes" danger onConfirm={() => blocker.proceed()} onClose={() => blocker.reset()}>
+          Your changes to this jam will be lost.
+        </ConfirmDialog>
       )}
     </div>
   )
