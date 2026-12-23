@@ -31,7 +31,7 @@ podman run -d --name tabrega --userns=keep-id:uid=1000,gid=1000 \
 
 Then open <http://localhost:3000>. To start Tabrega at boot on Linux, use [deploy/tabrega.container](deploy/tabrega.container).
 
-To run it without a container, use Node 22.18 or later: `npm ci && npm run build && npm start`. On some systems, `npm ci` also needs Python and a C++ compiler for the database library.
+To run it without a container, use Node 22.18 or later: `npm ci && npm run build && npm start`. On some systems, `npm ci` also needs Python and a C++ compiler for the database library. The first build downloads 40 MB of instrument sounds.
 
 ### Settings
 
@@ -104,4 +104,4 @@ Read [AGENTS.md](AGENTS.md) for project rules and the commit message convention.
 
 ## License
 
-[MIT](LICENSE). Scores are rendered by [alphaTab](https://github.com/CoderLine/alphaTab), which is licensed under MPL-2.0.
+[MIT](LICENSE). Scores are rendered by [alphaTab](https://github.com/CoderLine/alphaTab), which is licensed under MPL-2.0. Jams use the MuseScore General sounds, which have an [MIT license](web/public/jam-sounds/LICENSE.md).

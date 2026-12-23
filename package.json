@@ -14,8 +14,8 @@
     "scripts"
   ],
   "scripts": {
-    "dev": "node scripts/dev.ts",
-    "build": "npm run build -w web",
+    "dev": "node scripts/get-jam-sounds.ts && node scripts/dev.ts",
+    "build": "node scripts/get-jam-sounds.ts && npm run build -w web",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "e2e": "npm run build && playwright test",

@@ -20,7 +20,7 @@ const CONTENT_SECURITY_POLICY = [
 const apiError = (code: string, message: string): ApiError => ({ error: { code, message } })
 
 function cacheControl(path: string): string {
-  if (path.startsWith('/assets/')) return 'public, max-age=31536000, immutable'
+  if (path.startsWith('/assets/') || /^\/jam-sounds\/.*\.sf3$/.test(path)) return 'public, max-age=31536000, immutable'
   // These come from a pinned alphaTab version, and the sound file alone is over 1 MB.
   if (/^\/(font|soundfont)\//.test(path)) return 'public, max-age=604800'
   return 'no-cache'

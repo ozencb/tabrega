@@ -10,6 +10,7 @@ COPY web/package.json web/
 FROM base AS web
 RUN npm ci --ignore-scripts
 COPY shared shared
+COPY scripts/get-jam-sounds.ts scripts/
 COPY web web
 RUN npm run build
 

@@ -1,7 +1,8 @@
 import { importer, Logger, LogLevel, midi, Settings, synth } from '@coderline/alphatab'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 import { exactRange, wholeSong } from '../src/player/loop.ts'
 import { installSeamlessLoop } from '../src/player/seamless-loop.ts'
@@ -12,6 +13,7 @@ installSeamlessLoop(synth.AlphaSynthBase)
 const SAMPLE_RATE = 44_100
 const LATENCY_FRAMES = 1100 // 25 ms each way
 const soundFont = new Uint8Array(readFileSync(join(dirname(createRequire(import.meta.url).resolve('@coderline/alphatab')), 'soundfont/sonivox.sf2')))
+const jamSounds = fileURLToPath(new URL('../public/jam-sounds/musescore-general-0.2.sf3', import.meta.url))
 
 function emitter() {
   const listeners: ((value: any) => void)[] = []
@@ -31,7 +33,7 @@ const FRAMES_PER_BUFFER = 2048
  * Runs alphaTab's real synthesizer against a simulated sound card. Like in the
  * browser, messages between the two take time, and an empty buffer means silence.
  */
-function record(options: { bpm: number; speed: number; seconds: number; loop?: [number, number]; passSpeeds?: number[]; countIn?: boolean; onPass?: () => void; during?: { second: number; run(player: synth.AlphaSynth): void }; onEnd?: (player: synth.AlphaSynth) => void }): Float32Array {
+function record(options: { bpm: number; speed: number; seconds: number; loop?: [number, number]; passSpeeds?: number[]; countIn?: boolean; onPass?: () => void; during?: { second: number; run(player: synth.AlphaSynth): void }; onEnd?: (player: synth.AlphaSynth) => void; sounds?: Uint8Array }): Float32Array {
   const settings = new Settings()
   const reader = new importer.AlphaTexImporter()
   reader.initFromString(`\\tempo ${options.bpm}\n${Array(64).fill('r.1').join(' | ')} |`, settings)
@@ -71,7 +73,7 @@ function record(options: { bpm: number; speed: number; seconds: number; loop?: [
     activate() {},
   }
   const player = new synth.AlphaSynth(output as never, 500)
-  player.loadSoundFont(soundFont, false)
+  player.loadSoundFont(options.sounds ?? soundFont, false)
   player.loadMidiFile(file)
   player.metronomeVolume = 1
   player.playbackSpeed = options.speed
@@ -115,20 +117,28 @@ function record(options: { bpm: number; speed: number; seconds: number; loop?: [
   return recorded
 }
 
-test.each([
+const CASES: { bpm: number; speed: number; loop?: [number, number] }[] = [
   { bpm: 120, speed: 1 },
   { bpm: 97, speed: 0.65 },
   { bpm: 173, speed: 0.85 },
-  { bpm: 120, speed: 1, loop: [4, 5] as [number, number] },
-  { bpm: 97, speed: 0.65, loop: [4, 5] as [number, number] },
-  { bpm: 173, speed: 0.85, loop: [7, 7] as [number, number] },
-])('every click is within 3 ms of its place: $bpm bpm at $speed, loop $loop', options => {
+  { bpm: 120, speed: 1, loop: [4, 5] },
+  { bpm: 97, speed: 0.65, loop: [4, 5] },
+  { bpm: 173, speed: 0.85, loop: [7, 7] },
+]
+
+function expectSteady(options: (typeof CASES)[number], sounds?: Uint8Array): void {
   const seconds = 30
   const beat = 60_000 / (options.bpm * options.speed)
-  const intervals = intervalsMs(findClicks(record({ ...options, seconds }), SAMPLE_RATE), SAMPLE_RATE)
+  const intervals = intervalsMs(findClicks(record({ ...options, seconds, ...(sounds && { sounds }) }), SAMPLE_RATE), SAMPLE_RATE)
   expect(intervals.length).toBeGreaterThanOrEqual(Math.floor((seconds * 1000) / beat) - 1)
   expect(Math.max(...intervals.map(interval => Math.abs(interval - beat)))).toBeLessThan(3)
-})
+}
+
+test.each(CASES)('every click is within 3 ms of its place: $bpm bpm at $speed, loop $loop', options => expectSteady(options))
+
+// The file is 40 MB, so it is not in git. `npm run build` fetches it.
+test.skipIf(!existsSync(jamSounds)).each(CASES)('the click is as steady with the jam sounds: $bpm bpm at $speed, loop $loop', options =>
+  expectSteady(options, new Uint8Array(readFileSync(jamSounds))))
 
 test('the trainer changes speed exactly between passes', () => {
   let passes = 0

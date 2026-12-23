@@ -13,3 +13,6 @@ playwright-report/
 # Copied from alphaTab at build time
 web/public/font/
 web/public/soundfont/
+
+# Downloaded at build time by scripts/get-jam-sounds.ts
+web/public/jam-sounds/*.sf3*
