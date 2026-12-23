@@ -85,8 +85,11 @@ export const chordNotes = ({ root, quality }: Chord): number[] => QUALITIES[qual
 
 export const scaleNotes = (key: number, scale: ScaleId): number[] => spellingOf(scale).steps.map(step => wrap(key + step))
 
+/** The major key with the same notes. */
+export const parentKey = (key: number, scale: ScaleId): number => wrap(key + spellingOf(scale).parent)
+
 function plainName(note: number, key: number, scale: ScaleId): string {
-  return (FLAT_KEYS.includes(wrap(key + spellingOf(scale).parent)) ? FLATS : SHARPS)[note]!
+  return (FLAT_KEYS.includes(parentKey(key, scale)) ? FLATS : SHARPS)[note]!
 }
 
 export const keyName = (key: number, scale: ScaleId): string => plainName(key, key, scale)
