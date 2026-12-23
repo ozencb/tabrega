@@ -28,7 +28,7 @@ import { Neck } from './Neck.tsx'
 import { neckMarks, type Layers } from './neck.ts'
 import type { PartKind } from './parts.ts'
 import { loadSounds } from './sounds.ts'
-import { TheoryChart } from './TheoryChart.tsx'
+import { TheoryChart, TheoryDialog } from './TheoryChart.tsx'
 import { noteName, role } from './theory.ts'
 import { BUILT_IN } from './tracks.ts'
 
@@ -119,6 +119,7 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
   const [jam, setJam] = useState(initial)
   const [helpers, changeHelpers] = useHelpers()
   const [mixOpen, setMixOpen] = useState(false)
+  const [chartOpen, setChartOpen] = useState(false)
   const [draft, setDraft] = useState<Draft | null>(isNew ? draftOf(initial) : null)
   const [untouched, setUntouched] = useState(isNew)
   // The notes from the file, until the chart changes and they are written again.
@@ -284,7 +285,12 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
       ) : (
         <main className="jam" onMouseDown={keepFocus}>
           <div className="jam-head">
-            {helpers.chartOn && <TheoryChart chart={helpers.chart} jam={jam} bars={bars} chord={chord} next={soon} />}
+            {helpers.chartOn && (
+              <div className="jam-theory">
+                <TheoryChart chart={helpers.chart} jam={jam} bars={bars} chord={chord} next={soon} />
+                <IconButton icon="expand" label="Larger chart" onClick={() => setChartOpen(true)} />
+              </div>
+            )}
             <div className="jam-now">
               <div className="jam-chords">
                 <h2>{chord.name}</h2>
@@ -362,6 +368,18 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
             onMix={() => setMixOpen(open => !open)}
           />
         </>
+      )}
+      {chartOpen && (
+        <TheoryDialog
+          chart={helpers.chart}
+          jam={jam}
+          bars={bars}
+          chord={chord}
+          next={soon}
+          onChart={chart => changeHelpers({ chart })}
+          onPlay={() => player?.playPause()}
+          onClose={() => setChartOpen(false)}
+        />
       )}
       {asking && (
         <ConfirmDialog title="Replace the notes?" action="Replace notes" danger onConfirm={() => change(asking.next, asking.andSave)} onClose={() => setAsking(null)}>

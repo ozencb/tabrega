@@ -1,3 +1,4 @@
+import { Dialog } from '../ui/Dialog.tsx'
 import type { Jam } from './chart.ts'
 import { circleSegments, intervalCells, keyChords, notesOutside } from './charts.ts'
 import type { ChartId } from './helpers.ts'
@@ -24,6 +25,49 @@ export function TheoryChart({ large = false, ...props }: Props) {
     <div className={large ? 'theory large' : 'theory'} data-chart={props.chart}>
       {props.chart === 'circle' ? <Circle {...props} /> : props.chart === 'key' ? <InKey {...props} large={large} /> : <Intervals {...props} />}
     </div>
+  )
+}
+
+const ABOUT: Record<ChartId, string> = {
+  circle: 'Neighbours on the circle share all but one note of their scale.',
+  key: "Chords built only from the scale's notes.",
+  intervals: 'Distance of each note from the root of the current chord.',
+}
+
+interface DialogProps extends Omit<Props, 'large'> {
+  onChart(chart: ChartId): void
+  onPlay(): void
+  onClose(): void
+}
+
+export function TheoryDialog({ onChart, onPlay, onClose, ...props }: DialogProps) {
+  return (
+    <Dialog
+      title="Theory"
+      className="theory-dialog"
+      onClose={onClose}
+      // The page's own keys rest while a dialog is open, and playing has to go on from here.
+      onKeyDown={event => {
+        if (event.code !== 'Space') return
+        event.preventDefault()
+        if (!event.repeat) onPlay()
+      }}
+    >
+      <div className="theory-tabs">
+        {CHARTS.map(([id, name]) => (
+          <button key={id} type="button" className="button outline" aria-pressed={props.chart === id} onClick={() => onChart(id)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <TheoryChart {...props} large />
+      <p>{ABOUT[props.chart]}</p>
+      <div className="actions">
+        <button type="button" className="button outline" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </Dialog>
   )
 }
 

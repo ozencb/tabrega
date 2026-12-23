@@ -1,12 +1,14 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 
 interface Props {
   title: string
   onClose(): void
   children: ReactNode
+  className?: string
+  onKeyDown?(event: KeyboardEvent<HTMLDialogElement>): void
 }
 
-export function Dialog({ title, onClose, children }: Props) {
+export function Dialog({ title, onClose, children, className, onKeyDown }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -16,7 +18,7 @@ export function Dialog({ title, onClose, children }: Props) {
   }, [])
 
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose}>
+    <dialog ref={ref} className={className} aria-labelledby={titleId} onClose={onClose} onKeyDown={onKeyDown}>
       <h2 id={titleId}>{title}</h2>
       {children}
     </dialog>

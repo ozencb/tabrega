@@ -19,6 +19,7 @@ const PATHS = {
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 010 10h-3',
   redo: 'M16 5l4 4-4 4M20 9H10a5 5 0 000 10h3',
+  expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   drag: 'M9 6v.1M15 6v.1M9 12v.1M15 12v.1M9 18v.1M15 18v.1',
 }
 

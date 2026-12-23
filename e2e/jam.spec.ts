@@ -153,9 +153,26 @@ for (const name of ['Circle', 'In key', 'Intervals']) {
     await openJam(page, app)
     await toggle(page, name).click()
     if (isPhone) return expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-    for (const target of [chord(page, 'A7'), mark(page, 1, 5), mark(page, 6, 5), bar(page, 12)]) await expect(target).toBeInViewport({ ratio: 1 })
+    for (const target of [chord(page, 'A7'), mark(page, 1, 5), mark(page, 6, 5), bar(page, 12), toggle(page, 'Off')]) await expect(target).toBeInViewport({ ratio: 1 })
   })
 }
+
+test('the large chart follows the music', async ({ page, app, isPhone }) => {
+  await openJam(page, app)
+  await toggle(page, 'Circle').click()
+  await toggle(page, 'Larger chart').click()
+  const dialog = page.getByRole('dialog', { name: 'Theory' })
+  await page.keyboard.press('Space')
+  await expect(dialog.locator('[data-current=true]')).toHaveAttribute('data-index', '2', { timeout: 12_000 })
+  await page.keyboard.press('Space')
+  await dialog.getByRole('button', { name: 'Intervals' }).click()
+  await expect(dialog.locator('.theory')).toHaveAttribute('data-chart', 'intervals')
+  if (isPhone) expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(theory(page)).toHaveAttribute('data-chart', 'intervals')
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeVisible()
+})
 
 test('an unknown track says so', async ({ page, app }) => {
   await page.goto(`${app.url}/jam/tracks/nope`)

@@ -31,7 +31,7 @@ const FULL: Partial<Record<ScaleId, ScaleId>> = { 'major-pentatonic': 'major', '
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII']
 const MAJOR_LABELS = ['C', 'G', 'D', 'A', 'E', 'B', 'F♯/G♭', 'D♭', 'A♭', 'E♭', 'B♭', 'F']
-const MINOR_LABELS = ['Am', 'Em', 'Bm', 'F♯m', 'C♯m', 'G♯m', 'E♭m/D♯m', 'B♭m', 'Fm', 'Cm', 'Gm', 'Dm']
+const MINOR_LABELS = ['Am', 'Em', 'Bm', 'F♯m', 'C♯m', 'G♯m', 'E♭m', 'B♭m', 'Fm', 'Cm', 'Gm', 'Dm']
 const MINOR: Quality[] = ['m', 'm6', 'm7', 'm7b5', 'dim7', 'm9']
 
 /** A fifth is seven semitones, and taking seven of them undoes itself. */
