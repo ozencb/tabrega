@@ -113,6 +113,23 @@ test('sounds that fail can be tried again', async ({ page, app }) => {
   await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 15_000 })
 })
 
+test('a page that is not a sound file counts as a failure', async ({ page, app }) => {
+  await page.route('**/jam-sounds/**', route => route.fulfill({ status: 200, body: '<h1>Please log in</h1>' }), { times: 1 })
+  await page.goto(app.url + BLUES)
+  await expect(page.getByText('The sounds could not be loaded.')).toBeVisible()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 15_000 })
+})
+
+test('menus keep the keyboard until it moves on', async ({ page, app }) => {
+  await openJam(page, app)
+  const tuning = page.getByLabel('Instrument and tuning')
+  await tuning.focus()
+  await page.keyboard.press('b')
+  await expect(tuning).toHaveValue('bass')
+  await expect(tuning).toBeFocused()
+})
+
 test('an unknown track says so', async ({ page, app }) => {
   await page.goto(`${app.url}/jam/tracks/nope`)
   await expect(page.getByRole('heading', { name: 'There is no such jam' })).toBeVisible()
@@ -265,6 +282,32 @@ test('a new scale keeps hand-edited notes', async ({ page, app }) => {
   await save(page).click()
   await expect.poll(() => readFileSync(jamFile(app), 'utf8')).toContain('"scale":"blues"')
   expect(readFileSync(jamFile(app), 'utf8')).toContain('\\tempo 81')
+})
+
+test('a file that changed on disk is not overwritten, and nothing typed is lost', async ({ page, app }) => {
+  await saveJam(page, app)
+  const theirs = readFileSync(jamFile(app), 'utf8').replace('\\tempo 80', '\\tempo 81')
+  writeFileSync(jamFile(app), theirs)
+  await toggle(page, 'Edit jam').click()
+  await page.getByLabel('Bar 3', { exact: true }).fill('Bm7')
+  await save(page).click()
+  const dialog = page.getByRole('dialog', { name: 'This jam changed on disk' })
+  await dialog.getByRole('button', { name: 'Save as new jam' }).click()
+  await expect.poll(() => readdirSync(join(app.library, 'Jams')).sort()).toEqual(['Slow blues in A (2).atex', 'Slow blues in A.atex'])
+  expect(readFileSync(jamFile(app), 'utf8')).toBe(theirs)
+  await expect(bar(page, 3)).toHaveText('Bm7')
+})
+
+test('the version on disk can be loaded instead', async ({ page, app }) => {
+  await saveJam(page, app)
+  writeFileSync(jamFile(app), readFileSync(jamFile(app), 'utf8').replace('["E7"]', '["F7"]'))
+  await toggle(page, 'Edit jam').click()
+  await page.getByLabel('Bar 3', { exact: true }).fill('Bm7')
+  await save(page).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Load the version on disk' }).click()
+  await expect(bar(page, 2)).toHaveText('F7')
+  await expect(bar(page, 3)).toHaveText('A7')
+  await expect(save(page)).toBeDisabled()
 })
 
 test('asks before leaving unsaved changes', async ({ page, app }) => {

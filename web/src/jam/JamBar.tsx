@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ComponentProps, type ReactNode } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
 import { Key } from '../ui/Key.tsx'
@@ -103,6 +103,22 @@ export function MixPanel({ mix, countIn, onMix, onCountIn }: MixProps) {
   )
 }
 
+/** Gives the keyboard back after a choice by mouse or touch, so that Space plays. Choosing by keyboard keeps it. */
+function MenuSelect({ onChange, ...props }: ComponentProps<'select'>) {
+  const byPointer = useRef(false)
+  return (
+    <select
+      {...props}
+      onPointerDown={() => (byPointer.current = true)}
+      onKeyDown={() => (byPointer.current = false)}
+      onChange={event => {
+        if (byPointer.current) event.target.blur()
+        onChange?.(event)
+      }}
+    />
+  )
+}
+
 const LAYERS: [keyof Layers, string, string][] = [
   ['scale', 'Scale', '1'],
   ['chord', 'Chord notes', '2'],
@@ -154,24 +170,24 @@ export function HelperBar({ jam, helpers, onHelpers, onScale }: HelperProps) {
               <IconButton icon="next" label="Higher position" disabled={position >= LAST_POSITION} onClick={() => onHelpers({ position: position + 1 })} />
             </>
           )}
-          <select aria-label="Instrument and tuning" value={tuning} onChange={event => (event.target.blur(), onHelpers({ tuning: event.target.value as TuningId }))}>
+          <MenuSelect aria-label="Instrument and tuning" value={tuning} onChange={event => onHelpers({ tuning: event.target.value as TuningId })}>
             {Object.entries(TUNINGS).map(([id, { name }]) => (
               <option key={id} value={id}>
                 {name}
               </option>
             ))}
-          </select>
+          </MenuSelect>
         </>,
       )}
       {group(
         'Scale',
-        <select aria-label="Scale" value={jam.scale} onChange={event => (event.target.blur(), onScale(event.target.value as ScaleId))}>
+        <MenuSelect aria-label="Scale" value={jam.scale} onChange={event => onScale(event.target.value as ScaleId)}>
           {SCALES.map(({ id, name }) => (
             <option key={id} value={id}>
               {`${keyName(jam.key, id)} ${name}`}
             </option>
           ))}
-        </select>,
+        </MenuSelect>,
       )}
     </div>
   )

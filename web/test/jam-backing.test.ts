@@ -84,6 +84,10 @@ test('titles cannot break the file', () => {
   }
 })
 
+test('control characters in a title are left out', () => {
+  expect(play({ ...BUILT_IN[0]!.jam, title: 'a\b\f\t\u0001\u007fb' }).score.title.replace(/\s+/g, ' ')).toBe('a b')
+})
+
 test('built-in tracks are sound', () => {
   for (const { jam } of BUILT_IN) {
     expect(checkJam(jam)).toEqual(jam)

@@ -5,14 +5,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Song } from '@tabrega/shared/api'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router'
-import { api } from '../api.ts'
+import { api, ApiFailure } from '../api.ts'
 import { readSongText } from '../editor/song-text.ts'
 import { useKeys, type KeyMap } from '../keys.ts'
 import { stepSpeed } from '../player/loop.ts'
 import { parseTex } from '../player/parse-song.ts'
 import { ScorePlayer } from '../player/score-player.ts'
 import { refreshLibrary } from '../queries.ts'
-import { ConfirmDialog } from '../ui/Dialog.tsx'
+import { ConfirmDialog, Dialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
 import { usePopups } from '../ui/popups.tsx'
@@ -80,7 +80,7 @@ export function SavedJam() {
     )
   }
   if (!song || !file.data) return <main className="jam" aria-busy="true" />
-  if (opened) return <JamScreen key={id} initial={opened.jam} file={{ ...opened, song }} />
+  if (opened) return <JamScreen key={`${id}-${file.dataUpdatedAt}`} initial={opened.jam} file={{ ...opened, song, reload: () => void file.refetch() }} />
   return (
     <main className="notice">
       <h1>{song.title}</h1>
@@ -97,6 +97,7 @@ interface OpenedFile {
   notes: Notes & { edited: boolean }
   hash: string
   toFile(text: string): string
+  reload(): void
 }
 
 interface ScreenProps {
@@ -119,6 +120,7 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
   const [stored, setStored] = useState({ jam: initial, hash: file?.hash ?? '' })
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState<{ next: Jam; andSave: boolean } | null>(null)
+  const [conflict, setConflict] = useState(false)
   const leaving = useRef(false)
   const toast = useToast()
   const client = useQueryClient()
@@ -176,11 +178,11 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
   // A linked jam belongs to someone else, so saving makes a copy.
   const own = file?.song.editable ? file : null
   const hasNews = isChanged || jam.scale !== stored.jam.scale || !isSameChart(jam, stored.jam)
-  async function save(next: Jam, notes: Notes | null) {
+  async function save(next: Jam, notes: Notes | null, asNew = false) {
     setSaving(true)
     try {
       const text = writeJam(next, notes ?? undefined)
-      if (own) {
+      if (own && !asNew) {
         const { hash } = await api.saveText(own.song.id, own.toFile(text), stored.hash)
         setStored({ jam: next, hash })
       } else {
@@ -192,7 +194,8 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
       toast('Saved')
       void refreshLibrary(client)
     } catch (error) {
-      toast((error as Error).message)
+      if (error instanceof ApiFailure && error.code === 'changed-on-disk') setConflict(true)
+      else toast((error as Error).message)
     } finally {
       setSaving(false)
     }
@@ -335,6 +338,19 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
           This jam's notes were edited by hand. Changing the chart replaces them.
         </ConfirmDialog>
       )}
+      {conflict && (
+        <Dialog title="This jam changed on disk" onClose={() => setConflict(false)}>
+          <p>Someone or something else changed this file since you opened it. Nothing has been overwritten.</p>
+          <div className="actions">
+            <button type="button" className="button outline" onClick={file?.reload}>
+              Load the version on disk
+            </button>
+            <button type="button" className="button primary" disabled={saving} onClick={() => void save(jam, kept, true)}>
+              Save as new jam
+            </button>
+          </div>
+        </Dialog>
+      )}
       {blocker.state === 'blocked' && (
         <ConfirmDialog title="Leave without saving?" action="Discard changes" danger onConfirm={() => blocker.proceed()} onClose={() => blocker.reset()}>
           Your changes to this jam will be lost.
@@ -408,7 +424,7 @@ function useBand(score: model.Score, kinds: PartKind[]) {
     const abort = new AbortController()
     setProblem(null)
     setProgress(0)
-    loadSounds(setProgress, abort.signal).then(
+    loadSounds(setProgress, abort.signal, attempt > 0).then(
       bytes => {
         if (!abort.signal.aborted) player.loadSounds(bytes)
       },
