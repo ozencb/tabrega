@@ -16,3 +16,45 @@
 .neck [data-kind='root'] rect { fill: var(--accent); }
 .neck [data-kind='root'] text { fill: var(--on-accent); }
 .neck .ring { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 3; }
+
+.jam { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px; background: var(--paper); }
+.jam > * { flex: none; }
+.jam > :first-child { margin-top: auto; }
+.jam > :last-child { margin-bottom: auto; }
+.jam-chords { display: flex; align-items: baseline; justify-content: center; gap: 28px; }
+.jam-chords h2 { font: 700 68px/1 var(--serif); }
+.jam-chords span { font: 700 30px/1 var(--serif); color: var(--muted); }
+.jam-chords small { margin-left: 6px; }
+.jam-beats { display: flex; justify-content: center; gap: 8px; }
+.jam-beats i { width: 34px; height: 6px; border-radius: 3px; background: var(--line); }
+.jam-beats .on { background: var(--accent); }
+.jam-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; min-height: 20px; color: var(--muted); font-size: 14px; }
+.jam-legend li { display: flex; align-items: center; gap: 7px; }
+.jam-legend i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.jam-legend [data-mark='root'] { border: 0; border-radius: 2px; background: var(--accent); }
+.jam-legend [data-mark='chord'] { border: 0; background: var(--ink); }
+.jam-legend [data-mark='next'] { border: 2px dashed var(--accent); }
+.jam-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); gap: 3px; }
+.jam-bars button { width: 100%; min-height: 36px; padding: 4px; background: var(--soft); border-radius: 3px; font: 600 15px/1.2 var(--serif); }
+.jam-bars [aria-current='true'] { background: var(--accent); color: var(--on-accent); }
+.helper-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; }
+.helper-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.helper-group > .muted { margin-right: 4px; }
+.helper-group [aria-pressed='true'] { background: var(--soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.helper-group .frets { min-width: 88px; text-align: center; }
+.helper-group select { height: 40px; max-width: 100%; padding: 0 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
+.jam-problem { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 560px; margin-inline: auto; }
+/* alphaTab draws only where there is room, so the score that drives the sound is moved away instead of hidden. */
+.jam-score { position: fixed; top: 0; left: -10000px; width: 600px; height: 400px; overflow: hidden; visibility: hidden; }
+.player-bar .tempo { min-width: 118px; text-align: center; font-size: 24px; }
+.mix li { display: grid; grid-template-columns: 60px 70px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 46px; }
+
+@media (max-width: 699px) {
+  .jam { gap: 10px; padding: 12px 10px; }
+  .jam-chords { gap: 16px; }
+  .jam-chords h2 { font-size: 46px; }
+  .jam-chords span { font-size: 24px; }
+  .jam-bars { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .helper-bar { gap: 8px 16px; }
+  .player-bar .tempo { min-width: 84px; font-size: 18px; }
+}

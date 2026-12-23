@@ -7,6 +7,8 @@ import type { LoopRange } from './seamless-loop.ts'
 export const HOLD_MS = 350
 export const TAP_SLOP = 8
 const NOTE_BAND_WIDTH = 18
+/** Ticks in a quarter note. */
+const QUARTER = 960
 
 /** A place in the score. Strings count from 1, the highest. */
 export interface Place {
@@ -25,6 +27,8 @@ export interface ScorePlayerEvents {
   passFinished: () => void
   /** The bar now being heard, or where the cursor is. */
   bar: (bar: number) => void
+  /** The quarter note now being heard, or where the cursor is. Counts from 0 in each bar. */
+  beat: (bar: number, beat: number) => void
   /** A click on the score. The string is known only on tab. */
   pick: (beat: model.Beat, string: number | null) => void
   error: (message: string) => void
@@ -68,6 +72,7 @@ export class ScorePlayer {
   private readonly badBars = document.createElement('div')
   private place: Place | null = null
   private heardBar = 0
+  private heardBeat = 0
   /** Where the cursor was just sent, until alphaTab reports being there. It answers late. */
   private soughtBar: number | null = null
   /** A bar to scroll to once the cursor is there. */
@@ -79,6 +84,7 @@ export class ScorePlayer {
     loop: new Set(),
     passFinished: new Set(),
     bar: new Set(),
+    beat: new Set(),
     pick: new Set(),
     error: new Set(),
   }
@@ -93,7 +99,8 @@ export class ScorePlayer {
   private shownTracks = [0]
   private staff: PlayerState['staff'] = 'both'
 
-  constructor(host: HTMLElement, scroller: HTMLElement) {
+  /** With `ownSounds`, nothing can be played until `loadSounds` is called. */
+  constructor(host: HTMLElement, scroller: HTMLElement, { ownSounds = false }: { ownSounds?: boolean } = {}) {
     this.host = host
     this.loopBands.className = 'loop-bands'
     this.noteBand.className = 'note-band'
@@ -105,7 +112,7 @@ export class ScorePlayer {
       display: { resources: themeColors(), scale: host.clientWidth < 600 ? 0.9 : 1.1 },
       player: {
         playerMode: PlayerMode.EnabledSynthesizer,
-        soundFont: '/soundfont/sonivox.sf2',
+        soundFont: ownSounds ? null : '/soundfont/sonivox.sf2',
         scrollElement: scroller,
         scrollMode: ScrollMode.Off,
         scrollOffsetY: -24,
@@ -172,6 +179,10 @@ export class ScorePlayer {
     this.shownTracks = [...new Set(this.shownTracks.map(index => Math.min(index, score.tracks.length - 1)))]
     this.chooseStaffs(score)
     this.api.renderScore(score, this.shownTracks)
+  }
+
+  loadSounds(bytes: Uint8Array): void {
+    this.api.loadSoundFont(bytes, false)
   }
 
   playPause(): void {
@@ -263,10 +274,16 @@ export class ScorePlayer {
     return this.api.tickCache?.findBeat(new Set(this.shownTracks), tick)?.beat.voice.bar.index
   }
 
-  private heard(bar: number): void {
-    if (bar === this.heardBar) return
+  private heard(bar: number, tick: number): void {
+    const { score, tickCache } = this.api
+    const master = score?.masterBars[bar]
+    const beat = master && tickCache ? Math.max(0, Math.floor((tick - tickCache.getMasterBarStart(master)) / QUARTER)) : 0
+    const moved = bar !== this.heardBar
+    if (!moved && beat === this.heardBeat) return
     this.heardBar = bar
-    this.emit('bar', bar)
+    this.heardBeat = beat
+    if (moved) this.emit('bar', bar)
+    this.emit('beat', bar, beat)
   }
 
   setSpeed(percent: number): void {
@@ -378,7 +395,7 @@ export class ScorePlayer {
     const beat = this.api.tickCache?.findBeat(new Set(this.shownTracks), tick)?.beat ?? this.firstBeat()
     const index = beat?.voice.bar.index
     if (index === this.soughtBar) this.soughtBar = null
-    if (index !== undefined && this.soughtBar === null) this.heard(index)
+    if (index !== undefined && this.soughtBar === null) this.heard(index, tick)
     const bounds = beat && this.api.boundsLookup?.findBeat(beat)
     if (!bounds) return
     const bar = bounds.barBounds.masterBarBounds.visualBounds
@@ -514,7 +531,7 @@ export class ScorePlayer {
     const range = this.api.playbackRange
     const target = range ? Math.min(Math.max(tick, range.startTick), range.endTick - 1) : tick
     this.soughtBar = this.barAtTick(target) ?? null
-    if (this.soughtBar !== null) this.heard(this.soughtBar)
+    if (this.soughtBar !== null) this.heard(this.soughtBar, target)
     this.api.tickPosition = target
   }
 }

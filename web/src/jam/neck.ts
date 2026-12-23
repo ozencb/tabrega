@@ -1,6 +1,9 @@
 import { chordNotes, scaleNotes, type Chord, type ScaleId } from './theory.ts'
 
 export const FRETS = 15
+/** How many frets one position shows. */
+export const POSITION_FRETS = 5
+export const LAST_POSITION = FRETS - POSITION_FRETS + 1
 
 /** MIDI notes, the highest string first. */
 export const TUNINGS = {

@@ -1,9 +1,5 @@
 import './jam.css'
-import { FRETS, TUNINGS, type Mark, type TuningId } from './neck.ts'
-
-/** How many frets one position shows. */
-export const POSITION_FRETS = 5
-export const LAST_POSITION = FRETS - POSITION_FRETS + 1
+import { FRETS, POSITION_FRETS, TUNINGS, type Mark, type TuningId } from './neck.ts'
 
 const GAP = 38
 const TOP = 24

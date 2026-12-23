@@ -1,0 +1,154 @@
+import type { Page } from '@playwright/test'
+import { findClicks, intervalsMs } from '../web/test/clicks.ts'
+import { expect, test, type TestApp } from './helpers.ts'
+import { keepBusy, recordAudio } from './recorder.ts'
+
+const BLUES = '/jam/tracks/slow-blues-in-a'
+const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Playback' })
+const chord = (page: Page, name: string) => page.getByRole('heading', { name, exact: true, level: 2 })
+const mark = (page: Page, string: number, fret: number) => page.locator(`.neck [data-string="${string}"][data-fret="${fret}"]`)
+const toggle = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const bar = (page: Page, number: number) => page.getByRole('button', { name: new RegExp(`^Bar ${number},`) })
+
+async function openJam(page: Page, app: TestApp, path = BLUES) {
+  await page.goto(app.url + path)
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 15_000 })
+}
+
+test('plays, and the neck follows the chords', async ({ page, app }) => {
+  await openJam(page, app)
+  await toggle(page, 'Chord notes').click()
+  await expect(chord(page, 'A7')).toBeVisible()
+  await expect(mark(page, 1, 5)).toHaveAttribute('data-kind', 'root')
+  await toolbar(page).getByRole('button', { name: 'Play' }).click()
+  await expect(chord(page, 'D7')).toBeVisible({ timeout: 12_000 })
+  await expect(mark(page, 1, 5)).toHaveAttribute('data-kind', 'chord')
+  await expect(mark(page, 3, 7)).toHaveAttribute('data-kind', 'root')
+  await page.locator('body').press('Space')
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeVisible()
+})
+
+test('the whole neck and the chord are in view', async ({ page, app }) => {
+  await openJam(page, app)
+  await expect(chord(page, 'A7')).toBeInViewport({ ratio: 1 })
+  await expect(mark(page, 1, 5)).toBeInViewport({ ratio: 1 })
+  await expect(mark(page, 6, 5)).toBeInViewport({ ratio: 1 })
+  await expect(bar(page, 12)).toBeInViewport({ ratio: 1 })
+})
+
+test('starts with only the scale, and keeps choices', async ({ page, app }) => {
+  await openJam(page, app)
+  await expect(mark(page, 1, 5)).toHaveAttribute('data-kind', 'root')
+  await expect(page.locator('.neck [data-kind=chord]')).toHaveCount(0)
+  await page.locator('body').press('1')
+  await expect(page.locator('.neck [data-kind]')).toHaveCount(0)
+  await page.locator('body').press('2')
+  await expect(page.locator('.neck [data-kind=chord]').first()).toBeVisible()
+  await page.reload()
+  await expect(toggle(page, 'Scale')).toHaveAttribute('aria-pressed', 'false')
+  await expect(toggle(page, 'Chord notes')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('shows what the next chord brings in the bar before it', async ({ page, app }) => {
+  await openJam(page, app)
+  await toggle(page, 'Next chord').click()
+  await expect(page.getByText('next bar')).toBeVisible()
+  await expect(mark(page, 2, 7)).toHaveAttribute('data-coming', 'true')
+  await bar(page, 3).click()
+  await expect(page.getByText('in 2 bars')).toBeVisible()
+  await expect(page.locator('.neck [data-coming=true]')).toHaveCount(0)
+})
+
+test('labels by role', async ({ page, app }) => {
+  await openJam(page, app)
+  await expect(mark(page, 1, 5)).toHaveText('A')
+  await toggle(page, 'Role').click()
+  await expect(mark(page, 1, 5)).toHaveText('R')
+  await toggle(page, 'Nothing').click()
+  await expect(mark(page, 1, 5)).toHaveText('')
+})
+
+test('a click on a bar moves there', async ({ page, app }) => {
+  await openJam(page, app)
+  await bar(page, 9).click()
+  await expect(chord(page, 'E7')).toBeVisible()
+  await expect(bar(page, 9)).toHaveAttribute('aria-current', 'true')
+})
+
+test('the tempo changes only for now', async ({ page, app }) => {
+  await openJam(page, app)
+  await toolbar(page).getByRole('button', { name: 'Faster' }).click()
+  await expect(toolbar(page).getByText('84 bpm')).toBeVisible()
+  await openJam(page, app)
+  await expect(toolbar(page).getByText('80 bpm')).toBeVisible()
+})
+
+test('changing the scale changes the neck', async ({ page, app }) => {
+  await openJam(page, app)
+  await expect(mark(page, 1, 9)).toHaveCount(0)
+  await page.getByLabel('Scale', { exact: true }).and(page.locator('select')).selectOption('A major pentatonic')
+  await expect(mark(page, 1, 9)).toHaveText('C♯')
+  await page.locator('body').press('Space')
+  await expect(toolbar(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+})
+
+test('loops past the last bar', async ({ page, app }) => {
+  await openJam(page, app)
+  for (let i = 0; i < 10; i++) await page.locator('body').press('+')
+  await bar(page, 12).click()
+  await toolbar(page).getByRole('button', { name: 'Play' }).click()
+  await expect(chord(page, 'E7')).toBeVisible()
+  await expect(chord(page, 'A7')).toBeVisible({ timeout: 10_000 })
+  await expect(toolbar(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+})
+
+test('sounds that fail can be tried again', async ({ page, app }) => {
+  await page.route('**/jam-sounds/**', route => route.fulfill({ status: 404 }), { times: 1 })
+  await page.goto(app.url + BLUES)
+  await expect(page.getByText('The sounds could not be loaded.')).toBeVisible()
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 15_000 })
+})
+
+test('an unknown track says so', async ({ page, app }) => {
+  await page.goto(`${app.url}/jam/tracks/nope`)
+  await expect(page.getByRole('heading', { name: 'There is no such jam' })).toBeVisible()
+})
+
+test('one position fits a phone', async ({ page, app, isPhone }) => {
+  test.skip(!isPhone, 'phones only')
+  await openJam(page, app)
+  await expect(page.getByText('Frets 5–9')).toBeVisible()
+  await expect(mark(page, 1, 12)).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  await page.getByRole('button', { name: 'Higher position' }).click()
+  await expect(page.getByText('Frets 6–10')).toBeVisible()
+  await toggle(page, 'Whole').click()
+  await expect(mark(page, 1, 12)).toBeAttached()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test.describe('sound', () => {
+  test.use({ bypassCSP: true })
+
+  test('clicks stay in time across the loop, even when the page is busy', async ({ page, app, isPhone }) => {
+    test.skip(isPhone, 'same audio path as desktop')
+    test.setTimeout(60_000)
+    const finish = await recordAudio(page)
+    await openJam(page, app)
+    await toolbar(page).getByRole('button', { name: 'Metronome' }).click()
+    await toolbar(page).getByRole('button', { name: 'Mix' }).click()
+    for (const part of ['Drums', 'Bass', 'Chords']) await page.getByRole('button', { name: `Mute ${part}` }).click()
+    await page.getByLabel('Count in before playing').uncheck()
+    await page.locator('body').press('Escape')
+    await bar(page, 11).click()
+    await keepBusy(page)
+    await toolbar(page).getByRole('button', { name: 'Play' }).click()
+    await page.waitForTimeout(12_000)
+    const { samples, sampleRate } = await finish()
+    const intervals = intervalsMs(findClicks(samples, sampleRate), sampleRate)
+    expect(intervals.length).toBeGreaterThan(12)
+    expect(Math.max(...intervals.map(interval => Math.abs(interval - 750)))).toBeLessThan(3)
+  })
+})
