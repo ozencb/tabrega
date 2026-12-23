@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { checkJam, chordAt, moveJam, nextChord, resolveBars, type Jam } from '../src/jam/chart.ts'
+import { checkJam, chordAt, moveJam, nextChord, parseBar, resolveBars, type Jam } from '../src/jam/chart.ts'
 
 const blues: Jam = {
   title: 'Slow blues in A', key: 9, scale: 'minor-pentatonic', style: 'shuffle', tempo: 80,
@@ -62,3 +62,13 @@ test.each<[string, unknown]>([
   ['nothing', null],
   ['a list', []],
 ])('refuses %s', (_, value) => expect(checkJam(value)).toBeNull())
+
+test('reads a bar as typed', () => {
+  expect(parseBar(' Dm7  G7 ')).toEqual(['Dm7', 'G7'])
+  expect(parseBar('bbmin7')).toEqual(['B♭m7'])
+  expect(parseBar('  ')).toEqual([])
+  expect(parseBar('A B C')).toEqual({ problem: 'A bar can hold two chords.' })
+  expect(parseBar('A C/G')).toEqual({
+    problem: '"C/G" is not a chord Tabrega knows. Try A, Am, A5, A6, Am6, A7, Amaj7, Am7, Am7b5, Adim7, Asus4, A9 or Am9.',
+  })
+})

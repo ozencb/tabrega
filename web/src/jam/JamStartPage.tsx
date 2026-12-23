@@ -24,6 +24,12 @@ export function JamStartPage() {
       </header>
       <main className="jam-start">
         <p className="muted">Play over a backing track, and see on the neck which notes fit.</p>
+        <p>
+          <Link className="button outline" to="/jam/new">
+            <Icon name="plus" />
+            Blank jam
+          </Link>
+        </p>
         {Object.values(STYLES).map(style => (
           <section key={style.id}>
             <h2>{style.name}</h2>

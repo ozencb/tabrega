@@ -70,3 +70,18 @@ export function moveJam(jam: Jam, key: number): Jam {
   const semitones = key - jam.key
   return { ...jam, key, bars: jam.bars.map(bar => bar.map(text => moveChord(parseChord(text)!, semitones, key, jam.scale).name)) }
 }
+
+const KNOWN_CHORDS = 'Try A, Am, A5, A6, Am6, A7, Amaj7, Am7, Am7b5, Adim7, Asus4, A9 or Am9.'
+
+/** Reads the chords typed for one bar. */
+export function parseBar(text: string): string[] | { problem: string } {
+  const words = text.split(/\s+/).filter(Boolean)
+  if (words.length > 2) return { problem: 'A bar can hold two chords.' }
+  const names: string[] = []
+  for (const word of words) {
+    const chord = parseChord(word)
+    if (!chord) return { problem: `"${word}" is not a chord Tabrega knows. ${KNOWN_CHORDS}` }
+    names.push(chord.name)
+  }
+  return names
+}

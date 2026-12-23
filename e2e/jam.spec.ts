@@ -142,6 +142,63 @@ test('opens a built-in track from the library', async ({ page, app, isPhone }) =
   await expect(page).toHaveURL(`${app.url}/`)
 })
 
+test('edits a built-in track', async ({ page, app }) => {
+  await openJam(page, app)
+  await bar(page, 12).click()
+  await toggle(page, 'Edit jam').click()
+  await page.getByLabel('Bar 2', { exact: true }).fill('dmin7')
+  for (let i = 0; i < 4; i++) await toggle(page, 'Remove bar').click()
+  await toggle(page, 'Jam').click()
+  await expect(chord(page, 'A7')).toBeVisible()
+  await expect(bar(page, 9)).toHaveCount(0)
+  await bar(page, 2).click()
+  await expect(chord(page, 'Dm7')).toBeVisible()
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeEnabled()
+})
+
+test('changing the key moves the chords', async ({ page, app }) => {
+  await openJam(page, app)
+  await toggle(page, 'Edit jam').click()
+  await page.getByLabel('Key').selectOption('C')
+  await expect(page.getByLabel('Bar 1', { exact: true })).toHaveValue('C7')
+  await expect(page.getByLabel('Scale').locator('option:checked')).toHaveText('C minor pentatonic')
+})
+
+test('explains an unknown chord', async ({ page, app }) => {
+  await openJam(page, app)
+  await toggle(page, 'Edit jam').click()
+  await page.getByLabel('Bar 2', { exact: true }).fill('C/G')
+  await expect(page.getByText('"C/G" is not a chord Tabrega knows.')).toBeVisible()
+  await expect(toggle(page, 'Jam')).toBeDisabled()
+  await page.getByLabel('Bar 2', { exact: true }).fill('C')
+  await expect(toggle(page, 'Jam')).toBeEnabled()
+})
+
+test('cancelling leaves the jam as it was', async ({ page, app }) => {
+  await openJam(page, app)
+  await toggle(page, 'Edit jam').click()
+  await page.getByLabel('Bar 1', { exact: true }).fill('E7')
+  await toggle(page, 'Cancel').click()
+  await expect(chord(page, 'A7')).toBeVisible()
+})
+
+test('builds from blank, and one chord never changes', async ({ page, app }) => {
+  await page.goto(`${app.url}/jam`)
+  await page.getByRole('link', { name: 'Blank jam' }).click()
+  await page.getByLabel('Title').fill('Vamp')
+  await page.getByLabel('Bar 1', { exact: true }).fill('Dm7')
+  await toggle(page, 'Add bar').click()
+  await expect(page.getByLabel('Bar 5', { exact: true })).toBeVisible()
+  await toggle(page, 'Jam').click()
+  await expect(page.getByRole('heading', { name: 'Vamp' })).toBeVisible()
+  await toggle(page, 'Next chord').click()
+  await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 15_000 })
+  await toolbar(page).getByRole('button', { name: 'Play' }).click()
+  await expect(chord(page, 'Dm7')).toBeVisible()
+  await expect(page.locator('.neck [data-coming=true]')).toHaveCount(0)
+  await expect(bar(page, 2)).toHaveAttribute('aria-current', 'true', { timeout: 12_000 })
+})
+
 test.describe('sound', () => {
   test.use({ bypassCSP: true })
 

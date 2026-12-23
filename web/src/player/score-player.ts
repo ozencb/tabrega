@@ -174,6 +174,8 @@ export class ScorePlayer {
 
   showScore(score: model.Score): void {
     this.midiLoaded = false
+    this.heardBar = 0
+    this.heardBeat = 0
     hideDefaultRights(score)
     if (this.loop && this.loop.endBar >= score.masterBars.length) this.loop = null
     this.shownTracks = [...new Set(this.shownTracks.map(index => Math.min(index, score.tracks.length - 1)))]
