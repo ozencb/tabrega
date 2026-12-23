@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { findClicks, intervalsMs } from '../web/test/clicks.ts'
-import { expect, test, type TestApp } from './helpers.ts'
+import { expect, openSidebar, test, type TestApp } from './helpers.ts'
 import { keepBusy, recordAudio } from './recorder.ts'
 
 const BLUES = '/jam/tracks/slow-blues-in-a'
@@ -127,6 +127,19 @@ test('one position fits a phone', async ({ page, app, isPhone }) => {
   await toggle(page, 'Whole').click()
   await expect(mark(page, 1, 12)).toBeAttached()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('opens a built-in track from the library', async ({ page, app, isPhone }) => {
+  await page.goto(app.url)
+  await openSidebar(page, isPhone)
+  await page.getByRole('navigation', { name: 'Library' }).getByRole('link', { name: 'Jam' }).click()
+  await expect(page.getByRole('heading', { name: 'Jam', level: 1 })).toBeVisible()
+  await page.getByRole('link', { name: /Minor blues in A/ }).click()
+  await expect(page.getByRole('heading', { name: 'Minor blues in A' })).toBeVisible()
+  await page.locator('body').press('Escape')
+  await expect(page).toHaveURL(`${app.url}/jam`)
+  await page.locator('body').press('Escape')
+  await expect(page).toHaveURL(`${app.url}/`)
 })
 
 test.describe('sound', () => {

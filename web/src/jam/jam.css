@@ -58,3 +58,10 @@
   .helper-bar { gap: 8px 16px; }
   .player-bar .tempo { min-width: 84px; font-size: 18px; }
 }
+
+.jam-start { flex: 1; min-height: 0; overflow: auto; padding: 24px 20px 40px; background: var(--paper); }
+.jam-start > * { max-width: 760px; margin-inline: auto; }
+.jam-start section { margin-top: 26px; }
+.jam-start h2 { margin-bottom: 8px; font: 600 18px/1.25 var(--serif); }
+.jam-start li a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding: 12px 10px; border-top: 1px solid var(--line); }
+.jam-start li a:hover { background: var(--soft); }
