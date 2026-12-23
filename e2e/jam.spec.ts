@@ -242,6 +242,54 @@ test('saves a jam as a file and opens it again', async ({ page, app }) => {
   await expect(chord(page, 'E7')).toBeVisible()
 })
 
+/** Holds back the answer to an upload, so there is time to do something meanwhile. */
+async function slowUpload(page: Page) {
+  await page.route('**/api/songs', async route => {
+    if (route.request().method() === 'POST') await new Promise(resolve => setTimeout(resolve, 1500))
+    await route.continue()
+  })
+}
+
+test('the first save does not interrupt playing', async ({ page, app }) => {
+  await openJam(page, app)
+  await toolbar(page).getByRole('button', { name: 'Faster' }).click()
+  await toolbar(page).getByRole('button', { name: 'Metronome' }).click()
+  await toolbar(page).getByRole('button', { name: 'Play' }).click()
+  await expect(toolbar(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+  await save(page).click()
+  await expect(page).toHaveURL(/\/jam\/songs\/\d+$/)
+  await expect(save(page)).toBeDisabled()
+  await expect(toolbar(page).getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(toolbar(page).getByText('84 bpm')).toBeVisible()
+  await expect(toolbar(page).getByRole('button', { name: 'Metronome' })).toHaveAttribute('aria-pressed', 'true')
+  await page.reload()
+  await expect(chord(page, 'A7')).toBeVisible()
+})
+
+test('edits made during the first save are kept', async ({ page, app }) => {
+  await openJam(page, app)
+  await slowUpload(page)
+  await save(page).click()
+  await toggle(page, 'Edit jam').click()
+  await page.getByLabel('Bar 2', { exact: true }).fill('E7')
+  await expect(page).toHaveURL(/\/jam\/songs\/\d+$/)
+  await expect(page.getByLabel('Bar 2', { exact: true })).toHaveValue('E7')
+  await save(page).click()
+  await expect.poll(() => readFileSync(jamFile(app), 'utf8')).toContain('["A7"],["E7"]')
+  expect(readdirSync(join(app.library, 'Jams'))).toEqual(['Slow blues in A.atex'])
+})
+
+test('leaving during the first save does not lead back', async ({ page, app }) => {
+  await openJam(page, app)
+  await slowUpload(page)
+  const uploaded = page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/songs'))
+  await save(page).click()
+  await page.getByRole('link', { name: 'Back to the jams' }).click()
+  await uploaded
+  await expect(page.getByRole('region', { name: 'Saved' })).toBeVisible()
+  await expect(page).toHaveURL(`${app.url}/jam`)
+})
+
 test('saving twice keeps one file', async ({ page, app }) => {
   await saveJam(page, app)
   await expect(save(page)).toBeDisabled()
@@ -298,17 +346,23 @@ test('a file that changed on disk is not overwritten, and nothing typed is lost'
   await expect(bar(page, 3)).toHaveText('Bm7')
 })
 
-test('the version on disk can be loaded instead', async ({ page, app }) => {
-  await saveJam(page, app)
-  writeFileSync(jamFile(app), readFileSync(jamFile(app), 'utf8').replace('["E7"]', '["F7"]'))
-  await toggle(page, 'Edit jam').click()
-  await page.getByLabel('Bar 3', { exact: true }).fill('Bm7')
-  await save(page).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Load the version on disk' }).click()
-  await expect(bar(page, 2)).toHaveText('F7')
-  await expect(bar(page, 3)).toHaveText('A7')
-  await expect(save(page)).toBeDisabled()
-})
+for (const opened of ['just saved', 'opened from its file']) {
+  test(`the version on disk can be loaded instead, for a jam ${opened}`, async ({ page, app }) => {
+    await saveJam(page, app)
+    if (opened !== 'just saved') {
+      await page.reload()
+      await expect(bar(page, 2)).toHaveText('E7')
+    }
+    writeFileSync(jamFile(app), readFileSync(jamFile(app), 'utf8').replace('["E7"]', '["F7"]'))
+    await toggle(page, 'Edit jam').click()
+    await page.getByLabel('Bar 3', { exact: true }).fill('Bm7')
+    await save(page).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Load the version on disk' }).click()
+    await expect(bar(page, 2)).toHaveText('F7')
+    await expect(bar(page, 3)).toHaveText('A7')
+    await expect(save(page)).toBeDisabled()
+  })
+}
 
 test('asks before leaving unsaved changes', async ({ page, app }) => {
   await openJam(page, app)

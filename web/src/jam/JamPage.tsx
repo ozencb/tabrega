@@ -100,6 +100,11 @@ interface OpenedFile {
   reload(): void
 }
 
+interface Stored {
+  jam: Jam
+  file: { id: number; hash: string; toFile(text: string): string } | null
+}
+
 interface ScreenProps {
   initial: Jam
   /** Opens in the builder. */
@@ -117,11 +122,20 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
   const [untouched, setUntouched] = useState(isNew)
   // The notes from the file, until the chart changes and they are written again.
   const [kept, setKept] = useState(file?.notes ?? null)
-  const [stored, setStored] = useState({ jam: initial, hash: file?.hash ?? '' })
+  /** The jam as last saved, and its file. A linked jam belongs to someone else, so saving makes a copy. */
+  const [stored, setStored] = useState<Stored>({
+    jam: initial,
+    file: file?.song.editable ? { id: file.song.id, hash: file.hash, toFile: file.toFile } : null,
+  })
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState<{ next: Jam; andSave: boolean } | null>(null)
   const [conflict, setConflict] = useState(false)
   const leaving = useRef(false)
+  const shown = useRef(false)
+  useEffect(() => {
+    shown.current = true
+    return () => void (shown.current = false)
+  }, [])
   const toast = useToast()
   const client = useQueryClient()
   const backing = useMemo(() => {
@@ -170,26 +184,28 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
   }
   /** Notes someone wrote by hand are never replaced without asking. */
   const requestChange = (andSave: boolean) => {
-    if (!current || saving) return
+    if (!current || (andSave && saving)) return
     if (kept?.edited && !isSameChart(current, jam)) setAsking({ next: current, andSave })
     else change(current, andSave)
   }
 
-  // A linked jam belongs to someone else, so saving makes a copy.
-  const own = file?.song.editable ? file : null
   const hasNews = isChanged || jam.scale !== stored.jam.scale || !isSameChart(jam, stored.jam)
   async function save(next: Jam, notes: Notes | null, asNew = false) {
     setSaving(true)
     try {
       const text = writeJam(next, notes ?? undefined)
-      if (own && !asNew) {
-        const { hash } = await api.saveText(own.song.id, own.toFile(text), stored.hash)
-        setStored({ jam: next, hash })
+      if (stored.file && !asNew) {
+        const { hash } = await api.saveText(stored.file.id, stored.file.toFile(text), stored.file.hash)
+        setStored({ jam: next, file: { ...stored.file, hash } })
       } else {
         const [result] = (await api.upload([new File([text], 'jam.atex')])).results
         if (!result || result.error) throw new Error(result?.error?.message ?? 'The jam could not be saved.')
-        leaving.current = true
-        void navigate(`/jam/songs/${result.song.id}`, { replace: true })
+        const { id } = result.song
+        const { hash } = await api.songFile(id)
+        setStored({ jam: next, file: { id, hash, toFile: text => text } })
+        setConflict(false)
+        // Going there with the router would open the jam afresh, and stop the music.
+        if (shown.current) history.replaceState(history.state, '', `/jam/songs/${id}`)
       }
       toast('Saved')
       void refreshLibrary(client)
@@ -199,6 +215,12 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
     } finally {
       setSaving(false)
     }
+  }
+
+  const loadFromDisk = () => {
+    if (file && file.song.id === stored.file?.id) return file.reload()
+    leaving.current = true
+    void navigate(`/jam/songs/${stored.file!.id}`, { replace: true })
   }
 
   // Trying out scales is part of playing, so a scale alone is not worth a question.
@@ -248,7 +270,7 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
             <span className="wide-only">Edit jam</span>
           </button>
         )}
-        <button type="button" className="button" aria-label="Save" title="Save" disabled={!current || saving || (own !== null && !hasNews)} onClick={() => requestChange(true)}>
+        <button type="button" className="button" aria-label="Save" title="Save" disabled={!current || saving || (stored.file !== null && !hasNews)} onClick={() => requestChange(true)}>
           <Icon name="save" />
           <span className="wide-only">Save</span>
         </button>
@@ -342,7 +364,7 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
         <Dialog title="This jam changed on disk" onClose={() => setConflict(false)}>
           <p>Someone or something else changed this file since you opened it. Nothing has been overwritten.</p>
           <div className="actions">
-            <button type="button" className="button outline" onClick={file?.reload}>
+            <button type="button" className="button outline" onClick={loadFromDisk}>
               Load the version on disk
             </button>
             <button type="button" className="button primary" disabled={saving} onClick={() => void save(jam, kept, true)}>
