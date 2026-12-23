@@ -34,6 +34,21 @@ const ABOUT: Record<ChartId, string> = {
   intervals: 'Distance of each note from the root of the current chord.',
 }
 
+const MARKS: Record<ChartId, [string, string][]> = {
+  circle: [
+    ['current', 'Current chord'],
+    ['next', 'Next chord'],
+    ['used', 'In this jam'],
+    ['home', 'Key'],
+  ],
+  key: [],
+  intervals: [
+    ['both', 'Chord and scale'],
+    ['chord', 'Chord only'],
+    ['scale', 'Scale only'],
+  ],
+}
+
 interface DialogProps extends Omit<Props, 'large'> {
   onChart(chart: ChartId): void
   onPlay(): void
@@ -61,6 +76,15 @@ export function TheoryDialog({ onChart, onPlay, onClose, ...props }: DialogProps
         ))}
       </div>
       <TheoryChart {...props} large />
+      {MARKS[props.chart].length > 0 && (
+        <ul className="theory-legend">
+          {MARKS[props.chart].map(([mark, text]) => (
+            <li key={mark}>
+              <i data-mark={mark} /> {text}
+            </li>
+          ))}
+        </ul>
+      )}
       <p>{ABOUT[props.chart]}</p>
       <div className="actions">
         <button type="button" className="button outline" onClick={onClose}>

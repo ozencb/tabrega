@@ -174,6 +174,30 @@ test('the large chart follows the music', async ({ page, app, isPhone }) => {
   await expect(toolbar(page).getByRole('button', { name: 'Play' })).toBeVisible()
 })
 
+for (const name of ['In key', 'Intervals', 'Circle']) {
+  test(`nothing shifts under the ${name} chart as the chords change`, async ({ page, app }) => {
+    await openJam(page, app, '/jam/tracks/minor-blues-in-a')
+    await toggle(page, name).click()
+    const places = async () => [await theory(page).boundingBox(), await page.locator('.neck').boundingBox()]
+    const before = await places()
+    for (const number of [5, 10]) {
+      await bar(page, number).click()
+      await expect(bar(page, number)).toHaveAttribute('aria-current', 'true')
+      expect(await places()).toEqual(before)
+    }
+  })
+}
+
+test('the large charts say what their marks mean', async ({ page, app }) => {
+  await openJam(page, app)
+  await toggle(page, 'Circle').click()
+  await toggle(page, 'Larger chart').click()
+  const dialog = page.getByRole('dialog', { name: 'Theory' })
+  for (const text of ['Current chord', 'Next chord', 'In this jam', 'Key']) await expect(dialog.getByRole('listitem').getByText(text, { exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Intervals' }).click()
+  for (const text of ['Chord and scale', 'Chord only', 'Scale only']) await expect(dialog.getByRole('listitem').getByText(text, { exact: true })).toBeVisible()
+})
+
 test('an unknown track says so', async ({ page, app }) => {
   await page.goto(`${app.url}/jam/tracks/nope`)
   await expect(page.getByRole('heading', { name: 'There is no such jam' })).toBeVisible()

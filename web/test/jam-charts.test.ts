@@ -42,3 +42,13 @@ test('lays the chord and scale over twelve notes', () => {
   expect(kinds).toBe('b--scs-b--b-')
   expect(intervalCells(chord('A7'), 9, 'minor-pentatonic')[4]).toMatchObject({ role: '3', name: 'C♯' })
 })
+
+test('a chord with no third takes the one its key gives it', () => {
+  const at = (name: string, key: number, scale: ScaleId) =>
+    circleSegments({ key, scale, chords: [chord(name)], current: chord(name), next: null }).filter(s => s.current).map(s => s.label)
+  expect(at('E5', 4, 'phrygian')).toEqual(['Em'])
+  expect(at('F5', 4, 'phrygian')).toEqual(['F'])
+  expect(at('D5', 2, 'minor')).toEqual(['Dm'])
+  expect(at('Asus4', 9, 'minor-pentatonic')).toEqual(['Am'])
+  expect(at('E5', 9, 'major')).toEqual(['E'])
+})

@@ -62,8 +62,14 @@ export function notesOutside(chord: Chord, key: number, scale: ScaleId): number[
 
 export function circleSegments({ key, scale, chords, current, next }: { key: number; scale: ScaleId; chords: Chord[]; current: Chord; next: Chord | null }): Segment[] {
   const home = fifths(parentKey(key, scale))
+  const inKey = scaleNotes(key, FULL[scale] ?? scale)
+  const isMinor = ({ root, quality }: Chord) => {
+    if (quality !== '5' && quality !== 'sus4') return MINOR.includes(quality)
+    // With no third of its own, a chord takes the one the key gives its root.
+    return inKey.includes((root + 3) % 12) && !inKey.includes((root + 4) % 12)
+  }
   /** A minor chord sits inside its relative major, three semitones up. */
-  const placeOf = ({ root, quality }: Chord) => (MINOR.includes(quality) ? `minor ${fifths((root + 3) % 12)}` : `major ${fifths(root)}`)
+  const placeOf = (chord: Chord) => (isMinor(chord) ? `minor ${fifths((chord.root + 3) % 12)}` : `major ${fifths(chord.root)}`)
   const used = new Set(chords.map(placeOf))
   return (['major', 'minor'] as const).flatMap(ring =>
     (ring === 'major' ? MAJOR_LABELS : MINOR_LABELS).map((label, index) => {
