@@ -1,0 +1,260 @@
+\title "In the Hall of the Mountain King"
+\subtitle "From Peer Gynt, for two guitars, bass and drums"
+\artist "Edvard Grieg"
+\copyright "Public domain (CC0)"
+
+\track "Guitar 1"
+\instrument 30
+\tuning (E4 B3 G3 D3 A2 E2)
+\ks bminor
+\section "Into the cave" \tempo 100
+(2.6 4.4).1 {fermata medium dy p} |
+\section "Creeping" \tempo 104
+2.5{pm ac}.8 {dy pp} 4.5{pm}.8 5.5{pm}.8 2.4{pm}.8 4.4{pm ac}.8 5.5{pm}.8 4.4{pm}.4 |
+3.4{pm ac}.8 4.5{pm}.8 3.4{pm}.4 2.4{pm ac}.8 3.5{pm}.8 2.4{pm}.4 |
+2.5{pm ac}.8 4.5{pm}.8 5.5{pm}.8 2.4{pm}.8 4.4{pm ac}.8 5.5{pm}.8 4.4{pm}.8 4.3{pm}.8 |
+2.3{pm ac}.8 4.4{pm}.8 5.5{pm}.8 4.4{pm}.8 2.3{pm ac}.2 |
+\section "Creeping" \tempo 108
+2.5{pm ac}.8 4.5{pm}.8 5.5{pm}.8 2.4{pm}.8 4.4{pm ac}.8 5.5{pm}.8 4.4{pm}.4 |
+3.4{pm ac}.8 4.5{pm}.8 3.4{pm}.4 2.4{pm ac}.8 3.5{pm}.8 2.4{pm}.4 |
+2.5{pm ac}.8 4.5{pm}.8 5.5{pm}.8 2.4{pm}.8 4.4{pm ac}.8 5.5{pm}.8 4.4{pm}.8 4.3{pm}.8 |
+2.3{pm ac}.8 4.4{pm}.8 5.5{pm}.8 4.4{pm}.8 2.3{pm ac}.2 |
+\section "Closer" \tempo 114
+2.6{pm ac}.8 {dy p} 4.6{pm}.8 1.5{pm}.8 2.5{pm}.8 4.5{pm ac}.8 1.5{pm}.8 4.5{pm}.4 |
+5.5{pm ac}.8 1.5{pm}.8 5.5{pm}.4 4.5{pm ac}.8 1.5{pm}.8 4.5{pm}.4 |
+2.6{pm ac}.8 4.6{pm}.8 1.5{pm}.8 2.5{pm}.8 4.5{pm ac}.8 1.5{pm}.8 4.5{pm}.4 |
+5.5{pm ac}.8 1.5{pm}.8 5.5{pm}.4 4.5{pm ac}.2 |
+\section "Up an octave" \tempo 122
+r.4 (4.4{pm} 4.3{pm}).4 r.4 (4.4{pm} 4.3{pm}).4 |
+r.4 (4.4{pm} 4.3{pm}).4 r.4 (4.4{pm} 4.3{pm}).4 |
+r.4 (4.4{pm} 4.3{pm}).4 r.4 (4.4{pm} 4.3{pm}).4 |
+r.4 (4.4{pm} 2.3{pm}).4 r.4 (4.4{pm} 2.3{pm}).4 |
+\section "Trading places" \tempo 130
+9.5{pm ac}.8 {dy mf} 11.5{pm}.8 8.4{pm}.8 9.4{pm}.8 11.4{pm ac}.8 8.4{pm}.8 11.4{pm}.4 |
+12.4{pm ac}.8 8.4{pm}.8 12.4{pm}.4 11.4{pm ac}.8 8.4{pm}.8 11.4{pm}.4 |
+9.5{pm ac}.8 11.5{pm}.8 8.4{pm}.8 9.4{pm}.8 11.4{pm ac}.8 8.4{pm}.8 11.4{pm}.4 |
+12.4{pm ac}.8 8.4{pm}.8 12.4{pm}.4 11.4{pm ac}.2 |
+\section "They have seen us" \tempo 140
+9.4{ac}.8 {dy mf} 11.4.8 12.4.8 9.3.8 11.3{ac}.8 12.4.8 11.3.4 |
+10.3{ac}.8 11.4.8 10.3.4 9.3{ac}.8 10.4.8 9.3.4 |
+9.4{ac}.8 11.4.8 12.4.8 9.3.8 11.3{ac}.8 12.4.8 11.3.8 12.2.8 |
+11.3{ac}.8 12.4.8 11.3.8 12.2.8 12.2{ac}.2 |
+\section "Full chase" \tempo 154
+9.4{ac}.8 {dy ff} 11.4.8 12.4.8 9.3.8 11.3{ac}.8 12.4.8 11.3.4 |
+10.3{ac}.8 11.4.8 10.3.4 9.3{ac}.8 10.4.8 9.3.4 |
+9.4{ac}.8 11.4.8 12.4.8 9.3.8 11.3{ac}.8 12.4.8 11.3.8 12.2.8 |
+10.2{ac}.8 11.3.8 12.4.8 11.3.8 10.2{ac}.2 |
+\section "Two octaves" \tempo 160
+12.2{ac}.8 14.2.8 15.2.8 12.1.8 14.1{ac}.8 15.2.8 14.1.4 |
+13.1{ac}.8 14.2.8 13.1.4 12.1{ac}.8 13.2.8 12.1.4 |
+12.2{ac}.8 14.2.8 15.2.8 12.1.8 14.1{ac}.8 15.2.8 14.1.8 19.1.8 |
+17.1{ac}.8 14.1.8 15.2.8 14.1.8 17.1{ac}.2 |
+\section "No way out" \tempo 166
+11.3{ac}.8 13.3.8 11.2.8 12.2.8 14.2{ac}.8 11.2.8 14.2.4 |
+15.2{ac}.8 11.2.8 15.2.4 14.2{ac}.8 11.2.8 14.2.4 |
+11.3{ac}.8 13.3.8 11.2.8 12.2.8 14.2{ac}.8 11.2.8 14.2.4 |
+15.2{ac}.8 11.2.8 15.2.4 14.2{ac}.2 |
+\section "Tremolo" \tempo 172
+12.2{ac}.8 {tp 16} 14.2.8 {tp 16} 15.2.8 {tp 16} 12.1.8 {tp 16} 14.1{ac}.8 {tp 16} 15.2.8 {tp 16} 14.1.4 {tp 16} |
+13.1{ac}.8 {tp 16} 14.2.8 {tp 16} 13.1.4 {tp 16} 12.1{ac}.8 {tp 16} 13.2.8 {tp 16} 12.1.4 {tp 16} |
+12.2{ac}.8 {tp 16} 14.2.8 {tp 16} 15.2.8 {tp 16} 12.1.8 {tp 16} 14.1{ac}.8 {tp 16} 15.2.8 {tp 16} 14.1.8 {tp 16} 19.1.8 {tp 16} |
+14.1{ac}.8 {tp 16} 15.2.8 {tp 16} 14.1.8 {tp 16} 19.1.8 {tp 16} 19.1{ac}.2 {tp 16} |
+\section "Caught" \tempo 176
+r.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 r.2 |
+r.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 r.2 |
+9.4{ac}.8 11.4.8 12.4.8 9.3.8 11.3{ac}.8 12.4.8 11.3.8 12.2.8 |
+11.2.8 11.3.8 11.2.8 14.2.8 12.2.2 |
+r.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 r.2 |
+r.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 r.2 |
+12.2{ac}.8 14.2.8 15.2.8 12.1.8 14.1{ac}.8 15.2.8 14.1.8 19.1.8 |
+18.1.8 14.1.8 18.1.8 21.1.8 19.1.2 |
+r.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 r.2 |
+r.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 r.2 |
+r.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 |
+9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 |
+r.1 |
+r.1 |
+r.4 9.2.16 {gr} 10.2.16 {gr} 11.2.16 {gr} 12.2{ac}.4 r.2 |
+
+\track "Guitar 2"
+\instrument 29
+\tuning (E4 B3 G3 D3 A2 E2)
+\ks bminor
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+9.4{pm ac}.8 {dy mp} 11.4{pm}.8 12.4{pm}.8 9.3{pm}.8 11.3{pm ac}.8 12.4{pm}.8 11.3{pm}.4 |
+10.3{pm ac}.8 11.4{pm}.8 10.3{pm}.4 9.3{pm ac}.8 10.4{pm}.8 9.3{pm}.4 |
+9.4{pm ac}.8 11.4{pm}.8 12.4{pm}.8 9.3{pm}.8 11.3{pm ac}.8 12.4{pm}.8 11.3{pm}.8 12.2{pm}.8 |
+10.2{pm ac}.8 11.3{pm}.8 12.4{pm}.8 11.3{pm}.8 10.2{pm ac}.2 |
+r.4 (4.4{pm} 3.3{pm}).4 r.4 (4.4{pm} 3.3{pm}).4 |
+r.4 (4.4{pm} 3.3{pm}).4 r.4 (4.4{pm} 3.3{pm}).4 |
+r.4 (4.4{pm} 3.3{pm}).4 r.4 (4.4{pm} 3.3{pm}).4 |
+r.4 (4.4{pm} 3.3{pm}).4 r.4 (4.4{pm} 3.3{pm}).4 |
+2.5{ac}.8 {dy mf} 4.5.8 5.5.8 2.4.8 4.4{ac}.8 5.5.8 4.4.4 |
+3.4{ac}.8 4.5.8 3.4.4 2.4{ac}.8 3.5.8 2.4.4 |
+2.5{ac}.8 4.5.8 5.5.8 2.4.8 4.4{ac}.8 5.5.8 4.4.8 4.3.8 |
+4.4{ac}.8 5.5.8 4.4.8 4.3.8 4.3{ac}.2 |
+(2.5 4.4).2 {dy ff} (2.5 4.4).2 |
+(2.5 4.4).2 (2.5 4.4).2 |
+(2.5 4.4).2 (2.5 4.4).2 |
+(5.5 7.4).2 (5.5 7.4).2 |
+9.4{ac}.8 11.4.8 12.4.8 9.3.8 11.3{ac}.8 12.4.8 11.3.4 |
+10.3{ac}.8 11.4.8 10.3.4 9.3{ac}.8 10.4.8 9.3.4 |
+9.4{ac}.8 11.4.8 12.4.8 9.3.8 11.3{ac}.8 12.4.8 11.3.8 12.2.8 |
+10.2{ac}.8 11.3.8 12.4.8 11.3.8 10.2{ac}.2 |
+(2.6 4.5).2 (2.6 4.5).2 |
+(5.5 4.4).2 (2.6 4.5).2 |
+(2.6 4.5).2 (2.6 4.5).2 |
+(5.5 4.4).2 (2.6 4.5).2 |
+(2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 |
+(2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 |
+(2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 |
+(2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 (2.5 4.4).8 2.5{pm}.16 2.5{pm}.16 |
+(2.5 4.4).4 (2.5 3.4 1.3 3.2).4 r.2 |
+(2.5 4.4).4 (2.5 3.4 1.3 3.2).4 r.2 |
+(3.6 5.5).2 (2.6 4.5).2 |
+(2.6 4.5).2 (2.5 4.4).2 |
+(2.5 4.4).4 (2.5 3.4 1.3 3.2).4 r.2 |
+(2.5 4.4).4 (2.5 3.4 1.3 3.2).4 r.2 |
+(3.6 5.5).2 (2.6 4.5).2 |
+(2.6 4.5).2 (2.5 4.4).2 |
+(2.5 4.4).4 (2.5 3.4 1.3 3.2).4 r.2 |
+(2.5 4.4).4 (2.5 3.4 1.3 3.2).4 r.2 |
+(2.5 4.4).4 (2.5 3.4 1.3 3.2).4 (2.5 3.4 1.3 3.2).4 (2.5 3.4 1.3 3.2).4 |
+(2.5 3.4 1.3 3.2).4 (2.5 3.4 1.3 3.2).4 (2.5 3.4 1.3 3.2).4 (2.5 3.4 1.3 3.2).4 |
+r.2 (2.5 4.4).2 {tp 16} |
+(2.5 4.4).1 {tp 16} |
+(2.5 4.4 4.3).4 (2.5 4.4 4.3 3.2).4 r.2 |
+
+\track "Bass"
+\instrument 34
+\clef bass
+\tuning (G2 D2 A1 E1)
+\ks bminor
+2.4.1 {dy p} |
+2.3.4 {dy pp} 4.2.4 2.3.4 4.2.4 |
+2.3.4 4.2.4 2.3.4 4.2.4 |
+2.3.4 4.2.4 2.3.4 4.2.4 |
+5.3.4 2.1.4 5.3.4 2.1.4 |
+2.3.4 4.2.4 2.3.4 4.2.4 |
+2.3.4 4.2.4 2.3.4 4.2.4 |
+2.3.4 4.2.4 2.3.4 4.2.4 |
+5.3.4 2.1.4 5.3.4 2.1.4 |
+2.4.4 4.3.4 2.4.4 4.3.4 |
+5.3.4 1.3.4 2.4.4 4.3.4 |
+2.4.4 4.3.4 2.4.4 4.3.4 |
+5.3.4 1.3.4 2.4.4 4.3.4 |
+2.3.4 4.2.4 2.3.4 4.2.4 |
+2.3.4 4.2.4 2.3.4 4.2.4 |
+2.3.4 4.2.4 2.3.4 4.2.4 |
+5.3.4 2.1.4 5.3.4 2.1.4 |
+2.4.4 4.3.4 2.4.4 4.3.4 |
+5.3.4 1.3.4 2.4.4 4.3.4 |
+2.4.4 4.3.4 2.4.4 4.3.4 |
+5.3.4 1.3.4 2.4.4 4.3.4 |
+2.3.8 2.3.8 4.2.8 4.2.8 2.3.8 2.3.8 4.2.8 4.2.8 |
+2.3.8 2.3.8 4.2.8 4.2.8 2.3.8 2.3.8 4.2.8 4.2.8 |
+4.1.4 2.1.4 0.1.4 4.2.4 |
+4.2.4 2.2.4 0.2.4 4.3.4 |
+2.3.8 {dy ff} 2.1.8 0.1.8 4.2.8 2.3.8 2.1.8 0.1.8 4.2.8 |
+2.3.8 2.1.8 0.1.8 4.2.8 2.3.8 2.1.8 0.1.8 4.2.8 |
+2.3.8 2.1.8 0.1.8 4.2.8 2.3.8 2.1.8 0.1.8 4.2.8 |
+5.3.8 6.1.8 4.1.8 2.1.8 5.3.8 6.1.8 4.1.8 2.1.8 |
+2.3.8 2.1.8 0.1.8 4.2.8 2.3.8 2.1.8 0.1.8 4.2.8 |
+2.3.8 2.1.8 0.1.8 4.2.8 2.3.8 2.1.8 0.1.8 4.2.8 |
+2.3.8 2.1.8 0.1.8 4.2.8 2.3.8 2.1.8 0.1.8 4.2.8 |
+5.3.8 6.1.8 4.1.8 2.1.8 5.3.8 6.1.8 4.1.8 2.1.8 |
+2.4.8 2.2.8 0.2.8 4.3.8 2.4.8 2.2.8 0.2.8 4.3.8 |
+5.3.8 6.1.8 7.1.8 9.1.8 2.4.8 2.2.8 0.2.8 4.3.8 |
+2.4.8 2.2.8 0.2.8 4.3.8 2.4.8 2.2.8 0.2.8 4.3.8 |
+5.3.8 6.1.8 7.1.8 9.1.8 2.4.8 2.2.8 0.2.8 4.3.8 |
+2.3.8 2.1.8 0.1.8 4.2.8 2.3.8 2.1.8 0.1.8 4.2.8 |
+2.3.8 2.1.8 0.1.8 4.2.8 2.3.8 2.1.8 0.1.8 4.2.8 |
+2.3.8 2.1.8 0.1.8 4.2.8 2.3.8 2.1.8 0.1.8 4.2.8 |
+2.3.8 2.1.8 0.1.8 4.2.8 2.3.8 2.1.8 0.1.8 4.2.8 |
+2.3.4 2.3.4 r.2 |
+2.3.4 2.3.4 r.2 |
+3.4.4 5.3.4 2.4.4 4.3.4 |
+2.4.4 4.3.4 2.3.4 4.2.4 |
+2.3.4 2.3.4 r.2 |
+2.3.4 2.3.4 r.2 |
+3.4.4 5.3.4 2.4.4 4.3.4 |
+2.4.4 4.3.4 2.3.4 4.2.4 |
+2.3.4 2.3.4 r.2 |
+2.3.4 2.3.4 r.2 |
+2.3.4 2.3.4 2.3.4 2.3.4 |
+2.3.4 2.3.4 2.3.4 2.3.4 |
+r.2 2.3.2 {tp 16} |
+2.3.1 {tp 16} |
+2.3.4 2.3.4 r.2 |
+
+\track "Drums"
+\instrument percussion
+\articulation defaults
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.1 |
+r.4 {dy pp} PedalHiHatHit.4 r.4 PedalHiHatHit.4 |
+r.4 PedalHiHatHit.4 r.4 PedalHiHatHit.4 |
+r.4 PedalHiHatHit.4 r.4 PedalHiHatHit.4 |
+r.4 PedalHiHatHit.4 r.4 PedalHiHatHit.4 |
+r.4 PedalHiHatHit.4 r.4 PedalHiHatHit.4 |
+r.4 PedalHiHatHit.4 r.4 PedalHiHatHit.4 |
+r.4 PedalHiHatHit.4 r.4 PedalHiHatHit.4 |
+KickHit.8 r.8 PedalHiHatHit.8 r.8 KickHit.8 r.8 PedalHiHatHit.8 r.8 |
+(KickHit HiHatClosed).8 {dy p} HiHatClosed.8 HiHatClosed.8 HiHatClosed.8 (KickHit HiHatClosed).8 HiHatClosed.8 HiHatClosed.8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 HiHatClosed.8 HiHatClosed.8 (KickHit HiHatClosed).8 HiHatClosed.8 HiHatClosed.8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 HiHatClosed.8 HiHatClosed.8 (KickHit HiHatClosed).8 HiHatClosed.8 HiHatClosed.8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 HiHatClosed.8 HiHatClosed.8 (KickHit HiHatClosed).8 HiHatClosed.8 HiHatClosed.8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 {dy mf} HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 (KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 (KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 (KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 (KickHit HiHatClosed).8 HiHatClosed.8 (SnareHit HiHatClosed).8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 (KickHit SnareHit HiHatClosed).8 HiHatClosed.8 (KickHit HiHatClosed).8 HiHatClosed.8 (KickHit SnareHit HiHatClosed).8 HiHatClosed.8 |
+(KickHit HiHatClosed).8 HiHatClosed.8 (KickHit SnareHit HiHatClosed).8 HiHatClosed.8 (KickHit HiHatClosed).8 HiHatClosed.8 (KickHit SnareHit HiHatClosed).8 HiHatClosed.8 |
+(KickHit SnareHit).16 r.16 SnareHit.16 r.16 (KickHit SnareHit).16 r.16 SnareHit.16 r.16 (KickHit SnareHit).16 r.16 SnareHit.16 r.16 (KickHit SnareHit).16 r.16 SnareHit.16 r.16 |
+(KickHit SnareHit).16 {dy f} SnareHit.16 SnareHit.16 SnareHit.16 (KickHit SnareHit).16 SnareHit.16 SnareHit.16 SnareHit.16 (KickHit SnareHit).16 SnareHit.16 SnareHit.16 SnareHit.16 (KickHit SnareHit).16 SnareHit.16 SnareHit.16 SnareHit.16 |
+(KickHit CrashHighHit).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+(KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+(KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+(KickHit SnareHit).16 r.16 SnareHit.16 r.16 (KickHit SnareHit).16 r.16 SnareHit.16 SnareHit.16 (KickHit HighTomHit).16 HighTomHit.16 MidTomHit.16 MidTomHit.16 (KickHit VeryLowTomHit).16 VeryLowTomHit.16 VeryLowTomHit.16 VeryLowTomHit.16 |
+(KickHit CrashHighHit).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+(KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+(KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+(KickHit SnareHit).16 r.16 SnareHit.16 r.16 (KickHit SnareHit).16 r.16 SnareHit.16 SnareHit.16 (KickHit HighTomHit).16 HighTomHit.16 MidTomHit.16 MidTomHit.16 (KickHit VeryLowTomHit).16 VeryLowTomHit.16 VeryLowTomHit.16 VeryLowTomHit.16 |
+(KickHit CrashHighHit).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+(KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+(KickHit CrashHighHit).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 KickHit.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+(KickHit SnareHit).16 r.16 SnareHit.16 r.16 (KickHit SnareHit).16 r.16 SnareHit.16 SnareHit.16 (KickHit HighTomHit).16 HighTomHit.16 MidTomHit.16 MidTomHit.16 (KickHit VeryLowTomHit).16 VeryLowTomHit.16 VeryLowTomHit.16 VeryLowTomHit.16 |
+(CrashHighHit KickHit).16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 KickHit.16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 (CrashHighHit KickHit).16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 KickHit.16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 |
+(CrashHighHit KickHit).16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 KickHit.16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 (CrashHighHit KickHit).16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 KickHit.16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 |
+(CrashHighHit KickHit).16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 KickHit.16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 (CrashHighHit KickHit).16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 KickHit.16 SnareHit.16 (KickHit RideMiddle).16 SnareHit.16 |
+(KickHit SnareHit).16 r.16 SnareHit.16 r.16 (KickHit SnareHit).16 r.16 SnareHit.16 SnareHit.16 (KickHit HighTomHit).16 HighTomHit.16 MidTomHit.16 MidTomHit.16 (KickHit VeryLowTomHit).16 VeryLowTomHit.16 VeryLowTomHit.16 VeryLowTomHit.16 |
+(KickHit SnareHit).4 (KickHit SnareHit CrashHighHit).4 r.2 |
+(KickHit SnareHit).4 (KickHit SnareHit CrashHighHit).4 r.2 |
+(KickHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+KickHit.16 r.16 KickHit.16 r.16 (KickHit SnareHit).16 r.16 KickHit.16 r.16 (KickHit CrashHighHit).16 r.16 SnareHit.16 r.16 SnareHit.16 r.16 SnareHit.16 SnareHit.16 |
+(KickHit SnareHit).4 (KickHit SnareHit CrashHighHit).4 r.2 |
+(KickHit SnareHit).4 (KickHit SnareHit CrashHighHit).4 r.2 |
+(KickHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit RideMiddle).16 r.16 KickHit.16 r.16 (KickHit SnareHit RideMiddle).16 r.16 KickHit.16 r.16 |
+KickHit.16 r.16 KickHit.16 r.16 (KickHit SnareHit).16 r.16 KickHit.16 r.16 (KickHit CrashHighHit).16 r.16 SnareHit.16 r.16 SnareHit.16 r.16 SnareHit.16 SnareHit.16 |
+(KickHit SnareHit).4 (KickHit SnareHit CrashHighHit).4 r.2 |
+(KickHit SnareHit).4 (KickHit SnareHit CrashHighHit).4 r.2 |
+(KickHit SnareHit).4 (KickHit SnareHit CrashHighHit).4 (KickHit SnareHit CrashHighHit).4 (KickHit SnareHit CrashHighHit).4 |
+(KickHit SnareHit CrashHighHit).4 (KickHit SnareHit CrashHighHit).4 (KickHit SnareHit CrashHighHit).4 (KickHit SnareHit CrashHighHit).4 |
+r.2 SnareHit.16 SnareHit.16 SnareHit.16 SnareHit.16 SnareHit.16 SnareHit.16 SnareHit.16 SnareHit.16 |
+(KickHit SnareHit).16 SnareHit.16 SnareHit.16 SnareHit.16 (KickHit SnareHit).16 SnareHit.16 SnareHit.16 SnareHit.16 (KickHit SnareHit).16 SnareHit.16 SnareHit.16 SnareHit.16 (KickHit SnareHit).16 SnareHit.16 SnareHit.16 SnareHit.16 |
+(KickHit SnareHit CrashHighHit).4 (KickHit SnareHit CrashHighHit).4 r.2 |

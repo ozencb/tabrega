@@ -91,6 +91,8 @@ This repository has two small collections. In Tabrega, choose **Add > Link a col
 
 - **Songs:** `https://github.com/ozencb/tabrega/blob/main/collections/songs/collection.json`
   "Capricho árabe" by Francisco Tárrega, complete, for guitar in drop D. The tab is made from the [Mutopia Project edition](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1951) by Glen Larsen and Franck Decrock, with frets and strings added. Like that edition, it is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+  "In the Hall of the Mountain King" by Edvard Grieg, arranged for two guitars, bass and drums. Mute a part and play it yourself. It is free to use for anything ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
 - **Exercises:** `https://github.com/ozencb/tabrega/blob/main/collections/exercises/collection.json`
   A technical death metal etude for 7-string guitar, bass and drums. It covers tremolo, alternate and sweep picking, palm-muted gallops, odd meters, tapping, legato, string skipping and pinch harmonics, and works well with the speed trainer. It is free to use for anything ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
 

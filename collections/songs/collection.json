@@ -13,6 +13,17 @@
         "drop d"
       ],
       "license": "CC-BY-SA-4.0"
+    },
+    {
+      "path": "in-the-hall-of-the-mountain-king.atex",
+      "title": "In the Hall of the Mountain King",
+      "artist": "Edvard Grieg",
+      "tags": [
+        "classical",
+        "metal",
+        "band"
+      ],
+      "license": "CC0-1.0"
     }
   ]
 }
