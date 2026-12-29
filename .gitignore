@@ -16,3 +16,4 @@ web/public/soundfont/
 
 # Downloaded at build time by scripts/get-jam-sounds.ts
 web/public/jam-sounds/*.sf3*
+tabrega-*.tar.gz

@@ -1,0 +1,26 @@
+# systemd unit for running Tabrega without a container, from /opt/tabrega. See the README.
+
+[Unit]
+Description=Tabrega
+After=network.target
+
+[Service]
+User=tabrega
+WorkingDirectory=/opt/tabrega
+ExecStart=/usr/bin/env node server/src/index.ts
+StateDirectory=tabrega
+Environment=NODE_ENV=production DATA_DIR=/var/lib/tabrega
+
+# Lets other devices connect. There is no login, so everyone who can connect can change and delete your songs.
+#Environment=HOST=0.0.0.0
+# Set this when you use a domain name, for example behind a proxy.
+#Environment=PUBLIC_ORIGIN=https://tabs.example.com
+
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

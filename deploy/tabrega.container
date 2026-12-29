@@ -7,7 +7,7 @@
 Description=Tabrega
 
 [Container]
-Image=localhost/tabrega:latest
+Image=ghcr.io/ozencb/tabrega:latest
 UserNS=keep-id:uid=1000,gid=1000
 Volume=%h/tabrega/data:/data:Z
 
