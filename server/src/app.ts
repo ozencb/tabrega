@@ -2,7 +2,9 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import type { ApiError } from '@tabrega/shared/api'
 import { Hono } from 'hono'
 import { compress } from 'hono/compress'
+import { readFileSync } from 'node:fs'
 import { isIP } from 'node:net'
+import { join } from 'node:path'
 import { HttpError, type Context } from './context.ts'
 import { apiRoutes } from './routes.ts'
 
@@ -67,6 +69,7 @@ export function createApp(ctx: Context): Hono {
     if (!reads && !isAllowedOrigin(c.req.header('origin'), c.req.header('host'), config.publicOrigin)) {
       return c.json(apiError('bad-origin', 'This request did not come from the Tabrega page. If you use a proxy, set PUBLIC_ORIGIN.'), 403)
     }
+    if (!reads && config.demo) return c.json(apiError('demo', 'This is a demo, so changes are not saved on the server.'), 403)
     await next()
   })
 
@@ -80,8 +83,11 @@ export function createApp(ctx: Context): Hono {
       if (c.res.status !== 200 || c.req.path.startsWith('/api/')) return
       c.res.headers.set('Cache-Control', cacheControl(c.req.path))
     })
+    // Tells the web app before it draws anything.
+    const demoPage = config.demo ? readFileSync(join(root, 'index.html'), 'utf8').replace('<html', '<html data-demo') : null
     app.get('*', async (c, next) => {
       if (c.req.path.startsWith('/api/')) return next()
+      if (demoPage && (isPage(c.req.path) || c.req.path === '/index.html')) return c.html(demoPage)
       return serveStatic({ root, ...(isPage(c.req.path) ? { path: 'index.html' } : {}) })(c, next)
     })
   }

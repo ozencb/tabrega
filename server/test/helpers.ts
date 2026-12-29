@@ -11,7 +11,7 @@ export const text = (value: string) => new TextEncoder().encode(value)
 
 export function setup(overrides: Partial<Config> = {}) {
   const dataDir = mkdtempSync(join(tmpdir(), 'tabrega-'))
-  const config: Config = { dataDir, host: '127.0.0.1', port: 0, allowPrivateSources: false, publicOrigin: null, webDir: null, ...overrides }
+  const config: Config = { dataDir, host: '127.0.0.1', port: 0, allowPrivateSources: false, publicOrigin: null, webDir: null, demo: false, ...overrides }
   const db = openDb(join(dataDir, 'app.db'))
   onTestFinished(() => {
     db.close()

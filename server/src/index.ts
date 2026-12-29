@@ -22,6 +22,7 @@ const config: Config = {
   allowPrivateSources: process.env.ALLOW_PRIVATE_SOURCES === 'true',
   publicOrigin: process.env.PUBLIC_ORIGIN?.replace(/\/$/, '') || null,
   webDir: existsSync(webDir) ? webDir : null,
+  demo: process.env.DEMO_MODE === 'true',
 }
 
 try {

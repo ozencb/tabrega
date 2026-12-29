@@ -8,6 +8,8 @@ export interface Config {
   allowPrivateSources: boolean
   publicOrigin: string | null
   webDir: string | null
+  /** Refuses every change, for a public site that anyone may try. */
+  demo: boolean
 }
 
 export interface Context {

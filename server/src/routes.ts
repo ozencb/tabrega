@@ -58,7 +58,7 @@ export function apiRoutes(ctx: Context): Hono {
     return c.json(await addFile(ctx, { name: 'new.atex', bytes: new TextEncoder().encode(blankSong(title, artist)) }))
   })
 
-  api.get(songId, c => c.json({ song: getSong(ctx, idOf(c)), state: getPlayerState(ctx, idOf(c)) }))
+  api.get(songId, c => c.json({ song: getSong(ctx, idOf(c)), state: ctx.config.demo ? null : getPlayerState(ctx, idOf(c)) }))
 
   api.delete(songId, async c => {
     const row = getSongRow(ctx, idOf(c))
@@ -108,7 +108,7 @@ export function apiRoutes(ctx: Context): Hono {
     return c.json({ ok: true })
   })
 
-  api.get('/last-played', c => c.json(lastPlayed(ctx)))
+  api.get('/last-played', c => c.json(ctx.config.demo ? null : lastPlayed(ctx)))
   api.get('/status', c => c.json({ scanning: isScanning(ctx) }))
   api.post('/library/rescan', async c => c.json(await scanLibrary(ctx)))
 
