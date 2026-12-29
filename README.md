@@ -6,6 +6,12 @@ A free, open source, self-hosted web app for playing, practicing and collecting 
 
 > **AI disclaimer:** Tabrega is developed heavily with AI tools, including its design, code and documentation. Review it yourself before relying on it.
 
+![The player, showing Für Elise as notation and tab](docs/images/player.png)
+
+| Jam | Library | Editor |
+|---|---|---|
+| ![A blues jam with the scale on a guitar neck](docs/images/jam.png) | ![The song library](docs/images/library.png) | ![Editing a song on the tab](docs/images/editor.png) |
+
 ## What it does
 
 - **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track
@@ -22,21 +28,33 @@ A free, open source, self-hosted web app for playing, practicing and collecting 
 You need [Podman](https://podman.io).
 
 ```sh
-git clone https://github.com/ozencb/tabrega.git
-cd tabrega
-podman build --format docker -t tabrega .
 mkdir -p data
 podman run -d --name tabrega --userns=keep-id:uid=1000,gid=1000 \
-  -v ./data:/data:Z -p 127.0.0.1:3000:3000 tabrega
+  -v ./data:/data:Z -p 127.0.0.1:3000:3000 ghcr.io/ozencb/tabrega:latest
 ```
 
 Then open <http://localhost:3000>. To start Tabrega at boot on Linux, use [deploy/tabrega.container](deploy/tabrega.container).
 
-To run it without a container, use Node 22.18 or later: `npm ci && npm run build && npm start`. On some systems, `npm ci` also needs Python and a C++ compiler for the database library. The first build downloads 40 MB of instrument sounds.
+### Without a container
+
+You need Node 22.18 or later. Download `tabrega-<version>.tar.gz` from the [latest release](https://github.com/ozencb/tabrega/releases/latest), which is already built, then in its folder:
+
+```sh
+npm ci --omit=dev --ignore-scripts --workspace server --workspace shared
+npm start
+```
+
+The database library comes ready-made for Linux, macOS and Windows on x64 and ARM64, so no compiler is needed. [deploy/tabrega.service](deploy/tabrega.service) is a systemd unit for running it on a server or in an LXC container.
+
+To update, replace everything except your data folder, and run the `npm ci` command again.
+
+### From source
+
+`npm ci --ignore-scripts && npm run build && npm start`, or `podman build --format docker -t tabrega .` for a container. The first build downloads 40 MB of instrument sounds.
 
 ### Settings
 
-Pass these to `podman run` with `-e NAME=value`.
+Pass these to `podman run` with `-e NAME=value`, or set them as environment variables.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -44,6 +62,7 @@ Pass these to `podman run` with `-e NAME=value`.
 | `ALLOW_PRIVATE_SOURCES` | `false` | Set to `true` to link songs from your own network. |
 | `DATA_DIR` | `/data` in the container, `./data` outside | Where songs and the database are kept. |
 | `PORT` | `3000` | The port to listen on. |
+| `HOST` | `0.0.0.0` in the container, `127.0.0.1` outside | The address to listen on. Outside the container, set it to `0.0.0.0` to let other devices connect. |
 
 ### Security
 
@@ -89,7 +108,7 @@ Each note is `fret.string.duration`. MusicXML files (`.musicxml`) play too, but 
 A collection is a folder of song files with a `collection.json` index, hosted anywhere that serves static files.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run make-index -- path/to/songs --name "My tabs"
 ```
 
@@ -105,4 +124,4 @@ Read [AGENTS.md](AGENTS.md) for project rules and the commit message convention.
 
 ## License
 
-[MIT](LICENSE). Scores are rendered by [alphaTab](https://github.com/CoderLine/alphaTab), which is licensed under MPL-2.0. Jams use the MuseScore General sounds, which have an [MIT license](web/public/jam-sounds/LICENSE.md).
+[MIT](LICENSE). Scores are rendered by [alphaTab](https://github.com/CoderLine/alphaTab), which is licensed under MPL-2.0. Jams use the MuseScore General sounds, which have an [MIT license](web/public/jam-sounds/LICENSE.md). The built app lists the licenses of everything in it at `/licenses.md`.
