@@ -94,7 +94,7 @@ This repository has two small collections. In Tabrega, choose **Add > Link a col
 
   "In the Hall of the Mountain King" by Edvard Grieg, arranged for two guitars, bass and drums. Mute a part and play it yourself. It is free to use for anything ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
 - **Exercises:** `https://github.com/ozencb/tabrega/blob/main/collections/exercises/collection.json`
-  A technical death metal etude for 7-string guitar, bass and drums. It covers tremolo, alternate and sweep picking, palm-muted gallops, odd meters, tapping, legato, string skipping and pinch harmonics, and works well with the speed trainer. It is free to use for anything ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
+  A neoclassical technical death metal etude for two guitars in D standard, bass and drums. It covers pedal-tone riffs, odd meters, harmonized sweeps, a bass break, tapping, alternate picking and twin leads, and works well with the speed trainer. It is free to use for anything ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
 
 ## Your songs
 
