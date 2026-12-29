@@ -12,6 +12,12 @@ A free, open source, self-hosted web app for playing, practicing and collecting 
 |---|---|---|
 | ![A blues jam with the scale on a guitar neck](docs/images/jam.png) | ![The song library](docs/images/library.png) | ![Editing a song on the tab](docs/images/editor.png) |
 
+On a phone:
+
+| Player | Jam | Library | Editor |
+|---|---|---|---|
+| ![The player on a phone](docs/images/phone-player.png) | ![A blues jam on a phone](docs/images/phone-jam.png) | ![The song library on a phone](docs/images/phone-library.png) | ![Editing a song on a phone](docs/images/phone-editor.png) |
+
 ## What it does
 
 - **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track
