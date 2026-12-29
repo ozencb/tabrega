@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -28,3 +29,25 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: podman build --format docker -t tabrega .
+      - name: Start it as the README says, and keep songs across containers
+        run: |
+          mkdir -p data
+          start() {
+            podman run -d --name tabrega --userns=keep-id:uid=1000,gid=1000 -v ./data:/data:Z -p 127.0.0.1:3000:3000 tabrega
+            curl -fsS --retry 20 --retry-delay 1 --retry-all-errors http://localhost:3000/api/status
+          }
+          start
+          curl -fsS http://localhost:3000/ | grep -q '<title>'
+          cp fixtures/ode-to-joy.atex data/library/
+          podman rm -f tabrega
+          start
+          curl -fsS -X POST -H 'Origin: http://localhost:3000' http://localhost:3000/api/library/rescan
+          curl -fsS http://localhost:3000/api/songs | grep -q 'Ode to Joy'
+      - if: failure()
+        run: podman logs tabrega
