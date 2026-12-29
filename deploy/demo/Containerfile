@@ -1,0 +1,2 @@
+FROM ghcr.io/ozencb/tabrega:0.2.0
+COPY --chown=node:node . /data/library/
