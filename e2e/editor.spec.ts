@@ -26,7 +26,11 @@ test('editing updates the score, and saving writes the file', async ({ page, app
   await expect(score(page).getByText('12', { exact: true })).toHaveCount(0)
   await endOfLine(page, 3)
   await page.keyboard.type(' 12.1.4 12.1.4 12.1.4 12.1.4 |')
-  await expect(score(page).getByText('12', { exact: true }).first()).toBeAttached()
+  // Only rows on screen are drawn, and on a phone the new bar can be below the edge.
+  await expect(async () => {
+    await page.locator('.score-sheet').evaluate(sheet => sheet.scrollTo(0, sheet.scrollHeight))
+    await expect(score(page).getByText('12', { exact: true }).first()).toBeAttached({ timeout: 500 })
+  }).toPass({ timeout: 5000 })
   await expect(page.getByText('Unsaved changes')).toBeVisible()
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.locator('.toasts')).toContainText('Saved')
