@@ -52,6 +52,13 @@ npm run perf         performance budgets (build first)
 - One logical change per commit.
 - Do not add AI co-author trailers. The README covers AI use.
 
+### Releases
+
+1. Set the version with `npm version <x.y.z> --no-git-tag-version`, then commit and push it.
+2. Once CI passes, push the tag `v<x.y.z>`.
+
+The release workflow publishes the image and the tarball, then updates the [demo](https://tabrega.ozenc.dev).
+
 ### Commit messages
 
 Follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/):
