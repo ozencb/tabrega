@@ -62,3 +62,24 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "tabrega-${GITHUB_REF_NAME#v}.tar.gz"
         env:
           GH_TOKEN: ${{ github.token }}
+
+  demo:
+    needs: release
+    runs-on: ubuntu-latest
+    environment:
+      name: demo
+      url: https://tabrega.ozenc.dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+        with:
+          version: 0.5.43
+      - run: flyctl deploy --config ../deploy/demo/fly.toml --dockerfile ../deploy/demo/Containerfile --ha=false --build-arg "VERSION=${GITHUB_REF_NAME#v}"
+        working-directory: collections
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      - name: The demo must be up and refuse changes
+        run: |
+          url=https://tabrega.ozenc.dev
+          curl -fsS --retry 5 --retry-all-errors "$url/" | grep -q '<html data-demo'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Origin: $url" "$url/api/rescan")" = 403

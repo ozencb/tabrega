@@ -1,2 +1,3 @@
-FROM ghcr.io/ozencb/tabrega:0.2.0
+ARG VERSION=latest
+FROM ghcr.io/ozencb/tabrega:${VERSION}
 COPY --chown=node:node . /data/library/

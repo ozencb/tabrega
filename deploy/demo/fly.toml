@@ -1,5 +1,5 @@
-# From the collections folder:
-# fly deploy --config ../deploy/demo/fly.toml --dockerfile ../deploy/demo/Containerfile --ha=false
+# Each release deploys this. To do it by hand, from the collections folder:
+# fly deploy --config ../deploy/demo/fly.toml --dockerfile ../deploy/demo/Containerfile --ha=false --build-arg VERSION=<version>
 app = "tabrega-demo"
 primary_region = "fra"
 
