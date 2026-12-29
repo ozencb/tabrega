@@ -16,6 +16,8 @@ const webDir = fileURLToPath(new URL('../../web/dist', import.meta.url))
 
 const config: Config = {
   dataDir: resolve(process.env.DATA_DIR ?? 'data'),
+  // There is no login, so other devices can connect only when the user allows it.
+  host: process.env.HOST || '127.0.0.1',
   port: Number(process.env.PORT ?? 3000),
   allowPrivateSources: process.env.ALLOW_PRIVATE_SOURCES === 'true',
   publicOrigin: process.env.PUBLIC_ORIGIN?.replace(/\/$/, '') || null,
@@ -46,7 +48,7 @@ function openDatabase(file: string) {
 const db = openDatabase(join(config.dataDir, 'app.db'))
 const ctx = { db, config }
 const app = createApp(ctx)
-const server = serve({ fetch: app.fetch, port: config.port }, info => {
+const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, info => {
   console.log(`Tabrega is running at http://localhost:${info.port}`)
   scanLibrary(ctx).then(
     ({ unreadable }) => unreadable.length && console.warn(`These could not be opened in the library folder:\n  ${unreadable.join('\n  ')}`),

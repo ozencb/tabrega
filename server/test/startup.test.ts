@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
@@ -22,18 +22,35 @@ test('explains a data folder it cannot write to', async () => {
   expect(stderr).not.toContain('    at ')
 })
 
-test('starts, answers and stops on SIGTERM', async () => {
-  const child = start({ DATA_DIR: mkdtempSync(join(tmpdir(), 'tabrega-')), PORT: '0' })
-  const url = await new Promise<string>((resolve, reject) => {
+const address = (child: ReturnType<typeof start>) =>
+  new Promise<string>((resolve, reject) => {
     child.stdout.on('data', chunk => {
       const match = /http:\/\/\S+/.exec(String(chunk))
       if (match) resolve(match[0])
     })
     child.on('exit', () => reject(new Error('exited early')))
   })
+
+test('starts, answers and stops on SIGTERM', async () => {
+  const child = start({ DATA_DIR: mkdtempSync(join(tmpdir(), 'tabrega-')), PORT: '0' })
+  const url = await address(child)
   expect((await fetch(new URL('/api/nope', url))).status).toBe(404)
   child.kill('SIGTERM')
   expect(await new Promise(resolve => child.on('exit', resolve))).toBe(0)
+})
+
+const otherAddress = Object.values(networkInterfaces())
+  .flat()
+  .find(found => found?.family === 'IPv4' && !found.internal)?.address
+
+test.skipIf(!otherAddress)('other devices can connect only when HOST allows it', async () => {
+  for (const [env, reachable] of [[{}, false], [{ HOST: '0.0.0.0' }, true]] as const) {
+    const child = start({ DATA_DIR: mkdtempSync(join(tmpdir(), 'tabrega-')), PORT: '0', ...env })
+    const { port } = new URL(await address(child))
+    const answered = await fetch(`http://${otherAddress}:${port}/api/status`).then(() => true, () => false)
+    child.kill()
+    expect(answered).toBe(reachable)
+  }
 })
 
 async function failure(env: Record<string, string>) {

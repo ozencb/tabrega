@@ -3,6 +3,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 
 export interface Config {
   dataDir: string
+  host: string
   port: number
   allowPrivateSources: boolean
   publicOrigin: string | null

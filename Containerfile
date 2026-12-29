@@ -19,7 +19,7 @@ RUN npm ci --omit=dev --workspace server --workspace shared
 
 FROM docker.io/library/node:24-slim
 WORKDIR /app
-ENV NODE_ENV=production DATA_DIR=/data PORT=3000
+ENV NODE_ENV=production DATA_DIR=/data HOST=0.0.0.0 PORT=3000
 COPY package.json LICENSE ./
 COPY --from=modules /app/node_modules node_modules
 COPY shared/package.json shared/
