@@ -112,6 +112,10 @@ describe('beats and bars', () => {
     ])
     expect(edit.barProblems(open('\\ts (6 8)\n\\ac 1.1.8 | 1.1.4 {d} 1.1.4 {d} | 1.1.4 {d} 1.1.4 |'), 0)).toEqual([{ bar: 2, beats: -1 }])
   })
+
+  test('does not count the time a grace note takes from the note before it', () => {
+    expect(edit.barProblems(open('1.1.4 1.1.4 3.1.8 {gr} 5.1.2 | 3.1.8 {gr} 5.1.1 |'), 0)).toEqual([])
+  })
 })
 
 describe('song settings', () => {

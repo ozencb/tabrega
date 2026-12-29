@@ -530,7 +530,7 @@ export function barProblems(doc: SongDoc, track: number): BarProblem[] {
     const [only] = voice.beats
     if (barTrack !== track || beats.length === 0 || masterBar.isAnacrusis || found.has(bar)) continue
     if (voice.beats.length === 1 && only!.isRest && only!.duration === 1) continue
-    const played = voice.beats.reduce((sum, beat) => sum + (beat.graceType === 0 ? beat.playbackDuration : 0), 0)
+    const played = voice.beats.reduce((sum, beat) => sum + (beat.graceType === 0 ? beat.displayDuration : 0), 0)
     const difference = (played - masterBar.calculateDuration()) / (3840 / masterBar.timeSignatureDenominator)
     if (Math.abs(difference) > 0.02) found.set(bar, { bar, beats: Math.round(difference * 100) / 100 })
   }
