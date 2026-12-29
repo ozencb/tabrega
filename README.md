@@ -67,6 +67,7 @@ Pass these to `podman run` with `-e NAME=value`, or set them as environment vari
 | `PUBLIC_ORIGIN` | none | The address you open Tabrega at, such as `https://tabs.example.com`. Needed for any domain name. `localhost`, IP addresses and local names such as `nas.local` work without it. |
 | `ALLOW_PRIVATE_SOURCES` | `false` | Set to `true` to link songs from your own network. |
 | `DATA_DIR` | `/data` in the container, `./data` outside | Where songs and the database are kept. |
+| `DEMO_MODE` | `false` | Set to `true` to [host a public demo](#host-a-demo) that visitors cannot change. |
 | `PORT` | `3000` | The port to listen on. |
 | `HOST` | `0.0.0.0` in the container, `127.0.0.1` outside | The address to listen on. Outside the container, set it to `0.0.0.0` to let other devices connect. |
 
@@ -75,6 +76,12 @@ Pass these to `podman run` with `-e NAME=value`, or set them as environment vari
 **There are no user accounts.** Anyone who can reach Tabrega can change and delete its songs, so by default only your own computer can connect. To use it from other devices, put it behind a proxy that requires a login, or on a private network such as a VPN.
 
 Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter.
+
+### Host a demo
+
+With `DEMO_MODE=true`, the server refuses every change. Visitors can play, jam and try the editor, and their favorites, setlists and practice settings stay in their own browser tab.
+
+Put songs you may share in `data/library`. To prepare setlists, start Tabrega without `DEMO_MODE` first. Visitors can download the songs, and nothing limits how many requests they make, so put a proxy with rate limiting in front.
 
 ## Songs and exercises to start with
 
