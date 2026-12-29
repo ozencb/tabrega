@@ -30,8 +30,9 @@
 .song-settings + .actions { margin-top: 16px; }
 
 @media (pointer: coarse), (max-width: 699px) {
-  .fret-pad { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; padding: 0 8px 8px; }
+  .fret-pad { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)) auto; gap: 3px; padding: 0 8px 8px; }
   .editor-tools .fret-pad .button { min-width: 0; height: 42px; padding: 0; background: var(--paper); border: 1px solid var(--line); }
+  .editor-tools .fret-pad .button:last-child { padding: 0 6px; }
 }
 @media (max-width: 699px) {
   .split { flex-direction: column; }

@@ -166,6 +166,7 @@ test('phones get a number pad', async ({ page, app, isPhone }) => {
   const { save } = await open(page, app)
   await clickFret(page, '8')
   const pad = page.getByRole('group', { name: 'Frets' })
+  expect(await pad.getByRole('button').evaluateAll(keys => keys.filter(key => key.scrollWidth > key.clientWidth).map(key => key.textContent))).toEqual([])
   await pad.getByRole('button', { name: 'Fret 1', exact: true }).click()
   await pad.getByRole('button', { name: 'Fret 0', exact: true }).click()
   expect(await save()).toContain('7.1.4 10.1.4 r.4')
