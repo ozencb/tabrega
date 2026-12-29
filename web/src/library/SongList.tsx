@@ -4,6 +4,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api.ts'
+import { isDemo } from '../demo.ts'
 import { useKeys } from '../keys.ts'
 import { useChange, useFavorite } from '../queries.ts'
 import { IconButton } from '../ui/IconButton.tsx'
@@ -58,7 +59,7 @@ function SongRow({ song, setlistId, onRemoveFromSetlist }: RowProps) {
       </span>
       {song.unavailable ? (
         <IconButton icon="warning" label={`Why ${song.title} is unavailable`} onClick={explain} />
-      ) : song.linked ? (
+      ) : song.linked && !isDemo ? (
         <IconButton icon="save" label={`Save ${song.title} to my library`} disabled={save.isPending} onClick={() => save.mutate(song.id)} />
       ) : (
         <span />

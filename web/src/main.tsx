@@ -6,8 +6,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Link, RouterProvider } from 'react-router'
+import { isDemo } from './demo.ts'
 import { LibraryPage } from './library/LibraryPage.tsx'
 import { applySettings, savedSettings } from './theme.ts'
+import { DemoBar } from './ui/DemoBar.tsx'
 import { PopupsProvider } from './ui/popups.tsx'
 import { ToastProvider } from './ui/Toast.tsx'
 
@@ -50,6 +52,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <PopupsProvider>
+          {isDemo && <DemoBar />}
           <RouterProvider router={router} />
         </PopupsProvider>
       </ToastProvider>

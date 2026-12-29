@@ -1,4 +1,5 @@
 import type { ApiError, PlayerState, Setlist, Song, Source } from '@tabrega/shared/api'
+import { forVisitor, isDemo } from './demo.ts'
 
 export class ApiFailure extends Error {
   readonly code: string
@@ -37,7 +38,7 @@ export interface LastPlayed {
 
 export type UploadResult = { name: string; song: Song; error?: undefined } | { name: string; error: ApiError['error'] }
 
-export const api = {
+const server = {
   songs: (source?: number) => json<Song[]>('GET', source ? `/songs?source=${source}` : '/songs'),
   song: (id: number) => json<{ song: Song; state: PlayerState | null }>('GET', `/songs/${id}`),
   songFile: async (id: number): Promise<{ bytes: Uint8Array; hash: string }> => {
@@ -68,3 +69,7 @@ export const api = {
   updateSetlist: (id: number, change: { name?: string; songIds?: number[] }) => json<Setlist>('PUT', `/setlists/${id}`, change),
   deleteSetlist: (id: number) => json('DELETE', `/setlists/${id}`),
 }
+
+export type Api = typeof server
+
+export const api: Api = isDemo ? forVisitor(server, () => sessionStorage) : server

@@ -2,6 +2,7 @@ import type { Setlist, Source } from '@tabrega/shared/api'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../api.ts'
+import { isDemo } from '../demo.ts'
 import { useChange } from '../queries.ts'
 import { ConfirmDialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
@@ -84,7 +85,7 @@ export function SourceMenu({ source }: { source: Source }) {
   )
   const refresh = useChange(api.refreshSource, result => toast(result.source.error ?? `${result.source.name} is up to date.`))
   const remove = useChange(api.removeSource, () => void navigate('/'))
-  if (source.kind === 'files') return null
+  if (source.kind === 'files' || isDemo) return null
 
   return (
     <>

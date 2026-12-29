@@ -28,12 +28,17 @@ export interface Site {
   stop(): void
 }
 
-export const test = base.extend<{ app: TestApp; site: Site; isPhone: boolean }>({
-  app: async ({ page }, use) => {
+export const test = base.extend<{ app: TestApp; site: Site; isPhone: boolean; demo: Record<string, string> | null }>({
+  /** Runs the server as a demo with these song files. */
+  demo: [null, { option: true }],
+
+  app: async ({ page, demo }, use) => {
     const dataDir = mkdtempSync(join(tmpdir(), 'tabrega-e2e-'))
     const library = join(dataDir, 'library')
+    if (demo) mkdirSync(library)
+    for (const [path, content] of Object.entries(demo ?? {})) writeFileSync(join(library, path), content)
     const server = spawn(process.execPath, [entry], {
-      env: { ...process.env, DATA_DIR: dataDir, PORT: '0', ALLOW_PRIVATE_SOURCES: 'true' },
+      env: { ...process.env, DATA_DIR: dataDir, PORT: '0', ALLOW_PRIVATE_SOURCES: 'true', DEMO_MODE: String(demo !== null) },
       stdio: ['ignore', 'pipe', 'inherit'],
     })
     const url = await new Promise<string>((resolve, reject) => {

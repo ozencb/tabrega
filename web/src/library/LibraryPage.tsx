@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
+import { isDemo } from '../demo.ts'
 import { useKeys } from '../keys.ts'
 import { refreshLibrary, useLastPlayed, useSetlists, useSongs } from '../queries.ts'
 import { Icon } from '../ui/Icon.tsx'
@@ -106,7 +107,7 @@ export function LibraryPage() {
           <Key k="/" />
         </label>
         <IconButton icon="settings" label="Settings" onClick={openSettings} />
-        <AddMenu />
+        {!isDemo && <AddMenu />}
       </header>
       {!query && <ContinueStrip />}
       <div className="library">

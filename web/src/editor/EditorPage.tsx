@@ -5,6 +5,7 @@ import { DEFAULT_PLAYER_STATE, type PlayerState, type Song } from '@tabrega/shar
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiFailure } from '../api.ts'
+import { isDemo, NO_SAVING } from '../demo.ts'
 import { parseTex, type TextError } from '../player/parse-song.ts'
 import { PlayerBar } from '../player/PlayerBar.tsx'
 import { ScorePlayer } from '../player/score-player.ts'
@@ -282,6 +283,7 @@ function Editor({ song, content, hash, reload }: Props) {
   }, [dirty])
 
   async function save() {
+    if (isDemo) return toast(NO_SAVING)
     if (!dirty || saving) return
     setSaving(true)
     try {
@@ -319,14 +321,14 @@ function Editor({ song, content, hash, reload }: Props) {
         </Link>
         <div className="grow">
           <h1 className="player-title">Edit {doc?.score.title || song.title}</h1>
-          <small className="muted">{dirty ? 'Unsaved changes' : 'All changes saved'}</small>
+          <small className="muted">{isDemo ? 'Saving is off' : dirty ? 'Unsaved changes' : 'All changes saved'}</small>
         </div>
         <IconButton icon="undo" label="Undo" disabled={!steps.canUndo} onClick={() => pane.current?.undo()} />
         <IconButton icon="redo" label="Redo" disabled={!steps.canRedo} onClick={() => pane.current?.redo()} />
         <button type="button" className="button toggle" aria-pressed={showText} onClick={toggleText}>
           Text
         </button>
-        <button type="button" className="button primary" disabled={!dirty || saving} onClick={() => void save()}>
+        <button type="button" className="button primary" title={isDemo ? NO_SAVING : undefined} disabled={isDemo || !dirty || saving} onClick={() => void save()}>
           Save
         </button>
       </header>

@@ -1,6 +1,7 @@
 import type { Song } from '@tabrega/shared/api'
 import { useState } from 'react'
 import { api } from '../api.ts'
+import { isDemo } from '../demo.ts'
 import { useChange } from '../queries.ts'
 import { ConfirmDialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
@@ -27,7 +28,9 @@ export function SongMenu({ song, onRemoveFromSetlist, onDeleted }: Props) {
 
   const items: MenuItem[] = [{ label: 'Add to setlist', onSelect: () => setDialog('setlist') }]
   if (onRemoveFromSetlist) items.push({ label: 'Remove from setlist', onSelect: onRemoveFromSetlist })
-  if (!song.linked) items.push({ label: 'Delete', onSelect: () => setDialog('delete') })
+  if (isDemo) {
+    // Files and links belong to whoever runs the demo.
+  } else if (!song.linked) items.push({ label: 'Delete', onSelect: () => setDialog('delete') })
   else if (song.sourceId === LINKED_FILES_ID || song.unavailable === 'removed-from-source') {
     items.push({ label: 'Remove link', onSelect: () => remove.mutate(song.id) })
   }

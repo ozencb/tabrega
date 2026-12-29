@@ -6,6 +6,7 @@ import type { Song } from '@tabrega/shared/api'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router'
 import { api, ApiFailure } from '../api.ts'
+import { isDemo, NO_SAVING } from '../demo.ts'
 import { readSongText } from '../editor/song-text.ts'
 import { useKeys, type KeyMap } from '../keys.ts'
 import { stepSpeed } from '../player/loop.ts'
@@ -274,7 +275,7 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
             <span className="wide-only">Edit jam</span>
           </button>
         )}
-        <button type="button" className="button" aria-label="Save" title="Save" disabled={!current || saving || (stored.file !== null && !hasNews)} onClick={() => requestChange(true)}>
+        <button type="button" className="button" aria-label="Save" title={isDemo ? NO_SAVING : 'Save'} disabled={isDemo || !current || saving || (stored.file !== null && !hasNews)} onClick={() => requestChange(true)}>
           <Icon name="save" />
           <span className="wide-only">Save</span>
         </button>

@@ -5,6 +5,7 @@ import type { PlayerState, Song } from '@tabrega/shared/api'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
+import { isDemo } from '../demo.ts'
 import { readJam } from '../jam/jam-file.ts'
 import { SongMenu } from '../library/SongMenu.tsx'
 import { useKeys, type KeyMap } from '../keys.ts'
@@ -136,7 +137,7 @@ function EditButton({ song, query }: { song: Song; query: string }) {
       </Link>
     )
   }
-  if (!song.linked || !song.path.toLowerCase().endsWith('.atex')) return null
+  if (isDemo || !song.linked || !song.path.toLowerCase().endsWith('.atex')) return null
   return (
     <>
       <button type="button" className="button" aria-label="Edit" title="Edit" onClick={() => setAsking(true)}>
@@ -186,7 +187,7 @@ function PlayerHeader({ song, isJam }: { song: Song | undefined; isJam: boolean 
               <span className="wide-only">Open in Jam</span>
             </Link>
           )}
-          {song.linked && (
+          {song.linked && !isDemo && (
             <button type="button" className="button" aria-label="Save to my library" title="Save to my library" disabled={save.isPending} onClick={() => save.mutate(song.id)}>
               <Icon name="save" />
               <span className="wide-only">Save</span>
