@@ -90,11 +90,9 @@ Put songs you may share in `data/library`. To prepare setlists, start Tabrega wi
 This repository has two small collections. In Tabrega, choose **Add > Link a collection or file** and paste one of these:
 
 - **Songs:** `https://github.com/ozencb/tabrega/blob/main/collections/songs/collection.json`
-  Nine melodies in the public domain, from "Twinkle, Twinkle, Little Star" to the opening of "Für Elise". Some have several parts, so you can mute one and play it yourself.
+  "Capricho árabe" by Francisco Tárrega, complete, for guitar in drop D. The tab is made from the [Mutopia Project edition](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1951) by Glen Larsen and Franck Decrock, with frets and strings added. Like that edition, it is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - **Exercises:** `https://github.com/ozencb/tabrega/blob/main/collections/exercises/collection.json`
-  Eleven exercises for guitar, bass and drums, including scales, picking, chords and a twelve-bar blues. They work well with the speed trainer.
-
-The arrangements and exercises are free to use for anything ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
+  A technical death metal etude for 7-string guitar, bass and drums. It covers tremolo, alternate and sweep picking, palm-muted gallops, odd meters, tapping, legato, string skipping and pinch harmonics, and works well with the speed trainer. It is free to use for anything ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)).
 
 ## Your songs
 

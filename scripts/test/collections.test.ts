@@ -7,6 +7,8 @@ import { parseSong } from '../../web/src/player/parse-song.ts'
 
 const root = fileURLToPath(new URL('../../collections/', import.meta.url))
 
+const FREE = ['CC0-1.0', 'CC-BY-SA-4.0']
+
 describe.each(['songs', 'exercises'])('collections/%s', name => {
   const folder = join(root, name)
   const files = readdirSync(folder).filter(file => file.endsWith('.atex'))
@@ -15,7 +17,7 @@ describe.each(['songs', 'exercises'])('collections/%s', name => {
   test('the index lists every file, each with a free license', () => {
     expect(skipped).toBe(0)
     expect(collection.songs.map(song => song.path)).toEqual(files.sort())
-    expect(collection.songs.filter(song => song.license !== 'CC0-1.0')).toEqual([])
+    expect(collection.songs.filter(song => !FREE.includes(song.license ?? ''))).toEqual([])
   })
 
   test.each(files)('%s has no mistakes and every bar is full', file => {
@@ -25,8 +27,10 @@ describe.each(['songs', 'exercises'])('collections/%s', name => {
     expect(collection.songs.find(song => song.path === file)?.title).toBe(score.title)
     for (const track of score.tracks) {
       for (const bar of track.staves[0]!.bars) {
-        const played = bar.voices[0]!.beats.reduce((sum, beat) => sum + beat.playbackDuration, 0)
-        expect([track.name, bar.index + 1, played]).toEqual([track.name, bar.index + 1, bar.masterBar.calculateDuration()])
+        for (const voice of bar.voices.filter(voice => voice.index === 0 || !voice.isEmpty)) {
+          const written = voice.beats.reduce((sum, beat) => sum + beat.displayDuration, 0)
+          expect([track.name, bar.index + 1, voice.index, written]).toEqual([track.name, bar.index + 1, voice.index, bar.masterBar.calculateDuration()])
+        }
       }
     }
   })

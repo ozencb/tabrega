@@ -4,90 +4,15 @@
   "name": "Tabrega songs",
   "songs": [
     {
-      "path": "amazing-grace.atex",
-      "title": "Amazing Grace",
-      "artist": "Traditional",
-      "tags": [
-        "beginner"
-      ],
-      "license": "CC0-1.0"
-    },
-    {
-      "path": "canon-in-d.atex",
-      "title": "Canon in D",
-      "artist": "Johann Pachelbel",
+      "path": "capricho-arabe.atex",
+      "title": "Capricho árabe",
+      "artist": "Francisco Tárrega",
       "tags": [
         "classical",
-        "trio"
+        "fingerstyle",
+        "drop d"
       ],
-      "license": "CC0-1.0"
-    },
-    {
-      "path": "frere-jacques.atex",
-      "title": "Frère Jacques",
-      "artist": "Traditional",
-      "tags": [
-        "beginner",
-        "round"
-      ],
-      "license": "CC0-1.0"
-    },
-    {
-      "path": "fur-elise.atex",
-      "title": "Für Elise",
-      "artist": "Ludwig van Beethoven",
-      "tags": [
-        "classical"
-      ],
-      "license": "CC0-1.0"
-    },
-    {
-      "path": "greensleeves.atex",
-      "title": "Greensleeves",
-      "artist": "Traditional",
-      "tags": [
-        "folk"
-      ],
-      "license": "CC0-1.0"
-    },
-    {
-      "path": "jingle-bells.atex",
-      "title": "Jingle Bells",
-      "artist": "James Lord Pierpont",
-      "tags": [
-        "beginner",
-        "christmas"
-      ],
-      "license": "CC0-1.0"
-    },
-    {
-      "path": "minuet-in-g.atex",
-      "title": "Minuet in G",
-      "artist": "Christian Petzold",
-      "tags": [
-        "classical"
-      ],
-      "license": "CC0-1.0"
-    },
-    {
-      "path": "ode-to-joy.atex",
-      "title": "Ode to Joy",
-      "artist": "Ludwig van Beethoven",
-      "album": "Symphony No. 9",
-      "tags": [
-        "beginner",
-        "classical"
-      ],
-      "license": "CC0-1.0"
-    },
-    {
-      "path": "twinkle-twinkle.atex",
-      "title": "Twinkle, Twinkle, Little Star",
-      "artist": "Traditional",
-      "tags": [
-        "beginner"
-      ],
-      "license": "CC0-1.0"
+      "license": "CC-BY-SA-4.0"
     }
   ]
 }
