@@ -2,6 +2,8 @@
 
 A free, open source, self-hosted web app for playing, practicing and collecting guitar tabs and scores.
 
+**[Try the demo](https://tabrega.ozenc.dev)**. Your changes stay in your browser tab.
+
 > **Status:** early development. The first version works, but expect rough edges and breaking changes.
 
 > **AI disclaimer:** Tabrega is developed heavily with AI tools, including its design, code and documentation. Review it yourself before relying on it.
