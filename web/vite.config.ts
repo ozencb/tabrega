@@ -27,6 +27,6 @@ export default defineConfig({
   root: import.meta.dirname,
   plugins: [react(), seamlessLoop(), alphaTab()],
   // alphaTab is one large file, loaded only with the player.
-  build: { chunkSizeWarningLimit: 1300 },
+  build: { chunkSizeWarningLimit: 1300, license: { fileName: 'licenses.md' } },
   server: { proxy: { '/api': 'http://localhost:3000' } },
 })
