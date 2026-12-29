@@ -45,7 +45,7 @@ Then open <http://localhost:3000>. To start Tabrega at boot on Linux, use [deplo
 
 ### Without a container
 
-You need Node 22.18 or later. Download `tabrega-<version>.tar.gz` from the [latest release](https://github.com/ozencb/tabrega/releases/latest), which is already built, then in its folder:
+You need Node 26 or later. Download `tabrega-<version>.tar.gz` from the [latest release](https://github.com/ozencb/tabrega/releases/latest), which is already built, then in its folder:
 
 ```sh
 npm ci --omit=dev --ignore-scripts --workspace server --workspace shared

@@ -7,7 +7,7 @@ Rules for anyone, human or AI, working on Tabrega: a self-hosted web app for pla
 - TypeScript in npm workspaces: `web/` (React, Vite, alphaTab), `server/` (Node, Hono, SQLite), `shared/` (collection schema, API types)
 - Tests: Vitest for unit and integration, Playwright for end-to-end
 
-Node 22.18 or later. The server and scripts run as TypeScript directly, so use `.ts` import extensions and erasable syntax only (no enums or parameter properties).
+Node 26 or later. The server and scripts run as TypeScript directly, so use `.ts` import extensions and erasable syntax only (no enums or parameter properties).
 
 ```
 npm run dev          server and web app with live reload

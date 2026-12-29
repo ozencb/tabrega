@@ -1,5 +1,5 @@
 # The full image has the compiler that better-sqlite3 needs on some platforms. The slim one runs the result.
-FROM docker.io/library/node:24 AS base
+FROM docker.io/library/node:26 AS base
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY shared/package.json shared/
@@ -17,7 +17,7 @@ RUN npm run build
 FROM base AS modules
 RUN npm ci --omit=dev --workspace server --workspace shared
 
-FROM docker.io/library/node:24-slim
+FROM docker.io/library/node:26-slim
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data HOST=0.0.0.0 PORT=3000
 COPY package.json LICENSE ./
