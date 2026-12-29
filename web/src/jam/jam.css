@@ -110,6 +110,7 @@
   .jam-chords span { font-size: 24px; }
   .jam-bars { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .helper-bar { gap: 8px 16px; }
+  .helper-group { justify-content: center; }
   .player-bar .tempo { min-width: 84px; font-size: 18px; }
 }
 

@@ -208,6 +208,8 @@ test('one position fits a phone', async ({ page, app, isPhone }) => {
   await openJam(page, app)
   await expect(page.getByText('Frets 5–9')).toBeVisible()
   await expect(mark(page, 1, 12)).toHaveCount(0)
+  const instrument = (await page.locator('.helper-group select').first().boundingBox())!
+  expect(Math.abs(instrument.x + instrument.width / 2 - 195)).toBeLessThan(2)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await page.getByRole('button', { name: 'Higher position' }).click()
   await expect(page.getByText('Frets 6–10')).toBeVisible()
