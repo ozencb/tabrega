@@ -13,6 +13,7 @@ import { ChordBox } from './ChordBox.tsx'
 import { readChords, type ChordSettings } from './chord-settings.ts'
 import { CHORD_TYPES, chordOf, nameChord, noteIn, plainNote, rootOf, spelled, type ChordType, type NamedChord } from './chords.ts'
 import { keepFocus, letGo } from './focus.ts'
+import { useMidi, type MidiProblem } from './midi.ts'
 import { findShapes, shapeNotes, shapeText, type Shape } from './shapes.ts'
 import { strumTex } from './strum.ts'
 import { stringNames } from './tuning.ts'
@@ -25,6 +26,12 @@ const SPAN = 5
 const LAST_FIRST = 11
 const MOVE = 3
 const MOST_OTHER_NAMES = 3
+
+const PROBLEMS: Record<MidiProblem, string> = {
+  insecure: 'Browsers allow MIDI only over HTTPS. You can still tap the neck.',
+  unsupported: 'This browser has no MIDI. Safari does not offer it. You can still tap the neck.',
+  denied: "MIDI is blocked. Allow it for this site in your browser's settings, then try again.",
+}
 
 function savedSettings(): ChordSettings {
   try {
@@ -65,6 +72,8 @@ export function ChordPage() {
   const shapes = useMemo(() => findShapes(strings, root, type), [strings, root, type])
   const [picked, setPicked] = useState(0)
   const [frets, setFrets] = useState(() => muted(strings))
+  /** The last chord held on a MIDI keyboard, until the neck is tapped. */
+  const [keys, setKeys] = useState<number[]>([])
   const [first, setFirst] = useState(1)
   const narrow = useSyncExternalStore(watchWidth, () => matchMedia(NARROW).matches)
   const { host, loading, strum } = useStrum()
@@ -82,7 +91,17 @@ export function ChordPage() {
     setPicked(0)
   }
   const naming = mode === 'name'
-  const found = nameChord(shapeNotes(strings, frets))
+  /** Only the neck or the keyboard says what is played, never both. */
+  const showFrets = (next: Shape) => {
+    setFrets(next)
+    setKeys([])
+  }
+  const midi = useMidi(notes => {
+    if (!naming) return
+    setFrets(muted(strings))
+    setKeys(notes)
+  })
+  const found = nameChord(keys.length ? keys : shapeNotes(strings, frets))
   const chord: NamedChord | undefined = naming ? found.names[0] : chordOf(root, type)
   const shape = naming ? frets : shapes[picked]
   const canPlay = shape?.some(fret => fret !== null) ?? false
@@ -91,7 +110,7 @@ export function ChordPage() {
   }
   useKeys({ Escape: () => void navigate('/tools'), Space: play })
 
-  const tapped = (string: number, fret: number) => setFrets(now => now.map((other, index) => (index !== string - 1 ? other : other === fret ? null : fret)))
+  const tapped = (string: number, fret: number) => showFrets(frets.map((other, index) => (index !== string - 1 ? other : other === fret ? null : fret)))
   const labels = stringNames(strings)
   const tap: NeckTap = {
     onTap: tapped,
@@ -100,7 +119,7 @@ export function ChordPage() {
   }
   const nameShape = () => {
     if (!shape) return
-    setFrets(shape)
+    showFrets(shape)
     setFirst(firstFret(shape))
     setSettings({ ...settings, mode: 'name' })
   }
@@ -129,7 +148,7 @@ export function ChordPage() {
               onChange={event => {
                 const next = event.target.value
                 change({ tuning: next })
-                setFrets(muted(TUNINGS.find(([name]) => name === next)![1].map(pitch)))
+                showFrets(muted(TUNINGS.find(([name]) => name === next)![1].map(pitch)))
                 letGo(event.target)
               }}
             >
@@ -223,12 +242,21 @@ export function ChordPage() {
                 </button>
               </>
             )}
-            <button type="button" className="button outline" disabled={!canPlay} onClick={() => setFrets(muted(strings))}>
+            <button type="button" className="button outline" disabled={!found.notes.length} onClick={() => showFrets(muted(strings))}>
               Clear
             </button>
             <button type="button" className="button outline" disabled={!chord} onClick={() => chord && moreShapes(chord)}>
               More shapes
             </button>
+            <button type="button" className="button outline" disabled={midi.starting} onClick={midi.on ? midi.stop : () => void midi.start()}>
+              {midi.on ? 'Stop MIDI' : 'Use MIDI keyboard'}
+            </button>
+            {midi.on && <p className="muted">{midi.keyboards.length ? `Listening to ${midi.keyboards.join(', ')}` : 'No keyboard connected. Plug one in.'}</p>}
+            {midi.problem && (
+              <div className="problem" role="alert">
+                {PROBLEMS[midi.problem]}
+              </div>
+            )}
           </div>
         ) : shapes.length ? (
           <>

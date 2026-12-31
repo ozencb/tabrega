@@ -198,3 +198,135 @@ test.describe('frets to name', () => {
     expect(await marked(page)).toEqual(['1.15', '2.15', '3.0x', '4.0x', '5.0x', '6.0x'])
   })
 })
+
+/** Two pretend keyboards. The second is not plugged in yet. */
+const fakeMidi = (page: Page, wait = false) =>
+  page.addInitScript(wait => {
+    class Port extends EventTarget {
+      id: string
+      name: string
+      type = 'input'
+      state = 'connected'
+      connection = 'closed'
+      onmidimessage: ((event: { data: Uint8Array }) => void) | null = null
+      constructor(id: string, name: string) {
+        super()
+        this.id = id
+        this.name = name
+      }
+      open = () => Promise.resolve(this)
+      close = () => {
+        this.connection = 'closed'
+        return Promise.resolve(this)
+      }
+    }
+    const ports = [new Port('1', 'Keys'), new Port('2', 'Pads')]
+    const access = Object.assign(new EventTarget(), { inputs: new Map([['1', ports[0]!]]), outputs: new Map(), onstatechange: null as (() => void) | null })
+    const midi = {
+      asked: [] as unknown[],
+      allow: () => {},
+      listening: () => ports.filter(port => port.onmidimessage).length,
+      send: (index: number, ...data: number[]) => ports[index]!.onmidimessage?.({ data: Uint8Array.from(data) }),
+      plug(index: number, isIn: boolean) {
+        const port = ports[index]!
+        port.state = isIn ? 'connected' : 'disconnected'
+        if (isIn) access.inputs.set(port.id, port)
+        else access.inputs.delete(port.id)
+        access.onstatechange?.()
+      },
+    }
+    Object.assign(window, { midi })
+    Object.defineProperty(navigator, 'requestMIDIAccess', {
+      configurable: true,
+      value: async (options: unknown) => {
+        midi.asked.push(options ?? null)
+        if (wait) await new Promise<void>(resolve => (midi.allow = resolve))
+        return access
+      },
+    })
+  }, wait)
+
+interface FakeMidi {
+  asked: unknown[]
+  allow(): void
+  listening(): number
+  send(index: number, ...data: number[]): void
+  plug(index: number, isIn: boolean): void
+}
+const midi = <T>(page: Page, run: (midi: FakeMidi) => T) => page.evaluate(`(${run})(window.midi)`) as Promise<T>
+
+test.describe('midi', () => {
+  test('names the chord held on a keyboard', async ({ page, app }) => {
+    await fakeMidi(page)
+    await open(page, app, 'name')
+    expect(await midi(page, midi => midi.asked.length)).toBe(0)
+    await button(page, 'Use MIDI keyboard').click()
+    await expect(page.getByText('Listening to Keys')).toBeVisible()
+    expect(await midi(page, midi => midi.asked)).toEqual([null])
+    await midi(page, midi => [48, 52, 55].forEach(note => midi.send(0, 0x90, note, 80)))
+    await expect(heading(page)).toHaveText('C')
+    await midi(page, midi => [48, 52, 55].forEach(note => midi.send(0, 0x80, note, 0)))
+    await expect(heading(page)).toHaveText('C')
+    await expect(button(page, 'Play')).toBeDisabled()
+    await place(page, 'E4', 0).click()
+    await expect(heading(page)).toHaveText('E')
+    await midi(page, midi => [45, 48, 52].forEach(note => midi.send(0, 0x90, note, 80)))
+    await button(page, 'More shapes').click()
+    await expect(heading(page)).toHaveText('Am')
+    await expect(chosen(page)).toHaveAccessibleName('x02210')
+  })
+
+  test('follows keyboards that come and go', async ({ page, app }) => {
+    await fakeMidi(page)
+    await open(page, app, 'name')
+    await button(page, 'Use MIDI keyboard').click()
+    await midi(page, midi => midi.plug(1, true))
+    await expect(page.getByText('Listening to Keys, Pads')).toBeVisible()
+    await midi(page, midi => [49, 50].forEach(note => midi.send(1, 0x90, note, 80)))
+    await expect(page.locator('.chord-notes')).toHaveText('C♯ D')
+    await midi(page, midi => midi.plug(1, false))
+    await midi(page, midi => [48, 52, 55].forEach(note => midi.send(0, 0x90, note, 80)))
+    await expect(heading(page)).toHaveText('C')
+    await midi(page, midi => midi.plug(0, false))
+    await expect(page.getByText('No keyboard connected. Plug one in.')).toBeVisible()
+    await button(page, 'Stop MIDI').click()
+    expect(await midi(page, midi => midi.listening())).toBe(0)
+  })
+
+  test('lets go of the keyboard on leaving, even if allowed only then', async ({ page, app }) => {
+    await fakeMidi(page, true)
+    await open(page, app, 'name')
+    await button(page, 'Use MIDI keyboard').click()
+    await page.getByRole('link', { name: 'Back to tools' }).click()
+    await expect(page.getByRole('heading', { name: 'Tools' })).toBeVisible()
+    await midi(page, midi => midi.allow())
+    await page.waitForTimeout(100)
+    expect(await midi(page, midi => midi.listening())).toBe(0)
+    await page.getByRole('link', { name: 'Chord finder' }).click()
+    await button(page, 'Use MIDI keyboard').click()
+    await midi(page, midi => midi.allow())
+    await expect(page.getByText('Listening to Keys')).toBeVisible()
+    await page.getByRole('link', { name: 'Back to tools' }).click()
+    await expect.poll(() => midi(page, midi => midi.listening())).toBe(0)
+  })
+
+  const NO_MIDI = {
+    denied: "MIDI is blocked. Allow it for this site in your browser's settings, then try again.",
+    unsupported: 'This browser has no MIDI. Safari does not offer it. You can still tap the neck.',
+    insecure: 'Browsers allow MIDI only over HTTPS. You can still tap the neck.',
+  }
+  for (const [reason, text] of Object.entries(NO_MIDI)) {
+    test(`says why there is no MIDI: ${reason}`, async ({ page, app }) => {
+      await page.addInitScript(reason => {
+        const value = reason === 'denied' ? () => Promise.reject(new DOMException('', 'NotAllowedError')) : undefined
+        Object.defineProperty(navigator, 'requestMIDIAccess', { value })
+        if (reason === 'insecure') Object.defineProperty(window, 'isSecureContext', { value: false })
+      }, reason)
+      await open(page, app, 'name')
+      await button(page, 'Use MIDI keyboard').click()
+      await expect(page.getByRole('alert')).toHaveText(text)
+      await tapShape(page, 'x32010')
+      await expect(heading(page)).toHaveText('C')
+    })
+  }
+})
