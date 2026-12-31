@@ -280,3 +280,131 @@ test.describe('settings', () => {
     await expect(count(page)).toHaveText('2 of 20')
   })
 })
+
+/** A microphone that hears whatever note the test plays, once it is asked for. */
+const fakeMic = (page: Page) =>
+  page.addInitScript(() => {
+    const tracks: MediaStreamTrack[] = []
+    let sound: { pitch: OscillatorNode; volume: GainNode; now: () => number } | null = null
+    Object.assign(window, {
+      mic: {
+        live: () => tracks.filter(track => track.readyState === 'live').length,
+        play(note: number | null) {
+          if (!sound) return
+          if (note !== null) sound.pitch.frequency.setValueAtTime(440 * 2 ** ((note - 69) / 12), sound.now())
+          sound.volume.gain.setValueAtTime(note === null ? 0 : 0.3, sound.now())
+        },
+      },
+    })
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext()
+      const pitch = new OscillatorNode(context, { type: 'triangle' })
+      const volume = new GainNode(context, { gain: 0 })
+      const out = context.createMediaStreamDestination()
+      pitch.connect(volume).connect(out)
+      pitch.start()
+      sound = { pitch, volume, now: () => context.currentTime }
+      tracks.push(...out.stream.getTracks())
+      return out.stream
+    }
+  })
+
+interface FakeMic {
+  live(): number
+  play(note: number | null): void
+}
+const play = (page: Page, note: number | null) => page.evaluate(note => (window as unknown as { mic: FakeMic }).mic.play(note), note)
+const live = (page: Page) => page.evaluate(() => (window as unknown as { mic: FakeMic }).mic.live())
+const askedNote = async (page: Page) => {
+  const { string, fret } = await asked(page)
+  return OPEN[string - 1]! + fret
+}
+
+test.describe('microphone', () => {
+  test.beforeEach(({ page }) => fakeMic(page))
+
+  test('takes a played note', async ({ page, app }) => {
+    await open(page, app)
+    await button(page, 'Use microphone').click()
+    await expect(page.getByText('Any string with this exact pitch counts.')).toBeVisible()
+    await button(page, 'Start').click()
+    await play(page, await askedNote(page))
+    await expect(status(page)).toContainText('Right')
+    await expect(count(page)).toHaveText('2 of 20')
+    expect(await live(page)).toBe(1)
+  })
+
+  test('says what a wrong note was', async ({ page, app }) => {
+    await begin(page, app)
+    await button(page, 'Use microphone').click()
+    await expect(button(page, 'Stop microphone')).toBeVisible()
+    const note = await askedNote(page)
+    await play(page, note - 12)
+    await expect(status(page)).toContainText('Right note, wrong octave. Try again.')
+    await play(page, note + 1)
+    await expect(status(page)).toContainText(/That is [A-G][♯♭]?\. Try again\./)
+    await play(page, note)
+    await expect(count(page)).toHaveText('2 of 20')
+  })
+
+  test('a note that rings on says nothing about the next question', async ({ page, app }) => {
+    await begin(page, app)
+    await button(page, 'Use microphone').click()
+    await expect(button(page, 'Stop microphone')).toBeVisible()
+    await play(page, await askedNote(page))
+    await expect(count(page)).toHaveText('2 of 20')
+    await page.waitForTimeout(1000)
+    await expect(status(page).locator('p')).toHaveText('')
+    await play(page, await askedNote(page))
+    await expect(count(page)).toHaveText('3 of 20')
+  })
+
+  test('is not heard before the round, or between questions', async ({ page, app }) => {
+    await open(page, app)
+    await button(page, 'Use microphone').click()
+    await expect(button(page, 'Stop microphone')).toBeVisible()
+    await play(page, 61)
+    await page.waitForTimeout(600)
+    await button(page, 'Start').click()
+    await page.waitForTimeout(600)
+    await expect(status(page).locator('p')).toHaveText('')
+    await play(page, await askedNote(page))
+    await expect(status(page)).toContainText('Right')
+    await play(page, 63)
+    await expect(count(page)).toHaveText('2 of 20')
+    await page.waitForTimeout(600)
+    await expect(status(page).locator('p')).toHaveText('')
+  })
+
+  test('is let go on stopping and leaving', async ({ page, app }) => {
+    await open(page, app)
+    await button(page, 'Use microphone').click()
+    await expect.poll(() => live(page)).toBe(1)
+    await button(page, 'Stop microphone').click()
+    await expect.poll(() => live(page)).toBe(0)
+    await button(page, 'Use microphone').click()
+    await expect.poll(() => live(page)).toBe(1)
+    await page.getByRole('link', { name: 'Back to tools' }).click()
+    await expect.poll(() => live(page)).toBe(0)
+  })
+})
+
+const NO_MIC = {
+  denied: "The microphone is blocked. Allow it for this site in your browser's settings, then try again.",
+  missing: 'No microphone could be opened. Check that one is connected and not in use.',
+  insecure: 'Browsers allow the microphone only over HTTPS. You can still tap the neck.',
+}
+for (const [reason, text] of Object.entries(NO_MIC)) {
+  test(`says why there is no microphone: ${reason}`, async ({ page, app }) => {
+    await page.addInitScript(reason => {
+      const getUserMedia = () => Promise.reject(new DOMException('', reason === 'denied' ? 'NotAllowedError' : 'NotFoundError'))
+      Object.defineProperty(navigator, 'mediaDevices', { value: reason === 'insecure' ? undefined : { getUserMedia } })
+    }, reason)
+    await begin(page, app)
+    await button(page, 'Use microphone').click()
+    await expect(page.getByRole('alert')).toHaveText(text)
+    const { string, fret } = await asked(page)
+    await tap(page, string, fret)
+    await expect(count(page)).toHaveText('2 of 20')
+  })
+}

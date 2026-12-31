@@ -37,3 +37,16 @@ test('a ringing note that flickers is not new', () => {
   expect(listen([45, 500], [47, 50], [45, 500])).toHaveLength(1)
   expect(listen([45, 500], [null, 100], [46.5, 50], [null, 50], [45, 500])).toHaveLength(1)
 })
+
+test('a note that has begun can be left out', () => {
+  const notes = new NewNote()
+  notes.add(frequency(45), 0)
+  notes.skip()
+  expect(notes.add(frequency(45), 200)).toBeNull()
+  notes.add(frequency(47), 250)
+  expect(notes.add(frequency(47), 400)).toBe(47)
+  notes.add(null, 450)
+  notes.skip()
+  notes.add(frequency(45), 500)
+  expect(notes.add(frequency(45), 650)).toBe(45)
+})

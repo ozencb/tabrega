@@ -12,6 +12,11 @@ export class NewNote {
   private given: number | null = null
   private silentSince: number | null = null
 
+  /** Leaves out the note that sounds now, as if it had been given. */
+  skip(): void {
+    if (this.held) this.given = this.held.note
+  }
+
   add(hz: number | null, now: number): number | null {
     if (hz === null) {
       this.held = null

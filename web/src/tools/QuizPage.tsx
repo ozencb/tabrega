@@ -1,5 +1,5 @@
 import './tools.css'
-import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { pitch, TUNINGS } from '../editor/tunings.ts'
 import { Neck, type NeckTap } from '../jam/Neck.tsx'
@@ -9,10 +9,14 @@ import { ConfirmDialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
 import { Key } from '../ui/Key.tsx'
+import { useWakeLock } from '../player/wake-lock.ts'
 import { usePopups } from '../ui/popups.tsx'
 import { plainNote } from './chords.ts'
 import { keepFocus, letGo } from './focus.ts'
+import { useMic, type MicProblem } from './mic.ts'
 import { isNarrow, watchWidth } from './narrow.ts'
+import { NewNote } from './new-note.ts'
+import { findPitch, WIDE, WINDOW } from './pitch.ts'
 import { readQuiz, type SavedQuiz } from './quiz-settings.ts'
 import {
   advance, answer, FIRST_WEIGHT, nextWeight, pause, pickQuestion, questionsFor, RANGES, rangeOf, resume, ROUND, showAnswer, startRound, summary, weightKey,
@@ -24,6 +28,14 @@ const KEY = 'tabrega-fretboard'
 const SPAN = 5
 const MOVE = 3
 const NEXT_MS = 700
+const READ_EVERY_MS = 50
+
+const MIC_PROBLEMS: Record<MicProblem, string> = {
+  insecure: 'Browsers allow the microphone only over HTTPS. You can still tap the neck.',
+  denied: "The microphone is blocked. Allow it for this site in your browser's settings, then try again.",
+  missing: 'No microphone could be opened. Check that one is connected and not in use.',
+  lost: 'The microphone was disconnected.',
+}
 
 function saved(): SavedQuiz {
   try {
@@ -45,6 +57,8 @@ export function QuizPage() {
   const [round, setRound] = useState<Round | null>(null)
   const [message, setMessage] = useState('')
   const [forgetting, setForgetting] = useState(false)
+  const { mic, starting, problem, start, stop } = useMic()
+  useWakeLock(mic !== null)
   const narrow = useSyncExternalStore(watchWidth, isNarrow)
   const { from, to } = rangeOf(settings)
   const lowest = Math.max(1, from)
@@ -126,6 +140,28 @@ export function QuizPage() {
     Escape: () => void navigate('/tools'),
     Space: () => (!playing ? begin() : round.state === 'shown' ? next() : undefined),
   })
+
+  const heard = useEffectEvent((played: number) => {
+    if (!round) return
+    const { string, frets, note } = round.question
+    const right = frets.some(fret => strings[string - 1]! + fret === played)
+    reply(right, played % 12 === note ? 'Right note, wrong octave.' : `That is ${plainNote(played % 12)}.`)
+  })
+  // It listens between questions too, so that a note still ringing is not taken for the next answer.
+  const played = useRef(new NewNote())
+  useEffect(() => {
+    if (asking) played.current.skip()
+  }, [asking])
+  useEffect(() => {
+    if (!mic) return
+    const samples = new Float32Array(WINDOW)
+    const timer = setInterval(() => {
+      mic.read(samples)
+      const note = played.current.add(findPitch(samples, mic.sampleRate, WIDE), performance.now())
+      if (note !== null) heard(note)
+    }, READ_EVERY_MS)
+    return () => clearInterval(timer)
+  }, [mic])
 
   const tap: NeckTap = {
     onTap: (string, fret) => {
@@ -282,10 +318,19 @@ export function QuizPage() {
               </button>
             </>
           )}
+          <button type="button" className="button outline" disabled={starting} onClick={mic ? stop : () => void start()}>
+            {mic ? 'Stop microphone' : 'Use microphone'}
+          </button>
           {!playing && (
             <button type="button" className="button outline" disabled={!Object.keys(weights).length} onClick={() => setForgetting(true)}>
               Forget progress
             </button>
+          )}
+          {mic && <p className="muted">Any string with this exact pitch counts.</p>}
+          {problem && (
+            <div className="problem" role="alert">
+              {MIC_PROBLEMS[problem]}
+            </div>
           )}
         </div>
       </main>
