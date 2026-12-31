@@ -1,4 +1,6 @@
 import './jam.css'
+import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { isLeftHanded, onThemeChange } from '../theme.ts'
 import { FRETS, POSITION_FRETS, type Mark } from './neck.ts'
 
 const GAP = 38
@@ -28,6 +30,12 @@ export interface NeckProps {
 
 export function Neck({ marks, strings: tuning, position, span = POSITION_FRETS, frets: end = FRETS, open = false, capo = 0, label, nameOf, roleOf }: NeckProps) {
   const strings = tuning.length
+  const leftHanded = useSyncExternalStore(onThemeChange, isLeftHanded)
+  const box = useRef<HTMLDivElement>(null)
+  // On a narrow screen the whole neck scrolls, and starts at the nut.
+  useLayoutEffect(() => {
+    if (box.current) box.current.scrollLeft = leftHanded ? box.current.scrollWidth : 0
+  }, [leftHanded, position === null])
   const first = position ?? 1
   const last = position === null ? end : position + span - 1
   // Open strings belong to the first position.
@@ -38,19 +46,23 @@ export function Neck({ marks, strings: tuning, position, span = POSITION_FRETS, 
   const height = TOP + GAP * (strings - 1) + 52
   const bottom = TOP + GAP * (strings - 1) + EDGE
 
+  /** A left-handed neck is the mirror image, with the nut on the right. */
+  const side = (x: number) => (leftHanded ? width - x : x)
+  const boardLeft = leftHanded ? EDGE : left
+
   /** Where the wire of a fret is. On the whole neck, frets get narrower as on a guitar. */
   const wire = (fret: number) =>
-    left + board * (position === null ? (1 - 2 ** (-fret / 12)) / (1 - 2 ** (-end / 12)) : (fret - first + 1) / span)
-  const middle = (fret: number) => (fret === 0 ? left / 2 : (wire(fret - 1) + wire(fret)) / 2)
+    side(left + board * (position === null ? (1 - 2 ** (-fret / 12)) / (1 - 2 ** (-end / 12)) : (fret - first + 1) / span))
+  const middle = (fret: number) => (fret === 0 ? side(left / 2) : (wire(fret - 1) + wire(fret)) / 2)
   const stringY = (string: number) => TOP + GAP * (string - 1)
   const frets = Array.from({ length: last - first + 1 }, (_, index) => first + index)
   const shown = marks.filter(({ fret }) => (fret === 0 ? openShown : fret >= first && fret <= last))
   const centre = (TOP - EDGE + bottom) / 2
 
   return (
-    <div className={position === null ? 'neck whole' : 'neck'}>
+    <div ref={box} className={position === null ? 'neck whole' : 'neck'}>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Neck">
-        <rect className="board" x={left} y={TOP - EDGE} width={board} height={bottom - TOP + EDGE} />
+        <rect className="board" x={boardLeft} y={TOP - EDGE} width={board} height={bottom - TOP + EDGE} />
         {frets
           .filter(fret => INLAYS.includes(fret))
           .map(fret =>
@@ -60,7 +72,7 @@ export function Neck({ marks, strings: tuning, position, span = POSITION_FRETS, 
           <line key={fret} className={fret === 0 ? 'wire nut' : 'wire'} x1={wire(fret)} x2={wire(fret)} y1={TOP - EDGE} y2={bottom} />
         ))}
         {tuning.map((_, index) => (
-          <line key={index} className="string" x1={left} x2={left + board} y1={stringY(index + 1)} y2={stringY(index + 1)} strokeWidth={1 + index * 0.45} />
+          <line key={index} className="string" x1={boardLeft} x2={boardLeft + board} y1={stringY(index + 1)} y2={stringY(index + 1)} strokeWidth={1 + index * 0.45} />
         ))}
         {capo >= first && capo <= last && <rect className="capo" x={middle(capo) - 6} y={TOP - EDGE} width={12} height={bottom - TOP + EDGE} rx={6} />}
         {frets

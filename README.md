@@ -31,6 +31,7 @@ On a phone:
 - **Print and export:** print the tracks on screen (or save them as PDF), and download any song as its own file or for Guitar Pro
 - **Keyboard:** find, open and practice songs without the mouse. Press `?` for the keys
 - **Themes:** Songbook, Gruvbox, Catppuccin, Nord and Solarized, each light and dark
+- **Left-handed necks:** turn them on in Settings
 - **On your phone or tablet:** add Tabrega to the home screen to open it like an app. The screen stays on while music plays
 - **Editor:** click the tab and type frets, or edit the song as text. Both views stay in step, and you can play from any beat
 

@@ -12,6 +12,7 @@ export type Mode = 'system' | 'light' | 'dark'
 export interface Settings {
   theme: ThemeName
   mode: Mode
+  leftHanded: boolean
 }
 
 const KEY = 'settings'
@@ -30,6 +31,7 @@ export function parseSettings(stored: string | null, legacyTheme: string | null)
   return {
     theme: THEMES.find(([name]) => name === saved.theme)?.[0] ?? 'songbook',
     mode: MODES.find(mode => mode === saved.mode) ?? 'system',
+    leftHanded: saved.leftHanded === true,
   }
 }
 
@@ -53,8 +55,12 @@ export function applySettings(settings: Settings): void {
   root.dataset.theme = settings.theme
   if (settings.mode === 'system') delete root.dataset.mode
   else root.dataset.mode = settings.mode
+  root.toggleAttribute('data-left-handed', settings.leftHanded)
   window.dispatchEvent(new Event('themechange'))
 }
+
+/** Whether necks are drawn for a left-handed guitar. Kept on the page, so every neck follows a change at once. */
+export const isLeftHanded = (): boolean => document.documentElement.hasAttribute('data-left-handed')
 
 /** Calls back when the visible theme changes, by choice or by the system. */
 export function onThemeChange(callback: () => void): () => void {

@@ -40,6 +40,13 @@ export function SettingsDialog({ onClose, onShortcuts }: { onClose(): void; onSh
           </label>
         ))}
       </fieldset>
+      <fieldset className="options">
+        <legend>Neck</legend>
+        <label>
+          <input type="checkbox" checked={settings.leftHanded} onChange={event => change({ leftHanded: event.target.checked })} />
+          <span className="grow">Left-handed</span>
+        </label>
+      </fieldset>
       <div className="actions">
         <button type="button" className="button" onClick={onShortcuts}>
           Keyboard shortcuts

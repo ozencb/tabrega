@@ -38,3 +38,23 @@ test('the app can be installed', async ({ page, app }) => {
     expect(response.headers()['content-type']).toContain(type)
   }
 })
+
+test('a left-handed neck is mirrored at once, in songs and jams', async ({ page, app }) => {
+  await open(page, app, '\\title "A"\n3.5.1 |')
+  await page.getByRole('button', { name: 'Neck', exact: true }).click()
+  const nut = page.locator('.neck .nut')
+  const mark = page.locator('.neck [data-fret="3"]')
+  const nutIsLeft = async () => (await nut.boundingBox())!.x < (await mark.first().boundingBox())!.x
+  await expect(mark).toHaveCount(1)
+  expect(await nutIsLeft()).toBe(true)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('checkbox', { name: 'Left-handed' }).check()
+  await page.getByRole('button', { name: 'Done' }).click()
+  expect(await nutIsLeft()).toBe(false)
+
+  await page.goto(`${app.url}/jam/new`)
+  await page.getByRole('button', { name: 'Jam', exact: true }).click()
+  await page.getByRole('button', { name: 'Whole', exact: true }).click()
+  await expect(nut).toBeInViewport()
+  expect(await nutIsLeft()).toBe(false)
+})
