@@ -16,7 +16,8 @@ const PROCESSOR = `registerProcessor('test-recorder', class extends AudioWorklet
 export async function recordAudio(page: Page): Promise<() => Promise<{ samples: Float32Array; sampleRate: number; startFrame: number }>> {
   await page.addInitScript(processor => {
     const source = URL.createObjectURL(new Blob([processor], { type: 'text/javascript' }))
-    const recording = { chunks: [] as Float32Array[], sampleRate: 0, startFrame: 0, now: () => 0 }
+    // The player connects a new source each time it plays, and each gets a recorder.
+    const recording = { sources: [] as { start: number; chunks: Float32Array[] }[], sampleRate: 0, now: () => 0 }
     Object.assign(window, { recording })
     const connect = AudioNode.prototype.connect as (...args: unknown[]) => AudioNode
     AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
@@ -28,9 +29,11 @@ export async function recordAudio(page: Page): Promise<() => Promise<{ samples: 
         recording.now = () => context.currentTime
         void context.audioWorklet.addModule(source).then(() => {
           const recorder = new AudioWorkletNode(context, 'test-recorder')
+          const source = { start: 0, chunks: [] as Float32Array[] }
           recorder.port.onmessage = event => {
-            if (typeof event.data === 'number') recording.startFrame = event.data
-            else recording.chunks.push(event.data)
+            if (typeof event.data !== 'number') return source.chunks.push(event.data)
+            source.start = event.data
+            recording.sources.push(source)
           }
           connect.call(this, recorder)
           connect.call(recorder, context.destination)
@@ -42,8 +45,18 @@ export async function recordAudio(page: Page): Promise<() => Promise<{ samples: 
 
   return async () => {
     const { base64, sampleRate, startFrame } = await page.evaluate(async () => {
-      const { chunks, sampleRate, startFrame } = (window as unknown as { recording: { chunks: Float32Array<ArrayBuffer>[]; sampleRate: number; startFrame: number } }).recording
-      const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer())
+      const { sources, sampleRate } = (window as unknown as { recording: { sources: { start: number; chunks: Float32Array[] }[]; sampleRate: number } }).recording
+      const startFrame = Math.min(...sources.map(({ start }) => start), Infinity)
+      const lengthOf = (chunks: Float32Array[]) => chunks.reduce((sum, { length }) => sum + length, 0)
+      const mixed = new Float32Array(Math.max(0, ...sources.map(({ start, chunks }) => start - startFrame + lengthOf(chunks))))
+      for (const { start, chunks } of sources) {
+        let at = start - startFrame
+        for (const chunk of chunks) {
+          chunk.forEach((sample, index) => (mixed[at + index]! += sample))
+          at += chunk.length
+        }
+      }
+      const bytes = new Uint8Array(mixed.buffer)
       let binary = ''
       for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
       return { base64: btoa(binary), sampleRate, startFrame }
