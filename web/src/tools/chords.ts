@@ -45,7 +45,7 @@ export interface NamedChord {
 }
 
 /** The usual name first. */
-const ROOTS = [['C'], ['C♯', 'D♭'], ['D'], ['E♭', 'D♯'], ['E'], ['F'], ['F♯', 'G♭'], ['G'], ['A♭', 'G♯'], ['A'], ['B♭', 'A♯'], ['B']]
+export const ROOTS = [['C'], ['C♯', 'D♭'], ['D'], ['E♭', 'D♯'], ['E'], ['F'], ['F♯', 'G♭'], ['G'], ['A♭', 'G♯'], ['A'], ['B♭', 'A♯'], ['B']]
 const FIFTH = 7
 
 /** A note outside any chord. */
