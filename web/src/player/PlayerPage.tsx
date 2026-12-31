@@ -29,6 +29,7 @@ import { TracksPanel } from './TracksPanel.tsx'
 import { DEFAULT_TRAINER, finishPass, passSpeeds, startTrainer, type TrainerRun } from './trainer.ts'
 import { TrainerPanel, type TrainerOptions } from './TrainerPanel.tsx'
 import { fitState, usePlayerState } from './usePlayerState.ts'
+import { useWakeLock } from './wake-lock.ts'
 
 export function PlayerPage() {
   const id = Number(useParams().id)
@@ -244,6 +245,7 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
   const [trainer, setTrainer] = useState<TrainerOptions>({ settings: DEFAULT_TRAINER, metronome: true, clickOnly: false })
   const [run, setRun] = useState<TrainerRun | null>(null)
   const training = run !== null
+  useWakeLock(playing)
   const [state, change] = usePlayerState(song.id, fitState(saved, { bars: score.masterBars.length, tracks: score.tracks.length }))
 
   // A saved loop would keep a run on one song, so it waits until a loop is chosen again.

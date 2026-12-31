@@ -31,6 +31,7 @@ On a phone:
 - **Print and export:** print the tracks on screen (or save them as PDF), and download any song as its own file or for Guitar Pro
 - **Keyboard:** find, open and practice songs without the mouse. Press `?` for the keys
 - **Themes:** Songbook, Gruvbox, Catppuccin, Nord and Solarized, each light and dark
+- **On your phone or tablet:** add Tabrega to the home screen to open it like an app. The screen stays on while music plays
 - **Editor:** click the tab and type frets, or edit the song as text. Both views stay in step, and you can play from any beat
 
 ## Quick start
@@ -79,7 +80,7 @@ Pass these to `podman run` with `-e NAME=value`, or set them as environment vari
 
 **There are no user accounts.** Anyone who can reach Tabrega can change and delete its songs, so by default only your own computer can connect. To use it from other devices, put it behind a proxy that requires a login, or on a private network such as a VPN.
 
-Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter.
+Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter. They also let the screen turn off while you play, and may not offer to install Tabrega.
 
 ### Host a demo
 

@@ -12,6 +12,7 @@ import { useKeys, type KeyMap } from '../keys.ts'
 import { stepSpeed } from '../player/loop.ts'
 import { parseTex } from '../player/parse-song.ts'
 import { ScorePlayer } from '../player/score-player.ts'
+import { useWakeLock } from '../player/wake-lock.ts'
 import { refreshLibrary } from '../queries.ts'
 import { ConfirmDialog, Dialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
@@ -152,6 +153,7 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
   }, [backing.text])
   const band = useBand(score, backing.kinds)
   const { player, ready } = band
+  useWakeLock(band.playing)
 
   const bars = useMemo(() => resolveBars(jam), [jam])
   // A shorter jam is drawn once before the player is back at its start.
