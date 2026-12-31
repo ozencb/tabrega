@@ -83,7 +83,8 @@ export function barTex({ meter, division, beats }: MetronomeSettings): string {
 }
 
 const TAPS = 8
-const PAUSE_MS = 2000
+/** Longer than a beat at the slowest tempo, as taps are never quite even. */
+const PAUSE_MS = 2500
 
 /** Finds a tempo from the last few taps. A pause starts over. */
 export class TapTempo {
