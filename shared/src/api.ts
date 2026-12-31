@@ -21,6 +21,12 @@ export interface Song {
   unavailable: Unavailable | null
 }
 
+export interface Added {
+  song: Song
+  /** Set when the file was converted to alphaTex. */
+  converted?: { lost: string[] }
+}
+
 export const DEFAULT_PLAYER_STATE: PlayerState = {
   speed: 100,
   loop: null,

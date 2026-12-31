@@ -1,5 +1,5 @@
 import type { Song } from '@tabrega/shared/api'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { addFile, hashBytes, scanLibrary } from '../src/library.ts'
@@ -73,7 +73,10 @@ test('text with mistakes is saved but keeps the old title, even after a rescan',
 
 test('only alphaTex songs in the library can be edited', async () => {
   const env = setup()
-  const song = await addFile(env.ctx, { name: 'a.musicxml', bytes: fixture('ode-to-joy.musicxml') })
+  mkdirSync(env.library, { recursive: true })
+  writeFileSync(join(env.library, 'a.musicxml'), fixture('ode-to-joy.musicxml'))
+  await scanLibrary(env.ctx)
+  const song = listSongs(env.ctx)[0]!
   const response = await env.call('PUT', `/api/songs/${song.id}/source`, { text: 'x', baseHash: 'x' })
   expect(response.status).toBe(400)
   expect(await response.json()).toMatchObject({ error: { code: 'not-editable' } })

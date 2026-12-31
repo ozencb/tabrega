@@ -4,7 +4,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { z } from 'zod'
 import { HttpError, type Context } from './context.ts'
 import { LIBRARY_ID } from './db.ts'
-import { addFile, deleteSong, hashBytes, isScanning, saveText, scanLibrary } from './library.ts'
+import { addFile, deleteSong, hashBytes, importFile, isScanning, saveText, scanLibrary } from './library.ts'
 import { blankSong } from './new-song.ts'
 import { createSetlist, deleteSetlist, listSetlists, updateSetlist } from './setlists.ts'
 import { getPlayerState, getSong, getSongRow, lastPlayed, listSongs, setFavorite, setPlayerState } from './songs.ts'
@@ -44,7 +44,7 @@ export function apiRoutes(ctx: Context): Hono {
     const results = []
     for (const file of files) {
       try {
-        results.push({ name: file.name, song: await addFile(ctx, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }) })
+        results.push({ name: file.name, ...(await importFile(ctx, { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) })) })
       } catch (error) {
         if (!(error instanceof HttpError)) throw error
         results.push({ name: file.name, error: { code: error.code, message: error.message } })

@@ -1,14 +1,16 @@
-import type { Song } from '@tabrega/shared/api'
-import { looksLike, MAX_FIELD_LENGTH, MAX_FILE_BYTES, songExtension } from '@tabrega/shared/formats'
+import type { Added, Song } from '@tabrega/shared/api'
+import { importExtension, looksLike, MAX_FIELD_LENGTH, MAX_FILE_BYTES, songExtension } from '@tabrega/shared/formats'
 import { searchText } from '@tabrega/shared/search'
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { setImmediate as yieldToRequests } from 'node:timers/promises'
 import { HttpError, type Context } from './context.ts'
+import type { Conversion } from './convert.ts'
 import { LIBRARY_ID } from './db.ts'
 import { readMetadata, type Metadata } from './metadata.ts'
 import { dropOrKeepMissing, getSong, getSongRow, type SongRow } from './songs.ts'
+import { createWorkerCall } from './worker-call.ts'
 
 const BATCH = 500
 const NO_METADATA: Metadata = { title: '', artist: '', album: '', copyright: '' }
@@ -91,19 +93,48 @@ function insertSong(ctx: Context, file: FoundFile, hash: string, meta: Metadata,
   return Number(lastInsertRowid)
 }
 
-export async function addFile(ctx: Context, input: NewFile): Promise<Song> {
-  const ext = songExtension(input.name)
-  if (!ext) throw new HttpError(400, 'unsupported-format', 'Only .atex and .musicxml files are supported.')
-  if (input.bytes.length > MAX_FILE_BYTES) throw new HttpError(400, 'file-too-large', 'This file is larger than 10 MB.')
-  const meta = await readMetadata(input.bytes)
-  if (!looksLike(ext, input.bytes) || (!meta && ext !== '.atex')) {
-    throw new HttpError(400, 'unreadable-file', 'This file could not be read. It may be damaged or in another format.')
+type Converter = (input: { ext: string; bytes: Uint8Array }) => Promise<Conversion | null>
+
+const convertFile = createWorkerCall<{ ext: string; bytes: Uint8Array }, Conversion>({
+  worker: new URL('./convert-worker.ts', import.meta.url),
+  timeoutMs: 30_000,
+})
+
+const REFUSED = {
+  unreadable: ['unreadable-file', 'This file could not be read. It may be damaged or in another format.'],
+  'too-large': ['file-too-large', 'This file is too large once unpacked.'],
+  changed: ['conversion-changed', 'This file could not be converted without changing its music, so it was not added.'],
+} as const
+
+const checkSize = (bytes: Uint8Array) => {
+  if (bytes.length > MAX_FILE_BYTES) throw new HttpError(400, 'file-too-large', 'This file is larger than 10 MB.')
+}
+
+/** Adds a song, converting other formats to alphaTex. */
+export async function importFile(ctx: Context, input: NewFile, converter: Converter = convertFile): Promise<Added> {
+  if (songExtension(input.name) === '.atex') return { song: await addFile(ctx, input) }
+  const ext = importExtension(input.name)
+  if (!ext) throw new HttpError(400, 'unsupported-format', 'This file type is not supported. Use alphaTex, MusicXML or Guitar Pro.')
+  checkSize(input.bytes)
+  const result = (await converter({ ext, bytes: input.bytes })) ?? { failed: 'unreadable' as const }
+  if ('failed' in result) {
+    const [code, message] = REFUSED[result.failed]
+    throw new HttpError(400, code, message)
   }
+  const song = await addFile(ctx, { ...input, name: `${input.name.slice(0, -ext.length)}.atex`, bytes: new TextEncoder().encode(result.text) })
+  return { song, converted: { lost: result.lost } }
+}
+
+/** Stores an alphaTex file exactly as it is. */
+export async function addFile(ctx: Context, input: NewFile): Promise<Song> {
+  checkSize(input.bytes)
+  if (!looksLike('.atex', input.bytes)) throw new HttpError(400, ...REFUSED.unreadable)
+  const meta = await readMetadata(input.bytes)
 
   return exclusively(ctx, async () => {
     const folder = fileNamePart(meta?.artist || input.extra?.artist || '') || 'Unknown artist'
     const name = fileNamePart(meta?.title || input.extra?.title || titleFromPath(input.name)) || 'Untitled'
-    const path = await writeNew(ctx, folder, name, ext, input.bytes)
+    const path = await writeNew(ctx, folder, name, '.atex', input.bytes)
     const info = await stat(libraryPath(ctx, path))
     const file = { path, mtimeMs: info.mtimeMs, size: info.size }
     const hash = hashBytes(input.bytes)

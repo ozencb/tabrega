@@ -22,7 +22,7 @@ npm run perf         performance budgets (build first)
 
 - **Song files are the source of truth.** The library must stay usable without the app. Never store song content only in SQLite.
 - **Never modify or overwrite a song file** unless the user asked for that change.
-- **alphaTex (`.atex`) is the native format.** Play other formats as they are; do not convert them.
+- **alphaTex (`.atex`) is the native format.** Convert other formats to it when a song is added. Never convert files already in the library folder or in linked collections.
 - **Fetch remote URLs only through the safe-fetch module.** It blocks private addresses and limits redirects, time and size. Never add an endpoint that fetches an arbitrary URL.
 - **Treat linked collections and song files as untrusted input.** Validate them, keep paths inside their folder, and never render their text as HTML.
 - **There is no authentication.** Keep the `Origin` check on every request that changes data.

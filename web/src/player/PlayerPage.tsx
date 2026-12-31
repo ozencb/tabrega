@@ -7,6 +7,7 @@ import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from
 import { api } from '../api.ts'
 import { isDemo } from '../demo.ts'
 import { readJam } from '../jam/jam-file.ts'
+import { savedMessage } from '../library/converted.ts'
 import { SongMenu } from '../library/SongMenu.tsx'
 import { useKeys, type KeyMap } from '../keys.ts'
 import { useChange, useFavorite, useSetlists, useSongs } from '../queries.ts'
@@ -122,8 +123,12 @@ function useSetlistRun(song: Song | undefined) {
 
 function EditButton({ song, query }: { song: Song; query: string }) {
   const navigate = useNavigate()
+  const toast = useToast()
   const [asking, setAsking] = useState(false)
-  const copy = useChange(api.saveCopy, saved => void navigate(`/songs/${saved.id}/edit${query}`))
+  const copy = useChange(api.saveCopy, added => {
+    if (added.converted?.lost.length) toast(savedMessage(added))
+    void navigate(`/songs/${added.song.id}/edit${query}`)
+  })
   const label = (
     <>
       <Icon name="edit" />
@@ -137,7 +142,7 @@ function EditButton({ song, query }: { song: Song; query: string }) {
       </Link>
     )
   }
-  if (isDemo || !song.linked || !song.path.toLowerCase().endsWith('.atex')) return null
+  if (isDemo || !song.linked) return null
   return (
     <>
       <button type="button" className="button" aria-label="Edit" title="Edit" onClick={() => setAsking(true)}>
@@ -159,9 +164,9 @@ function PlayerHeader({ song, isJam }: { song: Song | undefined; isJam: boolean 
   const { openSettings } = usePopups()
   const { setlist, running, at, previous, next } = useSetlistRun(song)
   const query = setlist ? `?setlist=${setlist.id}` : ''
-  const save = useChange(api.saveCopy, copy => {
-    toast(`Saved ${copy.title} to your library`)
-    void navigate(`/songs/${copy.id}${query}${running ? '&play=1' : ''}${at < 0 ? '' : `&at=${at}`}`, { replace: true })
+  const save = useChange(api.saveCopy, added => {
+    toast(savedMessage(added))
+    void navigate(`/songs/${added.song.id}${query}${running ? '&play=1' : ''}${at < 0 ? '' : `&at=${at}`}`, { replace: true })
   })
 
   return (

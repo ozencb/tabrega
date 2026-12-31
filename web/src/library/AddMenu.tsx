@@ -1,3 +1,4 @@
+import { IMPORT_EXTENSIONS } from '@tabrega/shared/formats'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, type UploadResult } from '../api.ts'
@@ -16,12 +17,16 @@ export function AddMenu() {
   const navigate = useNavigate()
   const picker = useRef<HTMLInputElement>(null)
   const [dialog, setDialog] = useState<'link' | 'new' | null>(null)
-  const [refused, setRefused] = useState<UploadResult[]>([])
+  const [problems, setProblems] = useState<UploadResult[]>([])
 
   const upload = useChange(api.upload, ({ results }) => {
-    const added = results.flatMap(result => (result.error ? [] : result.song))
-    if (added.length) toast(added.length === 1 ? `Added ${added[0]!.title}` : `Added ${count(added.length, 'song')}`)
-    setRefused(results.filter(result => result.error))
+    const added = results.filter(result => !result.error)
+    const converted = added.filter(result => result.converted).length
+    if (added.length) {
+      const message = added.length === 1 ? `Added ${added[0]!.song.title}` : `Added ${count(added.length, 'song')}`
+      toast(converted ? `${message}. Converted to alphaTex. Keep your original ${converted === 1 ? 'file' : 'files'}.` : message)
+    }
+    setProblems(results.filter(result => result.error || result.converted?.lost.length))
   })
   const { mutate } = upload
 
@@ -60,7 +65,7 @@ export function AddMenu() {
         className="button primary"
         hotkey="n"
         items={[
-          { label: 'Upload files', detail: 'alphaTex or MusicXML', onSelect: () => picker.current?.click() },
+          { label: 'Upload files', detail: 'Guitar Pro, MusicXML or alphaTex', onSelect: () => picker.current?.click() },
           { label: 'Link a collection or file', detail: 'Play songs kept somewhere else', onSelect: () => setDialog('link') },
           { label: 'New blank song', detail: 'Write it as text', onSelect: () => setDialog('new') },
         ]}
@@ -74,7 +79,7 @@ export function AddMenu() {
         type="file"
         multiple
         hidden
-        accept=".atex,.musicxml"
+        accept={['.atex', ...IMPORT_EXTENSIONS].join()}
         onChange={event => {
           const files = [...(event.target.files ?? [])]
           event.target.value = ''
@@ -108,19 +113,19 @@ export function AddMenu() {
           onClose={() => setDialog(null)}
         />
       )}
-      {refused.length > 0 && (
-        <Dialog title="Some files were not added" onClose={() => setRefused([])}>
+      {problems.length > 0 && (
+        <Dialog title={problems.some(result => result.error) ? 'Some files were not added' : 'Some details were lost'} onClose={() => setProblems([])}>
           <ul>
-            {refused.map((result, index) => (
+            {problems.map((result, index) => (
               <li key={index} className="problem">
                 <strong>{result.name}</strong>
                 <br />
-                {result.error?.message}
+                {result.error ? result.error.message : `Added without: ${result.converted?.lost.join(', ')}.`}
               </li>
             ))}
           </ul>
           <div className="actions">
-            <button type="button" className="button primary" onClick={() => setRefused([])}>
+            <button type="button" className="button primary" onClick={() => setProblems([])}>
               Close
             </button>
           </div>

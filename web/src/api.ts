@@ -1,4 +1,4 @@
-import type { ApiError, PlayerState, Setlist, Song, Source } from '@tabrega/shared/api'
+import type { Added, ApiError, PlayerState, Setlist, Song, Source } from '@tabrega/shared/api'
 import { forVisitor, isDemo } from './demo.ts'
 
 export class ApiFailure extends Error {
@@ -36,7 +36,7 @@ export interface LastPlayed {
   state: PlayerState
 }
 
-export type UploadResult = { name: string; song: Song; error?: undefined } | { name: string; error: ApiError['error'] }
+export type UploadResult = ({ name: string; error?: undefined } & Added) | { name: string; error: ApiError['error'] }
 
 const server = {
   songs: (source?: number) => json<Song[]>('GET', source ? `/songs?source=${source}` : '/songs'),
@@ -52,7 +52,7 @@ const server = {
   },
   newSong: (title: string, artist: string) => json<Song>('POST', '/songs/new', { title, artist }),
   deleteSong: (id: number) => json('DELETE', `/songs/${id}`),
-  saveCopy: (id: number) => json<Song>('POST', `/songs/${id}/save`),
+  saveCopy: (id: number) => json<Added>('POST', `/songs/${id}/save`),
   saveText: (id: number, text: string, baseHash: string) => json<{ song: Song; hash: string }>('PUT', `/songs/${id}/source`, { text, baseHash }),
   setFavorite: (id: number, favorite: boolean) => json<Song>('PUT', `/songs/${id}/favorite`, { favorite }),
   setPlayerState: (id: number, state: PlayerState) => json('PUT', `/songs/${id}/player-state`, state),

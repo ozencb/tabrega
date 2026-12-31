@@ -1,4 +1,4 @@
-import type { Song, Source } from '@tabrega/shared/api'
+import type { Added, Song, Source } from '@tabrega/shared/api'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { expect, onTestFinished, test } from 'vitest'
@@ -11,6 +11,7 @@ async function remote() {
     ['/tabs/bach/bour%23ree%201.atex', bourree],
     ['/tabs/ode.atex', fixture('ode-to-joy.atex')],
     ['/lone.atex', fixture('ode-to-joy.atex')],
+    ['/tabs/ode.musicxml', fixture('ode-to-joy.musicxml')],
   ])
   const setIndex = (songs: unknown[]) =>
     files.set('/tabs/collection.json', text(JSON.stringify({ format: 'tabrega-collection', version: 1, name: "Bob's tabs", songs })))
@@ -67,14 +68,14 @@ test('saving a copy keeps details and takes over favorite, setlist and practice 
   const [song] = await songs()
   await env.call('PUT', `/api/songs/${song!.id}/favorite`, { favorite: true })
   env.ctx.db.exec(`INSERT INTO setlists VALUES (1, 'Set'); INSERT INTO setlist_songs VALUES (1, ${song!.id}, 0)`)
-  const copy = (await (await env.call('POST', `/api/songs/${song!.id}/save`)).json()) as Song
+  const { song: copy } = (await (await env.call('POST', `/api/songs/${song!.id}/save`)).json()) as Added
   expect(copy).toMatchObject({ linked: false, editable: true, favorite: true, tags: ['classical'], license: 'CC0-1.0', path: 'J. S. Bach/Bourrée.atex' })
   expect(env.ctx.db.prepare('SELECT song_id FROM setlist_songs').pluck().all()).toEqual([copy.id])
   expect((await songs()).map(s => s.id)).not.toContain(song!.id)
   expect(await songs()).toHaveLength(2)
   expect((await songs(`?source=${song!.sourceId}`)).map(s => s.id)).toContain(song!.id)
   const again = await env.call('POST', `/api/songs/${song!.id}/save`)
-  expect(((await again.json()) as Song).id).toBe(copy.id)
+  expect(((await again.json()) as Added).song.id).toBe(copy.id)
   await env.call('DELETE', `/api/songs/${copy.id}`)
   expect((await songs()).map(s => s.id)).toContain(song!.id)
   expect(await json<Source[]>('/api/sources')).toHaveLength(3)
@@ -83,7 +84,7 @@ test('saving a copy keeps details and takes over favorite, setlist and practice 
 test('an unreachable site marks its songs, but saved copies keep working', async () => {
   const { env, site, source, songs } = await linked()
   const [first, second] = await songs()
-  const copy = (await (await env.call('POST', `/api/songs/${first!.id}/save`)).json()) as Song
+  const { song: copy } = (await (await env.call('POST', `/api/songs/${first!.id}/save`)).json()) as Added
   site.stop()
   const refreshed = (await (await env.call('POST', `/api/sources/${source.id}/refresh`)).json()) as { source: Source }
   expect(refreshed.source.error).toBeTruthy()
@@ -140,7 +141,7 @@ test('songs from a collection cannot be deleted one by one', async () => {
 test('removing a source keeps saved copies, and built-in sources stay', async () => {
   const { env, source, songs } = await linked()
   const [song] = await songs()
-  const copy = (await (await env.call('POST', `/api/songs/${song!.id}/save`)).json()) as Song
+  const { song: copy } = (await (await env.call('POST', `/api/songs/${song!.id}/save`)).json()) as Added
   expect((await env.call('DELETE', `/api/sources/${source.id}`)).status).toBe(200)
   expect((await songs()).map(s => s.id)).toEqual([copy.id])
   for (const id of [1, 2]) expect((await env.call('DELETE', `/api/sources/${id}`)).status).toBe(400)
@@ -184,4 +185,18 @@ test('a source that failed is tried again the next time, not a day later', async
   site.setIndex(good)
   await env.call('POST', '/api/sources/refresh-stale')
   expect((await songs())[0]?.unavailable).toBeNull()
+})
+
+test('saving a copy of a MusicXML song converts it', async () => {
+  const { env, site, source, songs } = await linked()
+  site.setIndex([{ path: 'ode.musicxml', title: 'Ode', tags: ['classical'], license: 'CC0-1.0' }])
+  await env.call('POST', `/api/sources/${source.id}/refresh`)
+  const [song] = await songs()
+  expect(song!.path).toBe('ode.musicxml')
+  await env.call('PUT', `/api/songs/${song!.id}/favorite`, { favorite: true })
+  const saved = (await (await env.call('POST', `/api/songs/${song!.id}/save`)).json()) as Added
+  expect(saved).toMatchObject({
+    converted: { lost: [] },
+    song: { path: 'Ludwig van Beethoven/Ode to Joy.atex', editable: true, favorite: true, tags: ['classical'], license: 'CC0-1.0' },
+  })
 })

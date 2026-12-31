@@ -1,8 +1,9 @@
+import { gp } from '../server/test/archives.ts'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, odeToJoyXml, openSidebar, songs, test, tex } from './helpers.ts'
+import { expect, odeToJoy, odeToJoyXml, openSidebar, songs, test, tex } from './helpers.ts'
 
-const file = (name: string, content: string) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(content) })
+const file = (name: string, content: string | Uint8Array) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(content) })
 const choose = async (page: import('@playwright/test').Page, item: string) => {
   await page.getByRole('button', { name: 'Add', exact: true }).click()
   await page.getByRole('menuitem', { name: item }).click()
@@ -12,12 +13,45 @@ test('uploads files and names the ones it refused', async ({ page, app }) => {
   await page.goto(app.url)
   const chooser = page.waitForEvent('filechooser')
   await choose(page, 'Upload files')
-  await (await chooser).setFiles([file('a.atex', tex('Greensleeves')), file('b.musicxml', odeToJoyXml), file('song.gp', 'x')])
+  await (await chooser).setFiles([file('a.atex', tex('Greensleeves')), file('b.musicxml', odeToJoyXml), file('song.gp', 'x'), file('notes.pdf', 'x')])
   const dialog = page.getByRole('dialog', { name: 'Some files were not added' })
   await expect(dialog).toContainText('song.gp')
-  await expect(dialog).toContainText('Only .atex and .musicxml files are supported.')
+  await expect(dialog).toContainText('This file could not be read.')
+  await expect(dialog).toContainText('notes.pdf')
+  await expect(dialog).toContainText('This file type is not supported.')
   await dialog.getByRole('button', { name: 'Close' }).click()
   await expect(songs(page)).toHaveCount(2)
+})
+
+async function upload(page: import('@playwright/test').Page, ...files: ReturnType<typeof file>[]) {
+  const chooser = page.waitForEvent('filechooser')
+  await choose(page, 'Upload files')
+  await (await chooser).setFiles(files)
+}
+
+test('a Guitar Pro file is converted and can be edited', async ({ page, app }) => {
+  await page.goto(app.url)
+  await upload(page, file('ode.gp', gp(odeToJoy)))
+  await expect(page.getByRole('status')).toContainText('Added Ode to Joy. Converted to alphaTex. Keep your original file.')
+  await songs(page).first().getByRole('link', { name: 'Ode to Joy' }).click()
+  await page.getByRole('link', { name: 'Edit' }).click()
+  await expect(page).toHaveURL(/\/edit/)
+  await expect(page.locator('.at-surface').first()).toBeVisible()
+})
+
+test('says what a converted file lost', async ({ page, app }) => {
+  await app.add('a.atex', tex('Lossy'))
+  await page.goto(app.url)
+  const [song] = await app.call('GET', '/api/songs')
+  await page.route('**/api/songs', route =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ json: { results: [{ name: 'lossy.gp', song, converted: { lost: ['bends', 'slides'] } }] } })
+      : route.continue(),
+  )
+  await upload(page, file('lossy.gp', 'x'))
+  const dialog = page.getByRole('dialog', { name: 'Some details were lost' })
+  await expect(dialog).toContainText('lossy.gp')
+  await expect(dialog).toContainText('Added without: bends, slides.')
 })
 
 test('files can be dropped on the page', async ({ page, app }) => {

@@ -9,6 +9,7 @@ import { useKeys } from '../keys.ts'
 import { useChange, useFavorite } from '../queries.ts'
 import { IconButton } from '../ui/IconButton.tsx'
 import { useToast } from '../ui/Toast.tsx'
+import { savedMessage } from './converted.ts'
 import { SongMenu } from './SongMenu.tsx'
 import { whyUnavailable, type ListedSong } from './view.ts'
 
@@ -31,7 +32,7 @@ interface RowProps {
 function SongRow({ song, setlistId, onRemoveFromSetlist }: RowProps) {
   const toast = useToast()
   const favorite = useFavorite()
-  const save = useChange(api.saveCopy, copy => toast(`Saved ${copy.title} to your library`))
+  const save = useChange(api.saveCopy, added => toast(savedMessage(added)))
   // Songs of one's own library are the usual case, so only the others say where they are from.
   const from = song.linked ? `${song.sourceName}${song.unavailable ? ', unavailable' : ''}` : song.unavailable ? 'Unavailable' : ''
   const title = (

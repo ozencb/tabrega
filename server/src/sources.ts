@@ -1,10 +1,10 @@
-import type { Song, Source } from '@tabrega/shared/api'
+import type { Added, Source } from '@tabrega/shared/api'
 import { CollectionError, parseCollection, type Collection } from '@tabrega/shared/collection'
 import { MAX_FILE_BYTES, MAX_INDEX_BYTES } from '@tabrega/shared/formats'
 import { searchText } from '@tabrega/shared/search'
 import { HttpError, type Context } from './context.ts'
 import { LIBRARY_ID, LINKED_FILES_ID } from './db.ts'
-import { addFile, readSongFile } from './library.ts'
+import { importFile, readSongFile } from './library.ts'
 import { fileNameOf, resolveLink, songUrl } from './links.ts'
 import { readMetadata } from './metadata.ts'
 import { safeFetch, SafeFetchError } from './safe-fetch.ts'
@@ -198,11 +198,11 @@ function moveBelongings(ctx: Context, from: number, to: number): void {
   })()
 }
 
-const saving = new Map<string, Promise<Song>>()
+const saving = new Map<string, Promise<Added>>()
 
-export function saveCopy(ctx: Context, id: number): Promise<Song> {
+export function saveCopy(ctx: Context, id: number): Promise<Added> {
   const row = getSongRow(ctx, id)
-  if (row.source_id === LIBRARY_ID || !row.url) return Promise.resolve(getSong(ctx, id))
+  if (row.source_id === LIBRARY_ID || !row.url) return Promise.resolve({ song: getSong(ctx, id) })
   const url = row.url
   const running = saving.get(url)
   if (running) return running
@@ -212,17 +212,15 @@ export function saveCopy(ctx: Context, id: number): Promise<Song> {
       .prepare<[number, string], number>('SELECT id FROM songs WHERE source_id = ? AND url = ? AND missing = 0')
       .pluck()
       .get(LIBRARY_ID, url)
-    const copyId =
-      existing ??
-      (
-        await addFile(ctx, {
+    const added: Added = existing
+      ? { song: getSong(ctx, existing) }
+      : await importFile(ctx, {
           name: fileNameOf(url),
           bytes: await readSong(ctx, row),
           extra: { url, title: row.title, artist: row.artist, tags: JSON.parse(row.tags), license: row.license },
         })
-      ).id
-    moveBelongings(ctx, id, copyId)
-    return getSong(ctx, copyId)
+    moveBelongings(ctx, id, added.song.id)
+    return { ...added, song: getSong(ctx, added.song.id) }
   }
   const result = save().finally(() => saving.delete(url))
   saving.set(url, result)
