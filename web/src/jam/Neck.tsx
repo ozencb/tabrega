@@ -1,5 +1,5 @@
 import './jam.css'
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { isLeftHanded, onThemeChange } from '../theme.ts'
 import { FRETS, POSITION_FRETS, type Mark } from './neck.ts'
 
@@ -26,9 +26,19 @@ export interface NeckProps {
   label: 'note' | 'role' | 'none'
   nameOf(note: number): string
   roleOf(note: number): string
+  /** Makes every place a button. Strings count from 1, the highest, and fret 0 is the open string. */
+  tap?: NeckTap
 }
 
-export function Neck({ marks, strings: tuning, position, span = POSITION_FRETS, frets: end = FRETS, open = false, capo = 0, label, nameOf, roleOf }: NeckProps) {
+export interface NeckTap {
+  onTap(string: number, fret: number): void
+  nameOf(string: number, fret: number): string
+  isOn(string: number, fret: number): boolean
+}
+
+const ARROWS: Record<string, [strings: number, frets: number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
+
+export function Neck({ marks, strings: tuning, position, span = POSITION_FRETS, frets: end = FRETS, open = false, capo = 0, label, nameOf, roleOf, tap }: NeckProps) {
   const strings = tuning.length
   const leftHanded = useSyncExternalStore(onThemeChange, isLeftHanded)
   const box = useRef<HTMLDivElement>(null)
@@ -58,10 +68,33 @@ export function Neck({ marks, strings: tuning, position, span = POSITION_FRETS, 
   const frets = Array.from({ length: last - first + 1 }, (_, index) => first + index)
   const shown = marks.filter(({ fret }) => (fret === 0 ? openShown : fret >= first && fret <= last))
   const centre = (TOP - EDGE + bottom) / 2
+  const places = openShown ? [0, ...frets] : frets
+
+  // The neck is one stop for the Tab key, and arrows move on it.
+  const [focused, setFocused] = useState({ string: 1, fret: 0 })
+  const stop = { string: Math.min(focused.string, strings), fret: places.includes(focused.fret) ? focused.fret : places[0]! }
+  const onKeyDown = (event: KeyboardEvent, string: number, fret: number) => {
+    const arrow = ARROWS[event.key]
+    if (!arrow && event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    event.stopPropagation()
+    if (!arrow) {
+      if (!event.repeat) tap?.onTap(string, fret)
+      return
+    }
+    const [down, along] = arrow
+    const place = places[places.indexOf(fret) + (leftHanded ? -along : along)] ?? fret
+    box.current?.querySelector<SVGElement>(`[data-place='${Math.min(Math.max(string + down, 1), strings)}-${place}']`)?.focus()
+  }
+  /** The ends of a place along the string. */
+  const edges = (fret: number) => {
+    const ends = fret === 0 ? [side(0), side(left)] : [wire(fret - 1), wire(fret)]
+    return { x: Math.min(...ends), width: Math.abs(ends[0]! - ends[1]!) }
+  }
 
   return (
     <div ref={box} className={position === null ? 'neck whole' : 'neck'}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Neck">
+      <svg viewBox={`0 0 ${width} ${height}`} role={tap ? 'group' : 'img'} aria-label="Neck">
         <rect className="board" x={boardLeft} y={TOP - EDGE} width={board} height={bottom - TOP + EDGE} />
         {frets
           .filter(fret => INLAYS.includes(fret))
@@ -97,6 +130,26 @@ export function Neck({ marks, strings: tuning, position, span = POSITION_FRETS, 
             </g>
           )
         })}
+        {tap &&
+          tuning.flatMap((_, index) =>
+            places.map(fret => (
+              <rect
+                key={`${index + 1}-${fret}`}
+                className="place"
+                {...edges(fret)}
+                y={stringY(index + 1) - GAP / 2}
+                height={GAP}
+                role="button"
+                data-place={`${index + 1}-${fret}`}
+                aria-label={tap.nameOf(index + 1, fret)}
+                aria-pressed={tap.isOn(index + 1, fret)}
+                tabIndex={stop.string === index + 1 && stop.fret === fret ? 0 : -1}
+                onFocus={() => setFocused({ string: index + 1, fret })}
+                onKeyDown={event => onKeyDown(event, index + 1, fret)}
+                onClick={() => tap.onTap(index + 1, fret)}
+              />
+            )),
+          )}
       </svg>
     </div>
   )

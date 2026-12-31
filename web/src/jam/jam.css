@@ -20,6 +20,11 @@
 .neck [data-kind='bar'] { opacity: 0.55; }
 .neck [data-kind='bar'] .dot { stroke: var(--accent); }
 .neck .capo { fill: var(--muted); }
+.neck .place { fill: transparent; cursor: pointer; }
+.neck .place:focus-visible { outline: none; stroke: var(--accent); stroke-width: 3; }
+@media (hover: hover) {
+  .neck .place:hover { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
+}
 .neck .ring { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 3; }
 
 .jam { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px; background: var(--paper); }
