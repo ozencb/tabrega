@@ -123,8 +123,9 @@ export class PhraseCheck {
     this.notes = notes
   }
 
-  /** After a wrong note, the phrase starts over. */
+  /** After a wrong note, the phrase starts over. After the last one, nothing changes any more. */
   add(note: number): 'more' | 'done' | 'wrong' {
+    if (this.count === this.notes.length) return 'done'
     if (this.count === 0) this.shift = note - this.notes[0]!
     if (this.shift % 12 !== 0 || note !== this.notes[this.count]! + this.shift) {
       this.count = 0

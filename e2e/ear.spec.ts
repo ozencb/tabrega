@@ -123,6 +123,49 @@ test.describe('sound', () => {
     await expect(count(page)).toHaveText('1 of 20')
   })
 
+  test('an answer cuts the question short', async ({ page, app }) => {
+    const listen = await speakers(page)
+    await open(page, app)
+    await button(page, 'Start').click()
+    await loaded(page)
+    await page.waitForTimeout(2800)
+    const right = melody(await listen())
+    const name = INTERVALS[right[1]! - right[0]! - 1]!.name
+    const wrong = name === 'Perfect 4th' ? { steps: 7, name: 'Perfect 5th' } : { steps: 5, name: 'Perfect 4th' }
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(400)
+    await button(page, wrong.name).click()
+    await page.waitForTimeout(5600)
+    const both = await listen()
+    expect(melody({ ...both, samples: both.samples.subarray(-both.sampleRate * 2.9) })).toEqual(right)
+    expect(loudest(both)).toBeLessThan(0.6)
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(400)
+    await button(page, name).click()
+    await page.waitForTimeout(200)
+    await listen()
+    await page.waitForTimeout(500)
+    expect(loudest(await listen())).toBeLessThan(0.02)
+  })
+
+  test('says it is ready after an answer while the sounds load', async ({ page, app }) => {
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    await page.route('**/*score-player*', async route => {
+      await held
+      await route.continue()
+    })
+    await open(page, app)
+    await button(page, 'Play it back').click()
+    await button(page, 'Start').click()
+    await expect(page.locator('.ear').getByText('Loading…')).toBeVisible()
+    const [string, fret] = await page.locator('.neck [data-string]').evaluate(mark => [mark.getAttribute('data-string'), mark.getAttribute('data-fret')].map(Number))
+    await place(page, string!, fret!).click()
+    await expect(status(page)).toContainText('1 of 3')
+    release()
+    await loaded(page)
+  })
+
   test('plays chords', async ({ page, app }) => {
     const listen = await speakers(page)
     await open(page, app)
@@ -440,6 +483,25 @@ test.describe('play it back', () => {
     })
   }
 
+  test('hearing it again starts it over, at no cost', async ({ page, app }) => {
+    const listen = await speakers(page)
+    await beginPhrases(page, app)
+    await page.waitForTimeout(PHRASE_MS)
+    const notes = melody(await listen())
+    await tapNote(page, notes[0]!)
+    await tapNote(page, notes[1]!)
+    await expect(status(page)).toContainText('2 of 3')
+    await expect(page.locator('.neck [data-string]').filter({ hasText: new RegExp(`^${NOTES[notes[1]! % 12]}$`) })).toHaveCount(1)
+    await button(page, 'Play again').click()
+    await expect(status(page)).not.toContainText('of 3')
+    await expect(page.locator('.neck [data-string]').filter({ hasText: new RegExp(`^${NOTES[notes[1]! % 12]}$`) })).toHaveCount(0)
+    for (const note of notes) {
+      await tapNote(page, note)
+      await expect(status(page)).not.toContainText('That is')
+    }
+    await expect(status(page)).toContainText('Right')
+  })
+
   test('shows the phrase in order', async ({ page, app }) => {
     const listen = await speakers(page)
     await beginPhrases(page, app)
@@ -509,7 +571,8 @@ test.describe('play it back', () => {
     await page.keyboard.press('Space')
     await page.waitForTimeout(PHRASE_MS + 700)
     expect(melody(await listen())).toHaveLength(6)
-    await expect(status(page)).not.toContainText(/again|Right|of 3/)
+    // Only the question itself.
+    await expect(status(page)).toHaveText(/^Play it back\. It starts on [A-G][♯♭]?\.$/)
     await expect(count(page)).toHaveText('1 of 20')
   })
 

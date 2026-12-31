@@ -127,6 +127,8 @@ test('checks a phrase in the octave it is begun in', () => {
   expect(play(61)).toEqual(['wrong'])
   expect(play(60, 65, 64)).toEqual(['more', 'wrong', 'wrong'])
   expect(play(60, 65, 48, 52, 50)).toEqual(['more', 'wrong', 'more', 'more', 'done'])
+  // One more note does not undo a phrase that is over.
+  expect(play(60, 64, 62, 63, 60)).toEqual(['more', 'more', 'done', 'done', 'done'])
   const check = new PhraseCheck([60, 64, 62])
   check.add(60)
   check.add(64)

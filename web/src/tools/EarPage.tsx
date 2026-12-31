@@ -89,6 +89,8 @@ export function EarPage() {
   const narrow = useSyncExternalStore(watchWidth, isNarrow)
   const [first, setFirst] = useState(1)
   const check = useRef(new PhraseCheck([]))
+  /** How many notes of the phrase are found. */
+  const [found, setFound] = useState(0)
   const visible = useSyncExternalStore(watchVisible, () => document.visibilityState !== 'hidden')
 
   useEffect(() => {
@@ -123,10 +125,18 @@ export function EarPage() {
   const prepare = (question: EarQuestion) => {
     if (question.kind !== 'phrases') return
     check.current = new PhraseCheck(question.notes)
+    setFound(0)
     const { fret } = placeOf(strings, question.notes[0]!)
     if (fret > 0 && (fret < first || fret >= first + SPAN)) setFirst(Math.min(Math.max(1, fret - 2), LAST_FIRST))
   }
   const play = (question: EarQuestion) => void strum(questionTex(question, strings))
+
+  /** Whoever hears a phrase again plays it from the start. */
+  const again = (question: EarQuestion) => {
+    if (question.kind === 'phrases') setMessage('')
+    prepare(question)
+    play(question)
+  }
 
   const begin = () => {
     const question = make()
@@ -180,6 +190,7 @@ export function EarPage() {
     const { notes } = round.question
     const begun = check.current.count > 0
     const heard = check.current.add(note)
+    setFound(check.current.count)
     if (heard === 'wrong' && !begun) {
       // It was given, and the microphone may have missed it if it came too soon.
       say(`That is ${plainNote(note % 12)}. It starts on ${plainNote(notes[0]! % 12)}.`)
@@ -217,13 +228,13 @@ export function EarPage() {
     Space: () => {
       if (!playing) begin()
       else if (round.state === 'shown') next()
-      else if (asking) play(round.question)
+      else if (asking) again(round.question)
     },
   })
 
   const phrases = exercise === 'phrases'
   const phrase = round?.question.kind === 'phrases' && playing ? round.question.notes : []
-  const marks = (asking ? phrase.slice(0, 1) : phrase).map((note): Mark => ({ ...placeOf(strings, note), note: note % 12, kind: 'heard', coming: false }))
+  const marks = (asking ? phrase.slice(0, Math.max(1, found)) : phrase).map((note): Mark => ({ ...placeOf(strings, note), note: note % 12, kind: 'heard', coming: false }))
   const labels = stringNames(strings).map(name => name.replace(/\d/, '').replace('b', '♭').replace('#', '♯'))
   const tap: NeckTap = {
     onTap: (string, fret) => hear(strings[string - 1]! + fret),
@@ -362,7 +373,7 @@ export function EarPage() {
           )}
           {asking && (
             <>
-              <button type="button" className="button primary" aria-label="Play again" onClick={() => play(round.question)}>
+              <button type="button" className="button primary" aria-label="Play again" onClick={() => again(round.question)}>
                 <Icon name="play" />
                 {loading ? 'Loading…' : 'Play again'} <Key k="Space" />
               </button>

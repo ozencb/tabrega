@@ -77,6 +77,8 @@ export function useStrum() {
     }
     // Another one may have been asked for since.
     const latest = wanted.current
+    // Stopped before there was anything to wait for.
+    if (latest === null && shown.current === null) setLoading(false)
     if (latest === null || latest === shown.current || !player.current) return
     const parsed = parse.current!(latest)
     if ('errors' in parsed) return
