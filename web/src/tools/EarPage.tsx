@@ -2,25 +2,42 @@ import './tools.css'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { pitch, TUNINGS } from '../editor/tunings.ts'
+import { Neck, type NeckTap } from '../jam/Neck.tsx'
+import type { Mark } from '../jam/neck.ts'
 import { useKeys } from '../keys.ts'
+import { useWakeLock } from '../player/wake-lock.ts'
 import { ConfirmDialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
 import { Key } from '../ui/Key.tsx'
 import { usePopups } from '../ui/popups.tsx'
+import { plainNote } from './chords.ts'
 import { readEar, type SavedEar } from './ear-settings.ts'
 import { compareTex, questionTex } from './ear-sound.ts'
-import { answersOf, inWords, LEVELS, makeQuestion, mixUps, weightName, type Direction, type EarQuestion, type EarSettings, type Exercise, type MixUp } from './ear.ts'
+import {
+  answersOf, inWords, LEVELS, makeQuestion, mixUps, PHRASE_FRETS, PhraseCheck, weightName,
+  type Direction, type EarQuestion, type EarSettings, type Exercise, type MixUp,
+} from './ear.ts'
 import { keepFocus, letGo } from './focus.ts'
+import { useMic } from './mic.ts'
+import { useMidi } from './midi.ts'
+import { isNarrow, watchWidth } from './narrow.ts'
+import { MIC_PROBLEMS, MIDI_PROBLEMS } from './problems.ts'
 import { advance, answer, FIRST_WEIGHT, nextWeight, ROUND, showAnswer, startRound, type Round } from './quiz.ts'
+import { stringNames } from './tuning.ts'
+import { useNotes } from './useNotes.ts'
 import { useStrum } from './useStrum.ts'
 
 const KEY = 'tabrega-ear'
 const NEXT_MS = 1000
+const SPAN = 5
+const MOVE = 3
+const LAST_FIRST = PHRASE_FRETS - SPAN + 1
 
 const EXERCISES: { id: Exercise; name: string; asks: string }[] = [
   { id: 'intervals', name: 'Intervals', asks: 'What interval is this?' },
   { id: 'chords', name: 'Chords', asks: 'What chord is this?' },
+  { id: 'phrases', name: 'Play it back', asks: 'Play it back.' },
 ]
 const DIRECTIONS: { id: Direction; name: string }[] = [
   { id: 'up', name: 'Up' },
@@ -48,6 +65,12 @@ function named(name: string): string {
   return words === name ? name : `${words === 'octave' ? 'an' : 'a'} ${words}`
 }
 
+/** Where a note is played: at its lowest fret. */
+function placeOf(strings: number[], note: number): { string: number; fret: number } {
+  const places = strings.map((open, index) => ({ string: index + 1, fret: note - open })).filter(({ fret }) => fret >= 0)
+  return places.reduce((best, place) => (place.fret < best.fret ? place : best))
+}
+
 export function EarPage() {
   const navigate = useNavigate()
   const { openSettings } = usePopups()
@@ -60,7 +83,12 @@ export function EarPage() {
   const [tries, setTries] = useState(0)
   const said = useRef<HTMLDivElement>(null)
   const [forgetting, setForgetting] = useState(false)
-  const { host, loading, strum, stop: silence } = useStrum()
+  const { host, loading, sounding, strum, stop: silence } = useStrum()
+  const { mic, starting, problem, start, stop: stopMic } = useMic()
+  useWakeLock(mic !== null)
+  const narrow = useSyncExternalStore(watchWidth, isNarrow)
+  const [first, setFirst] = useState(1)
+  const check = useRef(new PhraseCheck([]))
   const visible = useSyncExternalStore(watchVisible, () => document.visibilityState !== 'hidden')
 
   useEffect(() => {
@@ -85,7 +113,19 @@ export function EarPage() {
     setSaved({ settings: { ...settings, ...part }, weights })
     end()
   }
+  const setExercise = (exercise: Exercise) => {
+    stopMic()
+    midi.stop()
+    change({ exercise })
+  }
   const make = () => makeQuestion(settings, weights, Math.random)
+  /** Starts a phrase over, and moves to its first note if only a part of the neck fits. */
+  const prepare = (question: EarQuestion) => {
+    if (question.kind !== 'phrases') return
+    check.current = new PhraseCheck(question.notes)
+    const { fret } = placeOf(strings, question.notes[0]!)
+    if (fret > 0 && (fret < first || fret >= first + SPAN)) setFirst(Math.min(Math.max(1, fret - 2), LAST_FIRST))
+  }
   const play = (question: EarQuestion) => void strum(questionTex(question, strings))
 
   const begin = () => {
@@ -93,6 +133,7 @@ export function EarPage() {
     setWrongs([])
     setMessage('')
     setRound(startRound(question, performance.now()))
+    prepare(question)
     play(question)
   }
   const next = () => {
@@ -100,8 +141,9 @@ export function EarPage() {
     const asked = advance(round, make(), performance.now())
     setMessage('')
     setRound(asked)
-    if (asked.state === 'asking') play(asked.question)
-    else silence()
+    if (asked.state !== 'asking') return silence()
+    prepare(asked.question)
+    play(asked.question)
   }
   /** Takes over the round, and learns from a question that is over. */
   const settle = (after: Round<EarQuestion>) => {
@@ -127,10 +169,34 @@ export function EarPage() {
   }
   const reveal = () => {
     if (!round || !asking) return
-    if (round.question.kind !== 'phrases') say(`It is ${named(round.question.answer)}.`)
+    const { question } = round
+    say(`It is ${question.kind === 'phrases' ? question.notes.map(note => plainNote(note % 12)).join(', ') : named(question.answer)}.`)
     settle(showAnswer(round, performance.now()))
     play(round.question)
   }
+
+  const hear = (note: number) => {
+    if (!round || !asking || round.question.kind !== 'phrases') return
+    const { notes } = round.question
+    const begun = check.current.count > 0
+    const heard = check.current.add(note)
+    if (heard === 'wrong' && !begun) {
+      // It was given, and the microphone may have missed it if it came too soon.
+      say(`That is ${plainNote(note % 12)}. It starts on ${plainNote(notes[0]! % 12)}.`)
+      return silence()
+    }
+    if (heard === 'wrong') {
+      say(`That is ${plainNote(note % 12)}. Start again from ${plainNote(notes[0]! % 12)}.`)
+      play(round.question)
+    } else {
+      say(heard === 'done' ? 'Right' : `${check.current.count} of ${notes.length}`)
+      silence()
+    }
+    if (heard !== 'more') settle(answer(round, heard === 'done', performance.now()))
+  }
+  // The microphone would hear the app itself.
+  useNotes(mic, sounding, hear)
+  const midi = useMidi((_, pressed) => hear(pressed))
 
   /** For buttons that go when pressed, which would send the keyboard back to the top of the page. */
   const andGo = (press: () => void) => (event: MouseEvent) => {
@@ -155,6 +221,14 @@ export function EarPage() {
     },
   })
 
+  const phrases = exercise === 'phrases'
+  const phrase = round?.question.kind === 'phrases' && playing ? round.question.notes : []
+  const marks = (asking ? phrase.slice(0, 1) : phrase).map((note): Mark => ({ ...placeOf(strings, note), note: note % 12, kind: 'heard', coming: false }))
+  const labels = stringNames(strings).map(name => name.replace(/\d/, '').replace('b', '♭').replace('#', '♯'))
+  const tap: NeckTap = {
+    onTap: (string, fret) => hear(strings[string - 1]! + fret),
+    nameOf: (string, fret) => `String ${string} (${labels[string - 1]}), ${fret ? `fret ${fret}` : 'open'}`,
+  }
   const result = round?.state === 'done' ? { right: round.results.filter(({ missed }) => !missed).length, lines: mixUps(wrongs) } : null
   return (
     <div className="page">
@@ -168,7 +242,7 @@ export function EarPage() {
       <main className="tools quiz ear" data-playing={playing} onMouseDown={keepFocus}>
         <div className="chord-modes" role="group" aria-label="Exercise">
           {EXERCISES.map(({ id, name }) => (
-            <button key={id} type="button" className="button outline" aria-pressed={id === exercise} onClick={() => id !== exercise && change({ exercise: id })}>
+            <button key={id} type="button" className="button outline" aria-pressed={id === exercise} onClick={() => id !== exercise && setExercise(id)}>
               {name}
             </button>
           ))}
@@ -206,6 +280,22 @@ export function EarPage() {
               </select>
             </label>
           )}
+          {phrases && (
+            <label className="field">
+              <span>Tuning</span>
+              <select
+                value={settings.tuning}
+                onChange={event => {
+                  change({ tuning: event.target.value })
+                  letGo(event.target)
+                }}
+              >
+                {TUNINGS.map(([name]) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <div className="quiz-question">
           <div ref={said} role="status" tabIndex={-1}>
@@ -224,12 +314,15 @@ export function EarPage() {
               </>
             ) : round ? (
               <>
-                <h2>{EXERCISES.find(({ id }) => id === exercise)!.asks}</h2>
+                <h2>
+                  {EXERCISES.find(({ id }) => id === exercise)!.asks}
+                  {phrases && ` It starts on ${plainNote(phrase[0]! % 12)}.`}
+                </h2>
                 {/* A new element each time, or screen readers would not say the same thing twice. */}
                 <p key={tries}>{message}</p>
               </>
             ) : (
-              <p className="muted">{ROUND} sounds to recognize. The ones you miss come up more often.</p>
+              <p className="muted">{phrases ? `${ROUND} phrases to play back, in any octave.` : `${ROUND} sounds to recognize. The ones you miss come up more often.`}</p>
             )}
           </div>
           {playing && (
@@ -238,7 +331,21 @@ export function EarPage() {
             </p>
           )}
         </div>
-        {playing && (
+        {phrases && (
+          <Neck
+            marks={marks}
+            strings={strings}
+            position={narrow ? first : null}
+            span={SPAN}
+            frets={PHRASE_FRETS}
+            open
+            label="note"
+            nameOf={note => (asking ? plainNote(note) : `${phrase.findIndex(other => other % 12 === note) + 1}`)}
+            roleOf={() => ''}
+            {...(playing ? { tap } : {})}
+          />
+        )}
+        {playing && !phrases && (
           <div className="ear-answers" role="group" aria-label="Answers">
             {answersOf(settings).map(name => (
               <button key={name} type="button" className="button outline" onClick={() => choose(name)}>
@@ -269,7 +376,27 @@ export function EarPage() {
               Next <Key k="Space" />
             </button>
           )}
-          {!playing && (
+          {phrases && (
+            <>
+              {narrow && (
+                <>
+                  <button type="button" className="button outline" disabled={first === 1} onClick={() => setFirst(Math.max(1, first - MOVE))}>
+                    Lower frets
+                  </button>
+                  <button type="button" className="button outline" disabled={first === LAST_FIRST} onClick={() => setFirst(Math.min(LAST_FIRST, first + MOVE))}>
+                    Higher frets
+                  </button>
+                </>
+              )}
+              <button type="button" className="button outline" disabled={starting} onClick={mic ? stopMic : () => void start()}>
+                {mic ? 'Stop microphone' : 'Use microphone'}
+              </button>
+              <button type="button" className="button outline" disabled={midi.starting} onClick={midi.on ? midi.stop : () => void midi.start()}>
+                {midi.on ? 'Stop MIDI' : 'Use MIDI keyboard'}
+              </button>
+            </>
+          )}
+          {!playing && !phrases && (
             <button type="button" className="button outline" disabled={!Object.keys(weights).length} onClick={() => setForgetting(true)}>
               Forget progress
             </button>
@@ -278,6 +405,18 @@ export function EarPage() {
             <button type="button" className="button outline quiz-change" onClick={andGo(end)}>
               Change settings
             </button>
+          )}
+          {mic && <p className="muted">{sounding ? 'Wait for the phrase to end.' : 'Listening. Mute strings that still ring.'}</p>}
+          {midi.on && <p className="muted">{midi.keyboards.length ? `Listening to ${midi.keyboards.join(', ')}` : 'No keyboard connected. Plug one in.'}</p>}
+          {phrases && problem && (
+            <div className="problem" role="alert">
+              {MIC_PROBLEMS[problem]}
+            </div>
+          )}
+          {phrases && midi.problem && (
+            <div className="problem" role="alert">
+              {MIDI_PROBLEMS[midi.problem]}
+            </div>
           )}
         </div>
       </main>

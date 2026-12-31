@@ -13,8 +13,9 @@ import { ChordBox } from './ChordBox.tsx'
 import { readChords, type ChordSettings } from './chord-settings.ts'
 import { CHORD_TYPES, chordOf, nameChord, noteIn, overBass, plainNote, rootOf, spelled, type ChordType, type NamedChord } from './chords.ts'
 import { keepFocus, letGo } from './focus.ts'
-import { useMidi, type MidiProblem } from './midi.ts'
+import { useMidi } from './midi.ts'
 import { isNarrow, watchWidth } from './narrow.ts'
+import { MIDI_PROBLEMS } from './problems.ts'
 import { findShapes, hasBass, shapeNotes, shapeText, type Shape } from './shapes.ts'
 import { strumTex } from './strum.ts'
 import { stringNames } from './tuning.ts'
@@ -25,12 +26,6 @@ const SPAN = 5
 const LAST_FIRST = 11
 const MOVE = 3
 const MOST_OTHER_NAMES = 3
-
-const PROBLEMS: Record<MidiProblem, string> = {
-  insecure: 'Browsers allow MIDI only over HTTPS. You can still tap the neck.',
-  unsupported: 'This browser has no MIDI. Safari does not offer it. You can still tap the neck.',
-  denied: "MIDI is blocked. Allow it for this site in your browser's settings, then try again.",
-}
 
 function savedSettings(): ChordSettings {
   try {
@@ -252,7 +247,7 @@ export function ChordPage() {
             {midi.on && <p className="muted">{midi.keyboards.length ? `Listening to ${midi.keyboards.join(', ')}` : 'No keyboard connected. Plug one in.'}</p>}
             {midi.problem && (
               <div className="problem" role="alert">
-                {PROBLEMS[midi.problem]}
+                {MIDI_PROBLEMS[midi.problem]}
               </div>
             )}
           </div>

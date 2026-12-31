@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { pitch, TUNINGS } from '../src/editor/tunings.ts'
 import { CHORD_TYPES } from '../src/tools/chords.ts'
 import { DEFAULT_EAR } from '../src/tools/ear-settings.ts'
-import { answersOf, chordNotes, INTERVALS, LEVELS, makeQuestion, mixUps, weightName, type EarQuestion, type EarSettings, type Exercise } from '../src/tools/ear.ts'
+import { answersOf, chordNotes, INTERVALS, LEVELS, makeQuestion, mixUps, PhraseCheck, weightName, type EarQuestion, type EarSettings, type Exercise } from '../src/tools/ear.ts'
 import { seeded } from './seeded.ts'
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
@@ -113,4 +113,24 @@ test('sums up what was mixed up, the most frequent first', () => {
   expect(mixUps(wrong)).toEqual(['Minor 3rd, taken for major 3rd: 3 times', 'm7, taken for minor (m): 2 times', 'Octave, taken for perfect 5th: once'])
   expect(mixUps([])).toEqual([])
   expect(mixUps(INTERVALS.map(({ name }) => ({ asked: 'Tritone', taken: name })))).toHaveLength(5)
+})
+
+test('checks a phrase in the octave it is begun in', () => {
+  const play = (...notes: number[]) => {
+    const check = new PhraseCheck([60, 64, 62])
+    return notes.map(note => check.add(note))
+  }
+  expect(play(60, 64, 62)).toEqual(['more', 'more', 'done'])
+  expect(play(48, 52, 50)).toEqual(['more', 'more', 'done'])
+  expect(play(84, 88, 86)).toEqual(['more', 'more', 'done'])
+  expect(play(60, 52)).toEqual(['more', 'wrong'])
+  expect(play(61)).toEqual(['wrong'])
+  expect(play(60, 65, 64)).toEqual(['more', 'wrong', 'wrong'])
+  expect(play(60, 65, 48, 52, 50)).toEqual(['more', 'wrong', 'more', 'more', 'done'])
+  const check = new PhraseCheck([60, 64, 62])
+  check.add(60)
+  check.add(64)
+  expect(check.count).toBe(2)
+  check.add(60)
+  expect(check.count).toBe(0)
 })

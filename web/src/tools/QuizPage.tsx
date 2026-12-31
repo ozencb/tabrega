@@ -13,9 +13,10 @@ import { useWakeLock } from '../player/wake-lock.ts'
 import { usePopups } from '../ui/popups.tsx'
 import { plainNote, ROOTS } from './chords.ts'
 import { keepFocus, letGo } from './focus.ts'
-import { useMic, type MicProblem } from './mic.ts'
+import { useMic } from './mic.ts'
 import { useMidi, type MidiProblem } from './midi.ts'
 import { isNarrow, watchWidth } from './narrow.ts'
+import { MIC_PROBLEMS } from './problems.ts'
 import { readQuiz, type SavedQuiz } from './quiz-settings.ts'
 import {
   advance, answer, FIRST_WEIGHT, nextWeight, pause, pickQuestion, questionsFor, RANGES, rangeOf, resume, ROUND, showAnswer, startRound, summary, weightKey,
@@ -29,13 +30,7 @@ const SPAN = 5
 const MOVE = 3
 const NEXT_MS = 700
 
-const MIC_PROBLEMS: Record<MicProblem, string> = {
-  insecure: 'Browsers allow the microphone only over HTTPS. You can still tap the neck.',
-  denied: "The microphone is blocked. Allow it for this site in your browser's settings, then try again.",
-  missing: 'No microphone could be opened. Check that one is connected and not in use.',
-  lost: 'The microphone was disconnected.',
-}
-const MIDI_PROBLEMS: Record<MidiProblem, string> = {
+const BUTTON_PROBLEMS: Record<MidiProblem, string> = {
   insecure: 'Browsers allow MIDI only over HTTPS. You can still use the buttons.',
   unsupported: 'This browser has no MIDI. Safari does not offer it. You can still use the buttons.',
   denied: "MIDI is blocked. Allow it for this site in your browser's settings, then try again.",
@@ -394,7 +389,7 @@ export function QuizPage() {
           )}
           {naming && midi.problem && (
             <div className="problem" role="alert">
-              {MIDI_PROBLEMS[midi.problem]}
+              {BUTTON_PROBLEMS[midi.problem]}
             </div>
           )}
         </div>

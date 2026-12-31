@@ -46,7 +46,7 @@ const LOWEST = 40
 const HIGHEST = 64
 const STANDARD = TUNINGS[0]![1].map(pitch)
 /** Phrases stay below this fret, where every tuning has every note. */
-const PHRASE_FRETS = 12
+export const PHRASE_FRETS = 12
 
 /** The notes of the first shape that has all of them, with the root lowest. */
 export function chordNotes(root: number, type: ChordType): number[] {
@@ -110,4 +110,27 @@ export function mixUps(wrong: MixUp[]): string[] {
     .sort((a, b) => b[1] - a[1])
     .slice(0, MOST_MIX_UPS)
     .map(([line, count]) => `${line}: ${count === 1 ? 'once' : `${count} times`}`)
+}
+
+/** Compares played notes with a phrase, one by one. The first one sets the octave. */
+export class PhraseCheck {
+  private readonly notes: number[]
+  private shift = 0
+  /** How many notes were right so far. */
+  count = 0
+
+  constructor(notes: number[]) {
+    this.notes = notes
+  }
+
+  /** After a wrong note, the phrase starts over. */
+  add(note: number): 'more' | 'done' | 'wrong' {
+    if (this.count === 0) this.shift = note - this.notes[0]!
+    if (this.shift % 12 !== 0 || note !== this.notes[this.count]! + this.shift) {
+      this.count = 0
+      return 'wrong'
+    }
+    this.count++
+    return this.count === this.notes.length ? 'done' : 'more'
+  }
 }
