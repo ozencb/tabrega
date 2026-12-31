@@ -36,7 +36,7 @@ test('shows the notes at the cursor on the neck of the track', async ({ page, ap
   const sheet = (await page.locator('.score-sheet').boundingBox())!
   expect(sheet.height).toBeGreaterThan(280)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
-  for (const button of await page.getByRole('toolbar', { name: 'Playback' }).locator('.controls button').all()) {
+  for (const button of await page.getByRole('toolbar', { name: 'Playback' }).locator('.controls button:visible').all()) {
     await expect(button).toBeInViewport({ ratio: 1 })
   }
 

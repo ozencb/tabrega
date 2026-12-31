@@ -5,6 +5,7 @@ const PATHS = {
   trainer: 'M3 20h5v-5h5v-5h5V4h3',
   click: 'M8 3h8l4 18H4zM12 16l6-10M6 16h12',
   tracks: 'M5 4v16M12 4v16M19 4v16M3 9h4M10 15h4M17 8h4',
+  tuner: 'M8 3v7a4 4 0 008 0V3M12 14v7',
   neck: 'M3 6h18v12H3zM9 6v12M15 6v12M3 12h18',
   speed: 'M4 18a9 9 0 1116 0M12 14l5-5',
   heart: 'M12 20S4 15 4 9a4 4 0 018-1 4 4 0 018 1c0 6-8 11-8 11z',

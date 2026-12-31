@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, openSidebar, test } from './helpers.ts'
+import { expect, openSidebar, test, type TestApp } from './helpers.ts'
 
 const RATE = 48000
 
@@ -152,4 +152,94 @@ test('lets go of the microphone when the page is hidden', async ({ page, app }) 
   })
   await expect.poll(() => tracks(page)).toEqual(['ended'])
   await expect(button(page, 'Use microphone')).toBeVisible()
+})
+
+const panel = (page: Page) => page.getByRole('region', { name: 'Tuner' })
+const playback = (page: Page) => page.getByRole('toolbar', { name: 'Playback' })
+
+async function openSong(page: Page, app: TestApp, text: string) {
+  await app.add('a.atex', `\\title "A"\n\\tempo 120\n${text}`)
+  const [{ id }] = await app.call('GET', '/api/songs')
+  await page.goto(`${app.url}/songs/${id}`)
+  await expect(button(page, 'Play')).toBeEnabled({ timeout: 10_000 })
+}
+
+test('tunes to the open song, without its capo', async ({ page, app }) => {
+  await openSong(page, app, '\\tuning (E4 B3 G3 D3 A2 D2)\n\\capo 2\n0.6.1 |')
+  await page.keyboard.press('u')
+  await expect(panel(page).getByText('Drop D', { exact: true })).toBeVisible()
+  await expect(strings(page)).toHaveText(['D2', 'A2', 'D3', 'G3', 'B3', 'E4'])
+  await expect(panel(page).getByText('Tune before putting the capo on fret 2.')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toHaveCount(0)
+  await expect(playback(page)).toBeVisible()
+})
+
+test('tunes to a tuning of its own', async ({ page, app }) => {
+  await openSong(page, app, '\\tuning (D4 A3 F3 C3 G2 C2)\n0.6.1 |')
+  await page.keyboard.press('u')
+  await expect(panel(page).getByText('Custom tuning', { exact: true })).toBeVisible()
+  await expect(strings(page).first()).toHaveText('C2')
+})
+
+test('offers standard tuning for a song without strings', async ({ page, app }) => {
+  await openSong(page, app, '\\track "Piano"\n\\staff {score}\n\\tuning piano\n\\instrument piano\nc4.1 |')
+  await page.keyboard.press('u')
+  await expect(panel(page).getByText('Standard', { exact: true })).toBeVisible()
+})
+
+test('opens from the menu, and from the bar where there is room', async ({ page, app, isPhone }) => {
+  await openSong(page, app, '0.6.1 |')
+  await button(page, 'Options for A').click()
+  await page.getByRole('menuitem', { name: 'Tuner' }).click()
+  await expect(panel(page)).toBeVisible()
+  await page.keyboard.press('Escape')
+  const inBar = playback(page).getByRole('button', { name: 'Tuner' })
+  if (isPhone) await expect(inBar).toBeHidden()
+  else {
+    await inBar.click()
+    await expect(panel(page)).toBeVisible()
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
+  for (const control of await playback(page).locator('.controls button:visible').all()) await expect(control).toBeInViewport({ ratio: 1 })
+})
+
+test('pauses the song, and gives way when it plays again', async ({ page, app }) => {
+  await openSong(page, app, '0.6.1 | '.repeat(20))
+  await button(page, 'Play').click()
+  await expect(button(page, 'Pause')).toBeVisible()
+  await page.keyboard.press('u')
+  await expect(button(page, 'Play')).toBeVisible()
+  await button(page, 'Use microphone').click()
+  await expect(button(page, 'Stop microphone')).toBeVisible()
+  await button(page, 'A2').click()
+  await page.keyboard.press('Space')
+  await expect(button(page, 'Pause')).toBeVisible()
+  await expect(panel(page)).toHaveCount(0)
+  await expect.poll(() => tracks(page)).toEqual(['ended'])
+})
+
+test('follows the track that is shown', async ({ page, app }) => {
+  await openSong(page, app, '\\track "Guitar"\n\\tuning (E4 B3 G3 D3 A2 E2)\n0.6.1 |\n\\track "Bass"\n\\tuning (G2 D2 A1 E1)\n0.4.1 |')
+  await page.keyboard.press('u')
+  await button(page, 'A2').click()
+  await expect(button(page, 'A2')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('v')
+  await button(page, 'Bass').click()
+  await button(page, 'Guitar').click()
+  await page.keyboard.press('u')
+  await expect(strings(page)).toHaveText(['E1', 'A1', 'D2', 'G2'])
+  await expect(page.locator('.tuner-strings [aria-pressed=true]')).toHaveCount(0)
+})
+
+test('leaves the other controls their room in a narrow window', async ({ page, app, isPhone }) => {
+  test.skip(isPhone)
+  await openSong(page, app, '0.6.1 |')
+  for (const width of [768, 820, 860]) {
+    await page.setViewportSize({ width, height: 800 })
+    const squeezed = await playback(page)
+      .locator('.controls .button')
+      .evaluateAll(buttons => buttons.filter(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth + 1).map(({ ariaLabel }) => ariaLabel))
+    expect(squeezed, `at ${width} px`).toEqual([])
+  }
 })

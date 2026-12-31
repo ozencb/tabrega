@@ -2,7 +2,7 @@ import './player.css'
 import type { model } from '@coderline/alphatab'
 import { useQuery } from '@tanstack/react-query'
 import type { PlayerState, Song } from '@tabrega/shared/api'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
 import { isDemo } from '../demo.ts'
@@ -11,6 +11,8 @@ import { savedMessage } from '../library/converted.ts'
 import { SongMenu } from '../library/SongMenu.tsx'
 import { useKeys, type KeyMap } from '../keys.ts'
 import { useChange, useFavorite, useSetlists, useSongs } from '../queries.ts'
+import { pitch, TUNINGS } from '../editor/tunings.ts'
+import { tuningName } from '../tools/tuning.ts'
 import { ConfirmDialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
@@ -30,6 +32,8 @@ import { DEFAULT_TRAINER, finishPass, passSpeeds, startTrainer, type TrainerRun 
 import { TrainerPanel, type TrainerOptions } from './TrainerPanel.tsx'
 import { fitState, usePlayerState } from './usePlayerState.ts'
 import { useWakeLock } from './wake-lock.ts'
+
+const Tuner = lazy(async () => ({ default: (await import('../tools/Tuner.tsx')).Tuner }))
 
 export function PlayerPage() {
   const id = Number(useParams().id)
@@ -51,13 +55,14 @@ export function PlayerPage() {
   const autoStart = useNavigationType() !== 'POP' && running
   const back = () => void navigate(setlist ? `/?setlist=${setlist}` : '/')
   const player = useRef<ScorePlayer | null>(null)
+  const openTuner = useRef<(() => void) | null>(null)
   // With a player shown, Escape is its to handle, as it may have a panel to close first.
   const playable = !problem && parsed && !('errors' in parsed) && details.data
   useKeys(playable ? {} : { Escape: back })
 
   return (
     <div className="page">
-      <PlayerHeader song={song} isJam={isJam} onPrint={playable ? () => player.current?.print() : undefined} />
+      <PlayerHeader song={song} isJam={isJam} onPrint={playable ? () => player.current?.print() : undefined} onTuner={playable ? () => openTuner.current?.() : undefined} />
       {problem ? (
         <main className="notice">
           <h2>This song could not be opened</h2>
@@ -69,7 +74,7 @@ export function PlayerPage() {
       ) : parsed && 'errors' in parsed ? (
         <Mistakes errors={parsed.errors} />
       ) : parsed && details.data ? (
-        <Player playerRef={player} key={`${id}-${params.get('at')}-${file.dataUpdatedAt}`} running={running} autoStart={autoStart} onFinished={next} onBack={back} song={details.data.song} saved={details.data.state} score={parsed.score} />
+        <Player playerRef={player} tunerRef={openTuner} key={`${id}-${params.get('at')}-${file.dataUpdatedAt}`} running={running} autoStart={autoStart} onFinished={next} onBack={back} song={details.data.song} saved={details.data.state} score={parsed.score} />
       ) : (
         <main className="score-sheet" aria-busy="true" />
       )}
@@ -77,7 +82,9 @@ export function PlayerPage() {
   )
 }
 
-const PANEL_NAMES: Record<Panel, string> = { speed: 'Speed', trainer: 'Speed trainer', tracks: 'Tracks' }
+const PANEL_NAMES: Record<Panel, string> = { speed: 'Speed', trainer: 'Speed trainer', tuner: 'Tuner', tracks: 'Tracks' }
+/** For a song without strings. */
+const STANDARD_TUNING = TUNINGS[0]![1].map(pitch)
 
 function Mistakes({ errors }: { errors: TextError[] }) {
   return (
@@ -161,7 +168,7 @@ function EditButton({ song, query }: { song: Song; query: string }) {
   )
 }
 
-function PlayerHeader({ song, isJam, onPrint }: { song: Song | undefined; isJam: boolean; onPrint: (() => void) | undefined }) {
+function PlayerHeader({ song, isJam, onPrint, onTuner }: { song: Song | undefined; isJam: boolean; onPrint: (() => void) | undefined; onTuner: (() => void) | undefined }) {
   const navigate = useNavigate()
   const toast = useToast()
   const favorite = useFavorite()
@@ -211,7 +218,7 @@ function PlayerHeader({ song, isJam, onPrint }: { song: Song | undefined; isJam:
             onClick={() => favorite.mutate(song)}
           />
           <IconButton icon="settings" label="Settings" onClick={openSettings} />
-          <SongMenu key={`menu-${song.id}`} song={song} onPrint={onPrint} onDeleted={() => void navigate(`/${query}`)} />
+          <SongMenu key={`menu-${song.id}`} song={song} onPrint={onPrint} onTuner={onTuner} onDeleted={() => void navigate(`/${query}`)} />
         </>
       )}
     </header>
@@ -230,9 +237,11 @@ interface PlayerProps {
   onBack(): void
   /** For the header, which is outside, to reach the player. */
   playerRef: RefObject<ScorePlayer | null>
+  /** Opens the tuner, also for the header. */
+  tunerRef: RefObject<(() => void) | null>
 }
 
-function Player({ song, saved, score, running, autoStart, onFinished, onBack, playerRef }: PlayerProps) {
+function Player({ song, saved, score, running, autoStart, onFinished, onBack, playerRef, tunerRef }: PlayerProps) {
   const toast = useToast()
   const scroller = useRef<HTMLElement>(null)
   const host = useRef<HTMLDivElement>(null)
@@ -268,7 +277,11 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
   useEffect(() => {
     const next = new ScorePlayer(host.current!, scroller.current!)
     next.on('ready', () => setReady(true))
-    next.on('playing', setPlaying)
+    next.on('playing', now => {
+      setPlaying(now)
+      // The microphone would hear the song.
+      if (now) setPanel(open => (open === 'tuner' ? null : open))
+    })
     next.on('bar', setCurrentBar)
     next.on('loop', changeLoop)
     next.on('passFinished', onPassFinished)
@@ -338,6 +351,19 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
 
   const speed = run?.speed ?? state.speed
   const togglePanel = (next: Panel) => setPanel(current => (current === next ? null : next))
+  const openTuner = () => {
+    player?.pause()
+    setPanel('tuner')
+  }
+  const toggleTuner = () => (panel === 'tuner' ? setPanel(null) : openTuner())
+  useEffect(() => {
+    tunerRef.current = openTuner
+    return () => {
+      tunerRef.current = null
+    }
+  })
+  const strung = neckStaff(score, state.shownTracks)
+  const strings = strung?.tuning ?? STANDARD_TUNING
   const lastBar = score.masterBars.length - 1
   const loopFrom = (ends: (bar: number) => BarRange) => {
     if (player) changeLoop(ends(player.currentBar))
@@ -353,6 +379,7 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
     '+': () => changeSpeed(stepSpeed(speed, 1)),
     t: () => togglePanel('trainer'),
     m: () => change({ click: !state.click }),
+    u: toggleTuner,
     v: () => togglePanel('tracks'),
     n: toggleNeck,
   }
@@ -369,7 +396,7 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
       <main className="score-sheet" ref={scroller}>
         <div className="score" ref={host} aria-label={`Score of ${song.title}`} role="img" />
       </main>
-      {neckOpen && <PlayerNeck player={player} strung={neckStaff(score, state.shownTracks) !== undefined} />}
+      {neckOpen && <PlayerNeck player={player} strung={strung !== undefined} />}
       <div className="panel-anchor">
         {panel && (
           <section className="panel" aria-label={PANEL_NAMES[panel]}>
@@ -384,6 +411,15 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
                 onStop={() => stopTraining(state.speed)}
               />
             )}
+            {panel === 'tuner' && (
+              <>
+                <h2>Tuner</h2>
+                <p>{tuningName(strings)}</p>
+                <Suspense>
+                  <Tuner key={strings.join()} strings={strings} capo={strung?.capo ?? 0} />
+                </Suspense>
+              </>
+            )}
             {panel === 'tracks' && <TracksPanel names={score.tracks.map(track => track.name)} state={state} onChange={change} />}
           </section>
         )}
@@ -396,7 +432,7 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
         playing={playing}
         panel={panel}
         onPlay={() => player?.playPause()}
-        onPanel={togglePanel}
+        onPanel={next => (next === 'tuner' ? toggleTuner() : togglePanel(next))}
         onLoop={toggleLoop}
         onClick={() => change({ click: !state.click })}
         neck={neckOpen}

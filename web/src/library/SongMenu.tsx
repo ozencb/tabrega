@@ -23,9 +23,11 @@ interface Props {
   onDeleted?: () => void
   /** Given where the score is shown. */
   onPrint?: (() => void) | undefined
+  /** Given in the player. */
+  onTuner?: (() => void) | undefined
 }
 
-export function SongMenu({ song, onRemoveFromSetlist, onDeleted, onPrint }: Props) {
+export function SongMenu({ song, onRemoveFromSetlist, onDeleted, onPrint, onTuner }: Props) {
   const toast = useToast()
   const navigate = useNavigate()
   const [dialog, setDialog] = useState<'setlist' | 'transpose' | 'delete' | null>(null)
@@ -43,6 +45,7 @@ export function SongMenu({ song, onRemoveFromSetlist, onDeleted, onPrint }: Prop
 
   const items: MenuItem[] = [{ label: 'Add to setlist', onSelect: () => setDialog('setlist') }]
   if (onRemoveFromSetlist) items.push({ label: 'Remove from setlist', onSelect: onRemoveFromSetlist })
+  if (onTuner) items.push({ label: 'Tuner', onSelect: onTuner })
   if (onPrint) items.push({ label: 'Print', onSelect: onPrint })
   if (!isDemo && !song.unavailable && songExtension(song.path) === '.atex') items.push({ label: 'Transpose or retune', onSelect: () => setDialog('transpose') })
   if (!song.unavailable) {

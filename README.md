@@ -25,6 +25,7 @@ On a phone:
 - **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track. A neck view shows where the notes you hear are fretted, and the rest of the bar if you turn that on in Settings
 - **Transpose and retune:** move a song to another key, tuning or capo position. Tabrega finds new frets and saves the result as a new song
 - **Speed trainer:** repeats a passage and speeds up as you go
+- **Tuner:** tune by microphone or by ear. Opened from a song, it uses that song's tuning
 - **Jam:** improvise over blues, rock, metal and jazz backing tracks, or build your own. A large neck shows the scale, the current chord and where the next one is close
 - **Library:** import Guitar Pro and MusicXML files, paste text tabs, or upload alphaTex, and keep your songs as plain files on your own server, with search, favorites and setlists
 - **Linked collections:** paste a link to a song or a collection hosted elsewhere, then play it or save a copy
@@ -81,7 +82,7 @@ Pass these to `podman run` with `-e NAME=value`, or set them as environment vari
 
 **There are no user accounts.** Anyone who can reach Tabrega can change and delete its songs, so by default only your own computer can connect. To use it from other devices, put it behind a proxy that requires a login, or on a private network such as a VPN.
 
-Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter. They also let the screen turn off while you play, and may not offer to install Tabrega.
+Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter. They also block the microphone, which the tuner uses, let the screen turn off while you play, and may not offer to install Tabrega.
 
 ### Host a demo
 

@@ -67,6 +67,7 @@ export const SHORTCUTS: { where: 'Anywhere' | 'Library' | 'Player' | 'Jam'; keys
   { where: 'Player', keys: '− +', does: 'Slower or faster' },
   { where: 'Player', keys: 'T', does: 'Speed trainer' },
   { where: 'Player', keys: 'M', does: 'Metronome' },
+  { where: 'Player', keys: 'U', does: 'Tuner' },
   { where: 'Player', keys: 'V', does: 'Tracks' },
   { where: 'Player', keys: 'N', does: 'Neck' },
   { where: 'Player', keys: 'Esc', does: 'Back to the library' },

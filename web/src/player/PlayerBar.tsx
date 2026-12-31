@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Icon, type IconName } from '../ui/Icon.tsx'
 import { Key } from '../ui/Key.tsx'
 
-export type Panel = 'speed' | 'trainer' | 'tracks'
+export type Panel = 'speed' | 'trainer' | 'tuner' | 'tracks'
 
 interface Props {
   state: PlayerState
@@ -87,6 +87,7 @@ export function PlayerBar({ state, speed, training, ready, playing, panel, onPla
         {button('trainer', 'Trainer', 'Trainer', 'T', { 'aria-expanded': panel === 'trainer', className: training ? 'button training' : 'button' }, () => onPanel('trainer'))}
         {metronome}
         {button('neck', 'Neck', 'Neck', 'N', { 'aria-pressed': neck }, () => onNeck?.())}
+        {button('tuner', 'Tuner', 'Tuner', 'U', { 'aria-expanded': panel === 'tuner', className: 'button tuner-toggle' }, () => onPanel('tuner'))}
         {button('tracks', 'Tracks', 'Tracks', 'V', { 'aria-expanded': panel === 'tracks' }, () => onPanel('tracks'))}
       </div>
     </div>

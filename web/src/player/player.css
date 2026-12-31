@@ -55,6 +55,10 @@
 .mistakes { max-width: 640px; margin: 40px auto; }
 .mistakes h2 { margin-bottom: 12px; font: 600 20px/1.3 var(--serif); }
 
+/* Where the bar has no room for it, the tuner is only in the song's menu. Hints for keys take more room. */
+@media (max-width: 699px), (max-width: 839px) and (hover: hover) {
+  .player-bar .tuner-toggle { display: none; }
+}
 @media (max-width: 699px) {
   .score-sheet { padding: 8px 8px 28px; }
   .player-bar { padding: 8px 6px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
