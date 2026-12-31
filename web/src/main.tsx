@@ -45,6 +45,8 @@ const router = createBrowserRouter([
   { path: '/jam/new', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./jam/JamPage.tsx')).BlankJam }) },
   { path: '/jam/tracks/:slug', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./jam/JamPage.tsx')).BuiltInJam }) },
   { path: '/jam/songs/:id', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./jam/JamPage.tsx')).SavedJam }) },
+  { path: '/tools', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./tools/ToolsPage.tsx')).ToolsPage }) },
+  { path: '/tools/tuner', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./tools/TunerPage.tsx')).TunerPage }) },
   { path: '*', element: <NotFound /> },
 ])
 

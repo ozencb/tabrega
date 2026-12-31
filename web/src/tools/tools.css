@@ -1,0 +1,24 @@
+.tools { flex: 1; overflow: auto; width: 100%; max-width: 560px; margin: 0 auto; padding: 20px 16px; }
+.tools li a { display: block; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); }
+.tools li a:hover { background: var(--soft); }
+.tools li small { display: block; }
+.tools select { height: 40px; padding: 0 8px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); font: inherit; }
+
+.tuner { display: flex; flex-direction: column; gap: 16px; }
+.tuner-strings { display: flex; flex-wrap: wrap; gap: 6px; }
+.tuner-strings .button { flex: 1; min-width: 44px; height: 46px; padding: 0 4px; font-weight: 600; }
+.tuner-strings .heard { border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+.tuner-strings [aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.tuner-reading.faint { opacity: 0.5; }
+.tuner-reading .verdict { min-height: 34px; margin: 0 0 12px; color: var(--ink); text-align: center; font: 700 26px/1.3 var(--serif); }
+.meter { position: relative; height: 34px; border-bottom: 2px solid var(--line); }
+.meter::before { content: ''; position: absolute; left: 45%; width: 10%; height: 100%; background: var(--soft); border-inline: 1px solid var(--muted); }
+.meter i { position: absolute; top: 0; width: 4px; height: 100%; margin-left: -2px; border-radius: 2px; background: var(--ink); transition: left 80ms linear; }
+[data-verdict='In tune'] .meter i { background: var(--accent); }
+.meter-ends { display: flex; justify-content: space-between; margin-top: 4px; min-height: 21px; color: var(--muted); font-size: 14px; }
+.tuner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tuner-actions .button { flex: 1; }
+.tuner .problem { margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .meter i { transition: none; }
+}
