@@ -66,6 +66,7 @@ export function AddMenu() {
         hotkey="n"
         items={[
           { label: 'Upload files', detail: 'Guitar Pro, MusicXML or alphaTex', onSelect: () => picker.current?.click() },
+          { label: 'Paste a text tab', detail: 'Rhythm is guessed from spacing', onSelect: () => void navigate('/paste') },
           { label: 'Link a collection or file', detail: 'Play songs kept somewhere else', onSelect: () => setDialog('link') },
           { label: 'New blank song', detail: 'Write it as text', onSelect: () => setDialog('new') },
         ]}

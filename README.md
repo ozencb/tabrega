@@ -25,7 +25,7 @@ On a phone:
 - **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track
 - **Speed trainer:** repeats a passage and speeds up as you go
 - **Jam:** improvise over blues, rock, metal and jazz backing tracks, or build your own. A large neck shows the scale, the current chord and where the next one is close
-- **Library:** import Guitar Pro and MusicXML files, or upload alphaTex, and keep your songs as plain files on your own server, with search, favorites and setlists
+- **Library:** import Guitar Pro and MusicXML files, paste text tabs, or upload alphaTex, and keep your songs as plain files on your own server, with search, favorites and setlists
 - **Linked collections:** paste a link to a song or a collection hosted elsewhere, then play it or save a copy
 - **Keyboard:** find, open and practice songs without the mouse. Press `?` for the keys
 - **Themes:** Songbook, Gruvbox, Catppuccin, Nord and Solarized, each light and dark
@@ -119,6 +119,8 @@ Tabrega's native format is [alphaTex](https://alphatab.net/docs/alphatex/introdu
 Each note is `fret.string.duration`.
 
 Guitar Pro 3 to 8 files (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) and MusicXML files (`.musicxml`, `.mxl`) become alphaTex when you upload them, so you can edit them. Tabrega does not keep the original, so keep your own copy. If a file can't be converted with the same notes and rhythm, it is not added. If only playing marks such as bends are lost, Tabrega tells you which.
+
+To add a plain text tab, choose **Add > Paste a text tab**. Text tabs rarely say how long notes last, so Tabrega guesses the rhythm from the spacing. Check it by ear and fix it in the editor. Repeat signs and notes such as "x4" are not applied, and Tabrega lists everything it ignored. Only paste tabs that you have the right to use.
 
 `.musicxml` files that you put in the library folder yourself, or that are in a linked collection, play as they are. To edit one, upload it, or save a copy of the linked song.
 

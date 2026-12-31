@@ -88,3 +88,12 @@ test('songs and jams can be edited and heard, but not saved', async ({ page, app
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveAttribute('title', 'Saving is off in the demo')
 })
+
+test('a text tab can be tried, but not saved', async ({ page, app }) => {
+  await page.goto(`${app.url}/paste`)
+  await page.getByLabel('Text tab').fill(['e', 'B', 'G', 'D', 'A', 'E'].map(string => `${string}|--0--2--|`).join('\n'))
+  await expect(page.locator('.at-surface').first()).toBeVisible()
+  const create = page.getByRole('button', { name: 'Create and edit' })
+  await expect(create).toBeDisabled()
+  await expect(create).toHaveAttribute('title', 'Saving is off in the demo')
+})

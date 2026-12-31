@@ -33,7 +33,7 @@ function pitch(name: string): number {
   return 12 * (Number(octave) + 1) + SEMITONES[letter]! + (accidental === '#' ? 1 : accidental === 'b' ? -1 : 0)
 }
 
-const SIGNATURES = ['2/4', '3/4', '4/4', '5/4', '3/8', '6/8', '7/8', '9/8', '12/8']
+export const SIGNATURES = ['2/4', '3/4', '4/4', '5/4', '3/8', '6/8', '7/8', '9/8', '12/8']
 
 interface FieldProps {
   label: string

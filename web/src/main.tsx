@@ -40,6 +40,7 @@ const router = createBrowserRouter([
   // Loaded on demand, so the library opens without waiting for the score engine.
   { path: '/songs/:id', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./player/PlayerPage.tsx')).PlayerPage }) },
   { path: '/songs/:id/edit', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./editor/EditorPage.tsx')).EditorPage }) },
+  { path: '/paste', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./paste/PastePage.tsx')).PastePage }) },
   { path: '/jam', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./jam/JamStartPage.tsx')).JamStartPage }) },
   { path: '/jam/new', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./jam/JamPage.tsx')).BlankJam }) },
   { path: '/jam/tracks/:slug', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./jam/JamPage.tsx')).BuiltInJam }) },
