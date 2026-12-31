@@ -1,5 +1,5 @@
 import './tools.css'
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useKeys } from '../keys.ts'
 import { parseTex } from '../player/parse-song.ts'
@@ -10,6 +10,7 @@ import { IconButton } from '../ui/IconButton.tsx'
 import { Key } from '../ui/Key.tsx'
 import { usePopups } from '../ui/popups.tsx'
 import { useToast } from '../ui/Toast.tsx'
+import { keepFocus, letGo } from './focus.ts'
 import {
   barTex, BASE_BPM, clampBpm, DIVISIONS, divisionsFor, MAX_BPM, METERS, MIN_BPM, nextBeat, readMetronome, TapTempo, withMeter,
   type Division, type MetronomeSettings,
@@ -76,16 +77,6 @@ function useClick(settings: MetronomeSettings) {
     setBeat(0)
   }
   return { host, ready, running, beat, toggle }
-}
-
-/** A click must not leave focus behind, or Space would press that button again instead of starting the metronome. */
-function keepFocus(event: MouseEvent): void {
-  if ((event.target as HTMLElement).closest('button')) event.preventDefault()
-}
-
-/** The same for controls that need focus to work, unless they are used by keyboard. */
-function letGo(element: HTMLElement): void {
-  if (element.matches('select:not(:focus-visible), input')) element.blur()
 }
 
 export function MetronomePage() {
@@ -209,7 +200,7 @@ export function MetronomePage() {
         </button>
       </main>
       {/* alphaTab draws the bar it plays. It is of no use here, and has to have a size. */}
-      <div className="metronome-score" aria-hidden="true">
+      <div className="offscreen-score" aria-hidden="true">
         <div ref={host} />
       </div>
     </div>

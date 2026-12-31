@@ -1,0 +1,200 @@
+import type { Page } from '@playwright/test'
+import { expect, openSidebar, test, type TestApp } from './helpers.ts'
+import { recordAudio } from './recorder.ts'
+
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
+const heading = (page: Page) => page.locator('.chords').getByRole('heading', { level: 2 })
+const shapes = (page: Page) => page.getByRole('group', { name: 'Shapes' }).getByRole('button')
+const chosen = (page: Page) => page.getByRole('group', { name: 'Shapes' }).locator('[aria-pressed=true]')
+const result = (page: Page) => page.locator('.chords').getByRole('status')
+/** The places marked, as string.fret, counting strings from the highest. */
+const marked = (page: Page) =>
+  page.locator('.neck [data-string]').evaluateAll(marks => marks.map(mark => `${mark.getAttribute('data-string')}.${mark.getAttribute('data-fret')}${mark.textContent === '×' ? 'x' : ''}`).sort())
+
+const STANDARD = ['E4', 'B3', 'G3', 'D3', 'A2', 'E2']
+/** Taps a shape in standard tuning, written from the lowest string. Muted strings are left alone. */
+async function tapShape(page: Page, shape: string) {
+  for (const [index, fret] of [...shape].entries()) {
+    if (fret !== 'x') await place(page, STANDARD[5 - index]!, Number(fret)).click()
+  }
+}
+const place = (page: Page, string: string, fret: number) => button(page, `${string} string, ${fret ? `fret ${fret}` : 'open'}`)
+
+const open = (page: Page, app: TestApp, mode: 'shapes' | 'name' = 'shapes') =>
+  page.goto(`${app.url}/tools/chords`).then(() => (mode === 'name' ? button(page, 'Frets → name').click() : undefined))
+const fits = (page: Page) => page.evaluate(() => [...document.querySelectorAll('html, .chords')].every(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth))
+
+test.describe('chord to shapes', () => {
+  test('shows how to play a chord', async ({ page, app, isPhone }) => {
+    await page.goto(app.url)
+    await openSidebar(page, isPhone)
+    await page.getByRole('link', { name: 'Tools' }).click()
+    await page.getByRole('link', { name: 'Chord finder' }).click()
+    await expect(heading(page)).toHaveText('C')
+    await expect(page.locator('.chord-notes')).toHaveText('C E G')
+    await expect(chosen(page)).toHaveAccessibleName('x32010')
+    expect(await marked(page)).toEqual(['1.0', '2.1', '3.0', '4.2', '5.3', '6.0x'])
+    await page.getByLabel('Type').selectOption('m7')
+    await button(page, 'A').click()
+    await expect(heading(page)).toHaveText('Am7')
+    await expect(chosen(page)).toHaveAccessibleName('x02010')
+    await button(page, '575555').click()
+    await expect(chosen(page)).toHaveAccessibleName('575555')
+    expect(await marked(page)).toEqual(['1.5', '2.5', '3.5', '4.5', '5.7', '6.5'])
+    expect(await fits(page)).toBe(true)
+    await page.reload()
+    await expect(heading(page)).toHaveText('Am7')
+    await page.getByLabel('Tuning').selectOption('Bass')
+    await expect(page.locator('.neck .string')).toHaveCount(4)
+    await expect(shapes(page).first()).toHaveAccessibleName(/^\S{4,}$/)
+  })
+
+  test('shows the shapes without scrolling on a desktop', async ({ page, app, isPhone }) => {
+    test.skip(isPhone)
+    await open(page, app)
+    await expect(shapes(page).first()).toBeInViewport({ ratio: 1 })
+  })
+
+  test('spells the roots for the chosen type', async ({ page, app }) => {
+    await open(page, app)
+    await button(page, 'D♭').click()
+    await expect(heading(page)).toHaveText('D♭')
+    await page.getByLabel('Type').selectOption('m')
+    await expect(heading(page)).toHaveText('C♯m')
+    await expect(button(page, 'C♯')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('fits the narrowest phones', async ({ page, app }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await open(page, app)
+    await expect(chosen(page)).toBeVisible()
+    expect(await fits(page)).toBe(true)
+    await button(page, 'Frets → name').click()
+    expect(await fits(page)).toBe(true)
+  })
+})
+
+test.describe('sound', () => {
+  test.use({ bypassCSP: true })
+
+  test('loads on the first Play, and plays the shape chosen last', async ({ page, app }) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    const loaded: string[] = []
+    page.on('request', request => loaded.push(new URL(request.url()).pathname))
+    let release = () => {}
+    const held = new Promise<void>(resolve => (release = resolve))
+    await page.route('**/soundfont/**', async route => {
+      await held
+      await route.continue()
+    })
+    const finish = await recordAudio(page)
+    await open(page, app)
+    await expect(chosen(page)).toBeVisible()
+    await page.waitForTimeout(300)
+    expect(loaded.filter(path => /soundfont|alphatab|score-player/i.test(path))).toEqual([])
+    await button(page, 'Play').click()
+    await expect(page.locator('.chords').getByText('Loading…')).toBeVisible()
+    await page.keyboard.press('Space')
+    await button(page, 'x35553').click()
+    await page.keyboard.press('Space')
+    release()
+    await expect(page.locator('.chords').getByText('Loading…')).toBeHidden({ timeout: 10_000 })
+    await page.waitForTimeout(1000)
+    const { samples } = await finish()
+    expect(samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0)).toBeGreaterThan(0.01)
+    await expect(page.locator('.toast')).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('frets to name', () => {
+  test('names what is tapped', async ({ page, app }) => {
+    await open(page, app, 'name')
+    await tapShape(page, 'x32010')
+    await expect(heading(page)).toHaveText('C')
+    expect(await marked(page)).toEqual(['1.0', '2.1', '3.0', '4.2', '5.3', '6.0x'])
+    await expect(place(page, 'A2', 3)).toHaveAttribute('aria-pressed', 'true')
+    // Another fret replaces it, the same one again removes it, and the nut switches open and muted.
+    await place(page, 'A2', 2).click()
+    await expect(heading(page)).toHaveText('Cmaj7/B')
+    await place(page, 'A2', 2).click()
+    expect(await marked(page)).toContain('5.0x')
+    await place(page, 'A2', 0).click()
+    await place(page, 'B3', 1).click()
+    await place(page, 'G3', 0).click()
+    expect(await marked(page)).toEqual(['1.0', '2.0x', '3.0x', '4.2', '5.0', '6.0x'])
+  })
+
+  test('gives other names, slash chords, or only the notes', async ({ page, app }) => {
+    await open(page, app, 'name')
+    await tapShape(page, 'x02010')
+    await expect(result(page)).toContainText('Am7')
+    await expect(result(page)).toContainText('also C6/A')
+    await button(page, 'Clear').click()
+    await expect(result(page)).toHaveText('Tap the frets you press.')
+    await tapShape(page, '200232')
+    await expect(heading(page)).toHaveText('D/F♯')
+    await button(page, 'Clear').click()
+    await tapShape(page, '012xxx')
+    await expect(heading(page)).toHaveText('No common name')
+    await expect(page.locator('.chord-notes')).toHaveText('E B♭')
+  })
+
+  test('works by keyboard', async ({ page, app }) => {
+    await open(page, app, 'name')
+    await place(page, 'E4', 0).focus()
+    await page.keyboard.press('Enter')
+    await expect(place(page, 'E4', 0)).toHaveAttribute('aria-pressed', 'true')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowRight')
+    await expect(place(page, 'B3', 1)).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(place(page, 'B3', 1)).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.neck [tabindex="0"]')).toHaveCount(1)
+  })
+
+  test('goes from a shape to its name and back', async ({ page, app }) => {
+    await open(page, app)
+    await button(page, 'G').click()
+    await button(page, '355433').click()
+    await button(page, 'Name this shape').click()
+    await expect(heading(page)).toHaveText('G')
+    expect(await marked(page)).toEqual(['1.3', '2.3', '3.4', '4.5', '5.5', '6.3'])
+    await place(page, 'G3', 3).click()
+    await expect(heading(page)).toHaveText('Gm')
+    await button(page, 'More shapes').click()
+    await expect(heading(page)).toHaveText('Gm')
+    await expect(chosen(page)).toHaveAccessibleName('355333')
+    await button(page, 'Frets → name').click()
+    await page.getByLabel('Tuning').selectOption('Drop D')
+    await expect(result(page)).toHaveText('Tap the frets you press.')
+  })
+
+  test('works on a left-handed neck', async ({ page, app }) => {
+    await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ leftHanded: true })))
+    await open(page, app, 'name')
+    const first = (await place(page, 'E4', 1).boundingBox())!
+    const second = (await place(page, 'E4', 2).boundingBox())!
+    expect(first.x).toBeGreaterThan(second.x)
+    await tapShape(page, 'x32010')
+    await expect(heading(page)).toHaveText('C')
+    await place(page, 'E4', 1).focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(place(page, 'E4', 2)).toBeFocused()
+  })
+
+  test('every fret can be reached and is large enough to tap', async ({ page, app, isPhone }) => {
+    await open(page, app, 'name')
+    const sizes = await page.locator('.neck .place').evaluateAll(places => places.map(item => item.getBoundingClientRect()).map(({ width, height }) => Math.min(width, height)))
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(24)
+    if (isPhone) {
+      await expect(button(page, 'Lower frets')).toBeDisabled()
+      while (await button(page, 'Higher frets').isEnabled()) await button(page, 'Higher frets').click()
+    }
+    await expect(place(page, 'E4', 15)).toBeInViewport({ ratio: 1 })
+    await place(page, 'E4', 15).click()
+    await place(page, 'B3', 15).click()
+    expect(await marked(page)).toEqual(['1.15', '2.15', '3.0x', '4.0x', '5.0x', '6.0x'])
+  })
+})

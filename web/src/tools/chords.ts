@@ -46,8 +46,10 @@ export interface NamedChord {
 
 /** The usual name first. */
 const ROOTS = [['C'], ['C♯', 'D♭'], ['D'], ['E♭', 'D♯'], ['E'], ['F'], ['F♯', 'G♭'], ['G'], ['A♭', 'G♯'], ['A'], ['B♭', 'A♯'], ['B']]
-const PLAIN = ROOTS.map(names => names[0]!)
 const FIFTH = 7
+
+/** A note outside any chord. */
+export const plainNote = (note: number): string => ROOTS[note]![0]!
 
 export const typeOf = (id: ChordType): TypeOfChord => CHORD_TYPES.find(type => type.id === id)!
 
@@ -64,14 +66,17 @@ function rootName(root: number, type: TypeOfChord): string {
   return ROOTS[root]!.toSorted((a, b) => cost(a) - cost(b))[0]!
 }
 
+/** How the root of a chord is written. */
+export const rootOf = (root: number, id: ChordType): string => rootName(root, typeOf(id))
+
 export function chordOf(root: number, id: ChordType): NamedChord {
-  return { root, type: id, name: rootName(root, typeOf(id)) + id.replace('b5', '♭5') }
+  return { root, type: id, name: rootOf(root, id) + id.replace('b5', '♭5') }
 }
 
 /** Names any note as it is written in a chord. */
 export function noteIn({ root, type: id }: NamedChord, note: number): string {
   const type = typeOf(id)
-  return nameAbove(rootName(root, type), root, note, type) ?? PLAIN[note]!
+  return nameAbove(rootName(root, type), root, note, type) ?? plainNote(note)
 }
 
 export const spelled = (chord: NamedChord): string[] => typeOf(chord.type).steps.map(step => noteIn(chord, (chord.root + step) % 12))
@@ -92,5 +97,5 @@ export function nameChord(sounding: number[]): { notes: string[]; names: NamedCh
     }),
   )
   const names = found.toSorted((a, b) => a.rank - b.rank).map(({ chord }) => chord)
-  return { notes: heard.map(note => (names[0] ? noteIn(names[0], note) : PLAIN[note]!)), names }
+  return { notes: heard.map(note => (names[0] ? noteIn(names[0], note) : plainNote(note))), names }
 }
