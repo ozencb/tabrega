@@ -10,9 +10,9 @@ import { parseTex } from '../player/parse-song.ts'
 type SongNode = ReturnType<InstanceType<typeof importer.alphaTex.AlphaTexParser>['read']>
 type BarNode = SongNode['bars'][number]
 type BeatNode = BarNode['beats'][number]
-type MetaNode = BarNode['metaData'][number]
-type PropsNode = NonNullable<BeatNode['beatEffects']>
-type NoteNode = NonNullable<BeatNode['notes']>['notes'][number]
+export type MetaNode = BarNode['metaData'][number]
+export type PropsNode = NonNullable<BeatNode['beatEffects']>
+export type NoteNode = NonNullable<BeatNode['notes']>['notes'][number]
 
 export interface Cell {
   track: number
@@ -70,9 +70,9 @@ const PLEASE_USE_TEXT = 'That cannot be done here. Use the text view for this pa
 const refuse = (problem = PLEASE_USE_TEXT): { problem: string } => ({ problem })
 
 const keyOf = (at: Pick<Cell, 'track' | 'staff' | 'voice' | 'bar'>) => `${at.track}/${at.staff}/${at.voice}/${at.bar}`
-const startOf = (node: { start?: { offset: number } | undefined }) => node.start!.offset
-const endOf = (node: { end?: { offset: number } | undefined }) => node.end!.offset
-const tagOf = (meta: MetaNode) => meta.tag.tag.text.toLowerCase()
+export const startOf = (node: { start?: { offset: number } | undefined }) => node.start!.offset
+export const endOf = (node: { end?: { offset: number } | undefined }) => node.end!.offset
+export const tagOf = (meta: MetaNode) => meta.tag.tag.text.toLowerCase()
 const insertAt = (at: number, insert: string): Change => ({ from: at, to: at, insert })
 
 export function applyChanges(text: string, changes: Change[]): string {
@@ -149,7 +149,7 @@ export function openSong(text: string): SongDoc | { reason: string } {
   return { text, score, nodes, bars, trackMeta }
 }
 
-const slice = (doc: SongDoc, node: { start?: { offset: number }; end?: { offset: number } }) => doc.text.slice(startOf(node), endOf(node))
+export const slice = (doc: SongDoc, node: { start?: { offset: number }; end?: { offset: number } }) => doc.text.slice(startOf(node), endOf(node))
 
 /** What a beat says and how long it lasts, to notice when an edit reaches further than it should. */
 function fingerprint(doc: SongDoc, bar: BarRef, index: number): string {
@@ -319,7 +319,7 @@ export function setDuration(doc: SongDoc, at: Cell, duration: number): EditResul
   return edit
 }
 
-const propsOf = (props: PropsNode | undefined) => props?.properties ?? []
+export const propsOf = (props: PropsNode | undefined) => props?.properties ?? []
 
 function dropProp(doc: SongDoc, props: PropsNode, name: string): Change[] {
   const { properties } = props
@@ -542,7 +542,7 @@ export function barProblems(doc: SongDoc, track: number): BarProblem[] {
 const SONG_TAGS = new Set(['title', 'subtitle', 'artist', 'album', 'words', 'music', 'wordsandmusic', 'copyright', 'copyright2', 'instructions', 'notices', 'tab'])
 const quote = (value: string) => JSON.stringify(value.replace(/\s+/g, ' ').trim())
 const firstBar = (doc: SongDoc, track: number) => doc.bars.get(keyOf({ track, staff: 0, voice: 0, bar: 0 }))?.node
-const findMeta = (doc: SongDoc, track: number, tag: string) => firstBar(doc, track)?.metaData.find(meta => tagOf(meta) === tag)
+export const findMeta = (doc: SongDoc, track: number, tag: string) => firstBar(doc, track)?.metaData.find(meta => tagOf(meta) === tag)
 
 function contentOfBar(node: BarNode): number {
   const [beat] = node.beats
@@ -556,7 +556,7 @@ function headerEnd(doc: SongDoc): number {
   return other ? startOf(other) : contentOfBar(node)
 }
 
-function replaceArguments(meta: MetaNode, value: string): Change {
+export function replaceArguments(meta: MetaNode, value: string): Change {
   return meta.arguments ? { from: startOf(meta.arguments), to: endOf(meta.arguments), insert: value } : insertAt(endOf(meta.tag), ` ${value}`)
 }
 
@@ -589,7 +589,7 @@ export function renameTrack(doc: SongDoc, track: number, name: string): EditResu
   return { changes: [{ from: startOf(first), to: endOf(first), insert: quote(name) }] }
 }
 
-function setTrackMeta(doc: SongDoc, track: number, tag: string, value: string): EditResult {
+export function setTrackMeta(doc: SongDoc, track: number, tag: string, value: string): EditResult {
   const meta = findMeta(doc, track, tag)
   if (meta) return { changes: [replaceArguments(meta, value)] }
   const start = doc.trackMeta[track]

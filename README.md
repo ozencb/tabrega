@@ -23,6 +23,7 @@ On a phone:
 ## What it does
 
 - **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track. A neck view shows where the notes you hear are fretted
+- **Transpose and retune:** move a song to another key, tuning or capo position. Tabrega finds new frets and saves the result as a new song
 - **Speed trainer:** repeats a passage and speeds up as you go
 - **Jam:** improvise over blues, rock, metal and jazz backing tracks, or build your own. A large neck shows the scale, the current chord and where the next one is close
 - **Library:** import Guitar Pro and MusicXML files, paste text tabs, or upload alphaTex, and keep your songs as plain files on your own server, with search, favorites and setlists
@@ -122,6 +123,8 @@ Each note is `fret.string.duration`.
 Guitar Pro 3 to 8 files (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) and MusicXML files (`.musicxml`, `.mxl`) become alphaTex when you upload them, so you can edit them. Tabrega does not keep the original, so keep your own copy. If a file can't be converted with the same notes and rhythm, it is not added. If only playing marks such as bends are lost, Tabrega tells you which.
 
 To add a plain text tab, choose **Add > Paste a text tab**. Text tabs rarely say how long notes last, so Tabrega guesses the rhythm from the spacing. Check it by ear and fix it in the editor. Repeat signs and notes such as "x4" are not applied, and Tabrega lists everything it ignored. Only paste tabs that you have the right to use.
+
+To change the key, tuning or capo of an alphaTex song, choose **Transpose or retune** in its menu. Ties, hammer-ons and slides stay on one string, and Tabrega checks every pitch before it saves the new song. It tells you if a note does not fit, or if something such as a chord diagram had to go. Check the fingering by playing it.
 
 `.musicxml` files that you put in the library folder yourself, or that are in a linked collection, play as they are. To edit one, upload it, or save a copy of the linked song. Guitar Pro and `.mxl` files in the library folder are ignored. Upload them instead.
 
