@@ -97,6 +97,23 @@ test('remembers the tuning', async ({ page, app }) => {
   await expect(strings(page)).toHaveText(['D2', 'A2', 'D3', 'G3', 'B3', 'E4'])
 })
 
+test('keeps listening when the tuning changes', async ({ page, app }) => {
+  await page.goto(`${app.url}/tools/tuner`)
+  await button(page, 'Use microphone').click()
+  await button(page, 'E4').click()
+  await expect(status(page)).toHaveText('E4 Too low')
+  await page.getByLabel('Tuning').selectOption('Bass')
+  await expect(strings(page)).toHaveText(['E1', 'A1', 'D2', 'G2'])
+  await expect(page.locator('.tuner-strings [aria-pressed=true]')).toHaveCount(0)
+  await expect(status(page)).toHaveText('G2 Too high')
+  expect(await tracks(page)).toEqual(['live'])
+  await button(page, 'Play reference tone').click()
+  await page.getByLabel('Tuning').selectOption('Standard')
+  await expect(button(page, 'Play reference tone')).toBeVisible({ timeout: 1000 })
+  await expect(status(page)).toHaveText('A2 Too low')
+  expect(await tracks(page)).toEqual(['live'])
+})
+
 const NO_MIC = {
   NotAllowedError: "The microphone is blocked. Allow it for this site in your browser's settings, then try again.",
   NotFoundError: 'No microphone could be opened. Check that one is connected and not in use.',

@@ -1,5 +1,5 @@
 import './tools.css'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useWakeLock } from '../player/wake-lock.ts'
 import { useMic, type MicProblem } from './mic.ts'
 import { findPitch, WINDOW } from './pitch.ts'
@@ -25,7 +25,7 @@ function describeCents(cents: number): string {
 }
 
 interface Props {
-  /** MIDI notes, the highest string first. Give another key with other strings. */
+  /** MIDI notes, the highest string first. Pass the same array until they change. */
   strings: number[]
   capo?: number
 }
@@ -39,8 +39,6 @@ export function Tuner({ strings, capo = 0 }: Props) {
   const [sounding, setSounding] = useState(false)
   const stopTone = useRef<(() => void) | null>(null)
   useWakeLock(mic !== null)
-
-  useEffect(() => () => stopTone.current?.(), [])
 
   useEffect(() => {
     // The microphone would hear the reference tone.
@@ -66,6 +64,15 @@ export function Tuner({ strings, capo = 0 }: Props) {
     stopTone.current = null
     setSounding(false)
   }
+  // Other strings start over, but leave the microphone on.
+  useLayoutEffect(
+    () => () => {
+      endTone()
+      setLocked(null)
+      setHeard(null)
+    },
+    [strings],
+  )
   const startTone = (string: number | null) => {
     endTone()
     stopTone.current = playTone(string === null ? Math.min(...strings) : strings[string]!, () => {

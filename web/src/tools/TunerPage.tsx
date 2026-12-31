@@ -53,7 +53,7 @@ export function TunerPage() {
             ))}
           </select>
         </label>
-        <Tuner key={name} strings={strings} />
+        <Tuner strings={strings} />
       </main>
     </div>
   )
