@@ -1,7 +1,10 @@
 import type { Added, Song, Source } from '@tabrega/shared/api'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { join } from 'node:path'
 import { expect, onTestFinished, test } from 'vitest'
+import { scanLibrary } from '../src/library.ts'
 import { fixture, setup, text } from './helpers.ts'
 
 const bourree = text('\\title "Bourrée"\n\\artist "J. S. Bach"\n0.1.4 |')
@@ -199,4 +202,19 @@ test('saving a copy of a MusicXML song converts it', async () => {
     converted: { lost: [] },
     song: { path: 'Ludwig van Beethoven/Ode to Joy.atex', editable: true, favorite: true, tags: ['classical'], license: 'CC0-1.0' },
   })
+})
+
+test('an older MusicXML copy does not stand in for an editable one', async () => {
+  const { env, site, source, songs } = await linked()
+  site.setIndex([{ path: 'ode.musicxml', title: 'Ode' }])
+  await env.call('POST', `/api/sources/${source.id}/refresh`)
+  const [song] = await songs()
+  mkdirSync(env.library, { recursive: true })
+  writeFileSync(join(env.library, 'old.musicxml'), fixture('ode-to-joy.musicxml'))
+  await scanLibrary(env.ctx)
+  env.ctx.db.prepare(`UPDATE songs SET url = ? WHERE path = 'old.musicxml'`).run(`${site.url}/tabs/ode.musicxml`)
+  const save = async () => ((await (await env.call('POST', `/api/songs/${song!.id}/save`)).json()) as Added).song
+  const copy = await save()
+  expect(copy.editable).toBe(true)
+  expect((await save()).id).toBe(copy.id)
 })

@@ -1,4 +1,4 @@
-import { exporter, importer, Settings, type model } from '@coderline/alphatab'
+import { exporter, importer, model, Settings } from '@coderline/alphatab'
 import { checkImport, MAX_UNPACKED_BYTES, TooLargeError } from './unpack.ts'
 
 export type Conversion = { text: string; lost: string[] } | { failed: 'unreadable' | 'too-large' | 'changed' }
@@ -38,7 +38,10 @@ const sortedNotes = (beat: model.Beat) => [...beat.notes].sort((a, b) => a.realV
 
 const staves = (score: model.Score) => score.tracks.map(track => track.staves)
 
-const voices = (staff: model.Staff) => staff.bars.map(bar => bar.voices.filter(voice => !voice.isEmpty))
+const isSounding = (beat: model.Beat) => beat.notes.length > 0 || beat.deadSlapped
+
+/** Rests are left out: a gap can be written in several ways, and the notes around it show whether it kept its length. */
+const voices = (staff: model.Staff) => staff.bars.map(bar => bar.voices.map(voice => voice.beats.filter(isSounding)).filter(beats => beats.length))
 
 function structure(score: model.Score): unknown {
   return [
@@ -52,11 +55,8 @@ function structure(score: model.Score): unknown {
         staff.isPercussion,
         staff.showTablature && staff.tuning,
         voices(staff).map(bar =>
-          bar.map(voice =>
-            voice.beats.map(beat => [
-              beat.isRest, beat.playbackStart, beat.playbackDuration, beat.graceType,
-              sortedNotes(beat).map(note => [note.realValue, note.isTieDestination, staff.showTablature && note.string]),
-            ]),
+          bar.map(beats =>
+            beats.map(beat => [beat.graceType, sortedNotes(beat).map(note => [note.realValue, note.isTieDestination, staff.showTablature && note.string])]),
           ),
         ),
       ]),
@@ -64,16 +64,34 @@ function structure(score: model.Score): unknown {
   ]
 }
 
+// A quarter is 960 ticks. Tuplets such as 7:4 have no whole number of them, and the error adds up along a bar.
+const START_TOLERANCE = 10
+const LENGTH_TOLERANCE = 2
+
+const sameTiming = (a: model.Beat, b: model.Beat) =>
+  Math.abs(a.playbackStart - b.playbackStart) <= START_TOLERANCE && Math.abs(a.playbackDuration - b.playbackDuration) <= LENGTH_TOLERANCE
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+const PLAIN_BEAT = new model.Beat()
 
 /** Null when notes, rhythm or structure differ, otherwise the names of lost playing marks. */
 export function compare(before: model.Score, after: model.Score): string[] | null {
   if (!same(structure(before), structure(after))) return null
-  const [a, b] = [before, after].map(score => staves(score).flat().flatMap(staff => voices(staff).flat().flatMap(voice => voice.beats)))
-  const [aNotes, bNotes] = [a!.flatMap(sortedNotes), b!.flatMap(sortedNotes)]
+  const sounding = (score: model.Score) => staves(score).flat().flatMap(staff => voices(staff).flat(2))
+  const [a, b] = [sounding(before), sounding(after)]
+  if (!a.every((beat, i) => sameTiming(beat, b[i]!))) return null
+
+  const noteMarks = (beats: model.Beat[], value: (note: model.Note) => unknown) => beats.flatMap(sortedNotes).map(value)
+  const beatMarks = (score: model.Score, value: (beat: model.Beat) => unknown) =>
+    staves(score)
+      .flat()
+      .flatMap(staff => staff.bars.flatMap(bar => bar.voices.flatMap(voice => voice.beats)))
+      .filter(beat => isSounding(beat) || !same(value(beat), value(PLAIN_BEAT)))
+      .map(value)
   return [
-    ...NOTE_MARKS.filter(([, value]) => !same(aNotes.map(value), bNotes.map(value))),
-    ...BEAT_MARKS.filter(([, value]) => !same(a!.map(value), b!.map(value))),
+    ...NOTE_MARKS.filter(([, value]) => !same(noteMarks(a, value), noteMarks(b, value))),
+    ...BEAT_MARKS.filter(([, value]) => !same(beatMarks(before, value), beatMarks(after, value))),
   ].map(([label]) => label)
 }
 
@@ -107,6 +125,54 @@ function useStandardDrums(score: model.Score): void {
   }
 }
 
+const REST_LENGTHS = [1, 2, 4, 8, 16, 32, 64, 128, 256]
+const SHORTEST = 15
+const TUPLETS = [[3, 2], [5, 4], [6, 4], [7, 4]] as const
+
+function rest(duration: number, [numerator, denominator]: readonly [number, number] = [-1, -1]): model.Beat {
+  const beat = new model.Beat()
+  beat.isEmpty = false
+  beat.duration = duration as model.Duration
+  beat.tupletNumerator = numerator
+  beat.tupletDenominator = denominator
+  return beat
+}
+
+/** Rests that fill this many ticks. When plain ones cannot, some tuplet rests come first. */
+function restsFor(ticks: number): model.Beat[] {
+  const isPlain = (value: number) => value > -0.5 && Math.abs(value - Math.round(value / SHORTEST) * SHORTEST) < 0.5
+  const rests: model.Beat[] = []
+  let left = ticks
+  if (!isPlain(left)) {
+    search: for (const tuplet of TUPLETS) {
+      for (const duration of REST_LENGTHS) {
+        const length = ((3840 / duration) * tuplet[1]) / tuplet[0]
+        for (let count = 1; count < tuplet[0]; count++) {
+          if (!isPlain(ticks - count * length)) continue
+          for (let i = 0; i < count; i++) rests.push(rest(duration, tuplet))
+          left -= count * length
+          break search
+        }
+      }
+    }
+  }
+  left = Math.round(left)
+  for (const duration of REST_LENGTHS) {
+    for (; left >= 3840 / duration; left -= 3840 / duration) rests.push(rest(duration))
+  }
+  return rests
+}
+
+/** alphaTab's MusicXML reader fills gaps with a rest of any length, but writes it to alphaTex as a very short one. */
+function writeOutGaps(score: model.Score): void {
+  for (const voice of staves(score).flat().flatMap(staff => staff.bars.flatMap(bar => bar.voices))) {
+    if (!voice.beats.some(beat => beat.overrideDisplayDuration !== undefined && !isSounding(beat))) continue
+    const beats = voice.beats.flatMap(beat => (beat.overrideDisplayDuration === undefined || isSounding(beat) ? beat : restsFor(beat.overrideDisplayDuration)))
+    voice.beats = []
+    for (const beat of beats) voice.addBeat(beat)
+  }
+}
+
 export function convert(ext: string, bytes: Uint8Array): Conversion {
   let checked
   try {
@@ -123,6 +189,7 @@ export function convert(ext: string, bytes: Uint8Array): Conversion {
   for (const field of ['title', 'artist', 'album', 'copyright'] as const) score[field] = score[field].replaceAll('\u00A0', ' ')
   try {
     useStandardDrums(score)
+    writeOutGaps(score)
     const text = new TextDecoder().decode(new exporter.AlphaTexExporter().export(score, new Settings()))
     const reader = new importer.AlphaTexImporter()
     reader.initFromString(text, new Settings())

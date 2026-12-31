@@ -209,7 +209,7 @@ export function saveCopy(ctx: Context, id: number): Promise<Added> {
 
   const save = async () => {
     const existing = ctx.db
-      .prepare<[number, string], number>('SELECT id FROM songs WHERE source_id = ? AND url = ? AND missing = 0')
+      .prepare<[number, string], number>(`SELECT id FROM songs WHERE source_id = ? AND url = ? AND missing = 0 AND path LIKE '%.atex'`)
       .pluck()
       .get(LIBRARY_ID, url)
     const added: Added = existing

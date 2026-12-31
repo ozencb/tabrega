@@ -1,6 +1,6 @@
 import { importer, Settings, type model } from '@coderline/alphatab'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { expect, test } from 'vitest'
+import { describe, expect, test } from 'vitest'
 import { compare, convert } from '../src/convert.ts'
 import { gp, gpx, mxl } from './archives.ts'
 import { fixture, text } from './helpers.ts'
@@ -80,6 +80,41 @@ test('keeps every General MIDI drum of a MusicXML part', () => {
   expect(bars.map(bar => bar.voices[0]!.beats[0]!.notes[0]!.realValue)).toEqual(drums)
 })
 
+describe('MusicXML timing', () => {
+  const note = (duration: number, type: string, voice = 1, extra = '') =>
+    `<note><pitch><step>C</step><octave>5</octave></pitch><duration>${duration}</duration><voice>${voice}</voice><type>${type}</type>${extra}</note>`
+  const tuplet = (actual: number, normal: number) => `<time-modification><actual-notes>${actual}</actual-notes><normal-notes>${normal}</normal-notes></time-modification>`
+  const forward = (duration: number) => `<forward><duration>${duration}</duration></forward>`
+  /** One 4/4 bar with 84 divisions to a quarter, which 3, 4 and 7 divide. */
+  const bar = (content: string) =>
+    text(`<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>A</part-name></score-part></part-list><part id="P1">
+      <measure number="1"><attributes><divisions>84</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>${content}</measure></part></score-partwise>`)
+  const quarters = (count: number) => note(84, 'quarter').repeat(count)
+  const back = '<backup><duration>336</duration></backup>'
+  const starts = (tex: string) =>
+    read(tex).tracks[0]!.staves[0]!.bars[0]!.voices.map(voice => voice.beats.filter(beat => beat.notes.length).map(beat => Math.round(beat.playbackStart)))
+
+  test.each([
+    ['a quarter', 84, note(252, 'half', 2, '<dot/>'), 960],
+    ['a dotted quarter', 126, note(42, 'eighth', 2), 1440],
+    ['a triplet eighth', 28, note(28, 'eighth', 2, tuplet(3, 2)), 320],
+    ['a quarter and a triplet eighth', 112, note(28, 'eighth', 2, tuplet(3, 2)), 1280],
+  ])('a second voice can enter after %s', (_what, gap, entry, start) => {
+    const result = converted('.musicxml', bar(quarters(4) + back + forward(gap) + entry))
+    expect(result.lost).toEqual([])
+    expect(starts(result.text)).toEqual([[0, 960, 1920, 2880], [start]])
+  })
+
+  test('a voice can skip ahead', () => {
+    expect(starts(converted('.musicxml', bar(quarters(1) + forward(84) + quarters(2))).text)[0]).toEqual([0, 1920, 2880])
+  })
+
+  test.each([1, 4])('keeps bars with %d septuplets', count => {
+    const septuplet = note(12, '16th', 1, tuplet(7, 4)).repeat(7)
+    expect(converted('.musicxml', bar(septuplet.repeat(count) + quarters(4 - count))).lost).toEqual([])
+  })
+})
+
 test('keeps quotes, backslashes and other alphabets in titles', () => {
   expect(read(converted('.gp', gp('\\title "A \\"b\\" C:\\\\x Şarkı 歌"\n0.1.4 |')).text).title).toBe('A "b" C:\\x Şarkı 歌')
 })
@@ -88,6 +123,8 @@ test.each([
   ['fret', '0.1.4 |', '1.1.4 |'],
   ['string', '0.1.4 |', '5.2.4 |'],
   ['length', '0.1.4 |', '0.1.8 |'],
+  ['start', '0.1.4 r.4 0.1.4 |', '0.1.4 0.1.4 r.4 |'],
+  ['small shift', 'r.64 0.1.4 |', 'r.128 0.1.4 |'],
   ['number of bars', '0.1.1 |', '0.1.1 | r.1 |'],
   ['tempo', '\\tempo 90 0.1.1 |', '\\tempo 91 0.1.1 |'],
   ['time signature', '\\ts (4 4) 0.1.2 |', '\\ts (2 4) 0.1.2 |'],
@@ -98,6 +135,10 @@ test.each([
 
 test('names the playing marks that are missing', () => {
   expect(compare(read('3.1{pm}.4 3.1{v}.4 |'), read('3.1.4 3.1.4 |'))).toEqual(['palm mutes', 'vibrato'])
+})
+
+test('reports text lost from a rest', () => {
+  expect(compare(read('r.4{txt "Solo"} 0.1.4 |'), read('r.4 0.1.4 |'))).toEqual(['text'])
 })
 
 test('says why a file fails', () => {
