@@ -2,14 +2,7 @@ import { expect, test } from 'vitest'
 import { pitch, TUNINGS } from '../src/editor/tunings.ts'
 import { advance, answer, nextWeight, pause, pickQuestion, questionsFor, RANGES, resume, showAnswer, startRound, summary, weightKey, type Question, type Round } from '../src/tools/quiz.ts'
 import { DEFAULT_QUIZ } from '../src/tools/quiz-settings.ts'
-
-/** Chance that is the same on every run. */
-function seeded(seed: number) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 2 ** 32
-  }
-}
+import { seeded } from './seeded.ts'
 
 const tuningOf = (name: string) => TUNINGS.find(([other]) => other === name)![1].map(pitch)
 const STANDARD = tuningOf('Standard')

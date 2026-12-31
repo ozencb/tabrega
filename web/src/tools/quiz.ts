@@ -46,12 +46,15 @@ export function questionsFor(tuning: number[], settings: QuizSettings): Question
   return questions
 }
 
+export function pickWeighted<T>(items: T[], weightOf: (item: T) => number, random: () => number): T {
+  let left = random() * items.reduce((sum, item) => sum + weightOf(item), 0)
+  return items.find(item => (left -= weightOf(item)) < 0) ?? items.at(-1)!
+}
+
 /** Picks by weight, and never the same note twice in a row if there is another. */
 export function pickQuestion(questions: Question[], weightOf: (question: Question) => number, last: Question | null, random: () => number): Question {
   const others = questions.filter(({ note }) => note !== last?.note)
-  const choice = others.length ? others : questions
-  let left = random() * choice.reduce((sum, question) => sum + weightOf(question), 0)
-  const picked = choice.find(question => (left -= weightOf(question)) < 0) ?? choice.at(-1)!
+  const picked = pickWeighted(others.length ? others : questions, weightOf, random)
   const names = ROOTS[picked.note]!
   return { ...picked, name: names[Math.floor(random() * names.length)]! }
 }
@@ -72,8 +75,8 @@ export function nextWeight(weight: number, missed: boolean, ms: number): number 
 
 export const ROUND = 20
 
-export interface Round {
-  question: Question
+export interface Round<Q = Question> {
+  question: Q
   /** Counted from 1. */
   number: number
   state: 'asking' | 'right' | 'shown' | 'done'
@@ -82,37 +85,37 @@ export interface Round {
   since: number | null
   /** Time on this question before that. */
   spent: number
-  results: { question: Question; missed: boolean; ms: number }[]
+  results: { question: Q; missed: boolean; ms: number }[]
 }
 
-const ask = (question: Question, number: number, results: Round['results'], now: number): Round => ({
+const ask = <Q>(question: Q, number: number, results: Round<Q>['results'], now: number): Round<Q> => ({
   question, number, state: 'asking', missed: false, since: now, spent: 0, results,
 })
 
-export const startRound = (question: Question, now: number): Round => ask(question, 1, [], now)
+export const startRound = <Q>(question: Q, now: number): Round<Q> => ask(question, 1, [], now)
 
-const spentBy = ({ since, spent }: Round, now: number): number => spent + (since === null ? 0 : now - since)
+const spentBy = ({ since, spent }: Round<unknown>, now: number): number => spent + (since === null ? 0 : now - since)
 
-function settle(round: Round, state: 'right' | 'shown', missed: boolean, now: number): Round {
+function settle<Q>(round: Round<Q>, state: 'right' | 'shown', missed: boolean, now: number): Round<Q> {
   const spent = spentBy(round, now)
   return { ...round, state, missed, since: null, spent, results: [...round.results, { question: round.question, missed, ms: spent }] }
 }
 
-export function answer(round: Round, right: boolean, now: number): Round {
+export function answer<Q>(round: Round<Q>, right: boolean, now: number): Round<Q> {
   if (round.state !== 'asking') return round
   return right ? settle(round, 'right', round.missed, now) : { ...round, missed: true }
 }
 
-export const showAnswer = (round: Round, now: number): Round => (round.state === 'asking' ? settle(round, 'shown', true, now) : round)
+export const showAnswer = <Q>(round: Round<Q>, now: number): Round<Q> => (round.state === 'asking' ? settle(round, 'shown', true, now) : round)
 
-export function advance(round: Round, next: Question, now: number): Round {
+export function advance<Q>(round: Round<Q>, next: Q, now: number): Round<Q> {
   if (round.state === 'asking' || round.state === 'done') return round
   return round.number === ROUND ? { ...round, state: 'done' } : ask(next, round.number + 1, round.results, now)
 }
 
-export const pause = (round: Round, now: number): Round => (round.since === null ? round : { ...round, since: null, spent: spentBy(round, now) })
+export const pause = <Q>(round: Round<Q>, now: number): Round<Q> => (round.since === null ? round : { ...round, since: null, spent: spentBy(round, now) })
 
-export const resume = (round: Round, now: number): Round => (round.state === 'asking' && round.since === null ? { ...round, since: now } : round)
+export const resume = <Q>(round: Round<Q>, now: number): Round<Q> => (round.state === 'asking' && round.since === null ? { ...round, since: now } : round)
 
 export function summary({ results }: Round): { right: number; averageMs: number; missed: Question[] } {
   const missed = results.filter(result => result.missed).map(({ question }) => question)

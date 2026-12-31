@@ -21,11 +21,14 @@ function readSettings(saved: QuizSettings | undefined): QuizSettings {
   return fits ? { mode, tuning, range, strings, accidentals } : DEFAULT_QUIZ
 }
 
+/** Leaves out the damaged ones. */
+export const readWeights = (saved: Weights | undefined): Weights =>
+  Object.fromEntries(Object.entries(saved ?? {}).filter(([, weight]) => typeof weight === 'number' && weight >= 1 && weight <= MOST_WEIGHT))
+
 export function readQuiz(stored: string | null): SavedQuiz {
   try {
     const { settings, weights } = JSON.parse(stored ?? '{}') as Partial<SavedQuiz>
-    const good = Object.entries(weights ?? {}).filter(([, weight]) => typeof weight === 'number' && weight >= 1 && weight <= MOST_WEIGHT)
-    return { settings: readSettings(settings), weights: Object.fromEntries(good) }
+    return { settings: readSettings(settings), weights: readWeights(weights) }
   } catch {
     // Unreadable settings are the same as none.
     return { settings: DEFAULT_QUIZ, weights: {} }
