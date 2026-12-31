@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 import { exactRange, wholeSong } from '../src/player/loop.ts'
 import { installSeamlessLoop } from '../src/player/seamless-loop.ts'
+import { barTex, DEFAULT_METRONOME, withMeter, type MetronomeSettings } from '../src/tools/metronome.ts'
 import { findClicks, intervalsMs } from './clicks.ts'
 
 Logger.logLevel = LogLevel.Error
@@ -251,4 +252,17 @@ test('the position stays with the sound after a new speed', () => {
   expect(Math.min(away, 4 - away) * (500 / 1.5)).toBeLessThan(80)
   // A new speed is not the end of a pass.
   expect(passes).toBe(Math.floor(beats / 4))
+})
+
+const FULL: { bpm: number; meter: string; division: MetronomeSettings['division']; parts: number }[] = [
+  { bpm: 120, meter: '4/4', division: 'triplets', parts: 3 },
+  { bpm: 300, meter: '7/8', division: 'none', parts: 1 },
+  { bpm: 30, meter: '2/4', division: 'none', parts: 1 },
+]
+test.each(FULL)('the metronome is steady at $bpm bpm in $meter with $division', ({ bpm, meter, division, parts }) => {
+  const settings = withMeter({ ...DEFAULT_METRONOME, division }, meter)
+  const tex = barTex({ ...settings, beats: settings.beats.map(() => 'normal') })
+  const intervals = intervalsMs(findClicks(record({ ...looped, tex, speed: bpm / 120, seconds: 20 }), SAMPLE_RATE), SAMPLE_RATE)
+  expect(intervals.length).toBeGreaterThanOrEqual((20 * bpm * parts) / 60 - 2)
+  for (const interval of intervals) expect(Math.abs(interval - 60_000 / bpm / parts)).toBeLessThan(3)
 })
