@@ -27,6 +27,9 @@ const MIN_STRINGS = 4
 const MAX_STRINGS = 8
 const MAX_FRET = 24
 const FULL_BEND = 2
+const FRACTIONS: Record<string, number> = { '1/4': 0.5, '1/2': 1, '3/4': 1.5, full: FULL_BEND }
+/** Repeat counts, endings and words, which would otherwise look like notes. */
+const NOT_NOTES = /^(?:\(?x\d+\)?(?![^-\s])|\(?\d+x\)?(?![^-\s])|\d\.|(?!x+(?![a-z]))[a-z]{3,})/i
 
 const GUITAR = ['E4', 'B3', 'G3', 'D3', 'A2', 'E2']
 const STANDARDS: Record<number, string[][]> = {
@@ -75,15 +78,32 @@ interface Line {
   number: number
   text: string
   label: string | null
+  /** Has a bar line at the start, or a label. Counting lines above a tab have neither. */
+  framed: boolean
   content: string
+  /** Words after the end of the tab, such as "x4". */
+  after: string
+}
+
+/** Splits what follows the last bar line into an unfinished bar and words. */
+function splitTail(tail: string): [bar: string, after: string] {
+  const [, bar, rest = ''] = /^(\s*[^\s-]*-\S*)(.*)$/.exec(tail) ?? []
+  if (bar === undefined) return ['', tail.trim()]
+  return /^[-\s\dhpbrxt~/\\()]*$/i.test(rest) && rest.includes('-') ? [tail, ''] : [bar, rest.trim()]
 }
 
 function readLine(text: string, number: number): Line | null {
-  const [, label, content = ''] = /^\s*(?:([A-Ga-g][#b]?\d?)\s*)?([|:\-\d].*)$/.exec(text) ?? []
-  if (!/--|-\|/.test(content)) return null
-  // Strumming, counting and lyrics can hold dashes too.
-  if (/[a-wyz]{3}/i.test(content.slice(0, content.lastIndexOf('|') + 1 || undefined)) || /[A-GI-OQ-WYZ]/.test(content.replace(/\|[^|-]*$/, ''))) return null
-  return { number, text, label: label ? capital(label) : null, content: content.replace(/^\|/, '').trimEnd() }
+  const [, label, body = ''] = /^\s*(?:([A-Ga-g][#b]?\d?)\s*)?([|:\-\d].*)$/.exec(text) ?? []
+  const whole = label ? body.replace(/^-(?=\|)/, '') : body
+  if (!whole.includes('-')) return null
+  const hasBarLine = whole.startsWith('|')
+  const inner = whole.replace(/^\|/, '')
+  const end = inner.lastIndexOf('|') + 1
+  const [open, after] = splitTail(inner.slice(end))
+  const content = inner.slice(0, end) + open
+  // Strumming, counting and lyrics can hold dashes too. A bar line at the start leaves no doubt.
+  if (!hasBarLine && (!/--|-\|/.test(content) || /[a-wyz]{3}/i.test(content) || /[AC-GI-LNOQSU-WYZ]/.test(content))) return null
+  return { number, text, label: label ? capital(label) : null, framed: hasBarLine || label !== undefined, content, after }
 }
 
 function splitRun(run: Line[]): Line[][] {
@@ -113,6 +133,12 @@ function readBar(bar: string, string: number, unknown: (character: string) => vo
   for (let at = 0; at < bar.length; ) {
     const character = bar[at]!.toLowerCase()
     const rest = bar.slice(at)
+    const words = at === 0 || /[-\s]/.test(bar[at - 1]!) ? NOT_NOTES.exec(rest)?.[0] : undefined
+    if (words) {
+      unknown(words)
+      at += words.length
+      continue
+    }
     const last = found.at(-1)?.note
     const attached = end === at ? last : undefined
     const pair = /^[1-9]\d/.exec(rest)?.[0]
@@ -142,9 +168,10 @@ function readBar(bar: string, string: number, unknown: (character: string) => vo
       if (!last.marks.includes('vibrato')) last.marks.push('vibrato')
       if (attached) end = at + 1
     } else if (character === 'b' && attached && attached.fret !== null && !attached.bend) {
+      const [named, amount] = /^b\(?(full|[13]\/[24])\)?/i.exec(rest) ?? []
       const [target = '', plain, bracketed] = /^b(?:(\d\d?)|\((\d\d?)\))/i.exec(rest) ?? []
-      const semitones = Number(plain ?? bracketed ?? 0) - attached.fret
-      if (semitones > 0) size = target.length
+      const semitones = (amount && FRACTIONS[amount.toLowerCase()]) || Number(plain ?? bracketed ?? 0) - attached.fret
+      if (semitones > 0) size = (named ?? target).length
       const release = /^r(?:\d\d?|\(\d\d?\))?/i.exec(rest.slice(size))?.[0] ?? ''
       size += release.length
       attached.bend = { semitones: semitones > 0 ? semitones : FULL_BEND, release: release !== '' }
@@ -178,13 +205,8 @@ const span = (numbers: number[]) => {
 function readSystem(lines: Line[], ignored: Found[]): TabBar[] {
   const extra: Found[] = []
   const pieces = lines.map(line => {
-    const parts = line.content.split('|')
-    const after = parts.length > 1 ? parts.at(-1)! : ''
-    if (after.trim() && !after.includes('-')) {
-      extra.push({ line: line.number, text: after.trim() })
-      parts.pop()
-    }
-    return parts.filter(part => part.trim())
+    if (line.after) extra.push({ line: line.number, text: line.after })
+    return line.content.split('|').filter(part => part.trim())
   })
   const count = pieces[0]!.length
   if (!pieces.every(parts => parts.length === count)) {
@@ -210,7 +232,7 @@ function readSystem(lines: Line[], ignored: Found[]): TabBar[] {
 export function readTab(text: string): TextTab | null {
   const ignored: Found[] = []
   const runs: Line[][] = [[]]
-  const rows = text.replace(/\r\n?/g, '\n').replaceAll('\u00a0', ' ').replace(/[–—−]/g, '-').replaceAll('│', '|').split('\n')
+  const rows = text.replace(/\r\n?/g, '\n').replace(/[\u00a0\t]/g, ' ').replace(/[‐‑‒–—―−─━]/g, '-').replace(/[│┃｜]/g, '|').split('\n')
   rows.forEach((row, index) => {
     const line = readLine(row, index + 1)
     if (line) return runs.at(-1)!.push(line)
@@ -219,20 +241,23 @@ export function readTab(text: string): TextTab | null {
   })
 
   let systems = runs.flatMap(run => {
-    const named = run.filter(line => line.label)
-    const strings = named.length >= MIN_STRINGS ? named : run
+    const framed = run.filter(line => line.framed)
+    const strings = framed.length >= MIN_STRINGS ? framed : run
     const systems = splitRun(strings).filter(lines => lines.length >= MIN_STRINGS && lines.length <= MAX_STRINGS)
     const used = new Set(systems.flat())
     for (const line of run) if (!used.has(line)) ignored.push({ line: line.number, text: line.text.trim() })
     return systems
   })
-  const first = systems[0]
-  if (!first) return null
+  const times = new Map<number, number>()
+  for (const { length } of systems) times.set(length, (times.get(length) ?? 0) + 1)
+  const usual = [...times].reduce((best, count) => (count[1] > best[1] ? count : best), [0, 0])[0]
   systems = systems.filter(lines => {
-    if (lines.length === first.length) return true
-    ignored.push({ line: lines[0]!.number, text: `Lines ${lines[0]!.number}-${lines.at(-1)!.number}: ${lines.length} strings instead of ${first.length}` })
+    if (lines.length === usual) return true
+    ignored.push({ line: lines[0]!.number, text: `Lines ${lines[0]!.number}-${lines.at(-1)!.number}: ${lines.length} strings instead of ${usual}` })
     return false
   })
+  const first = systems[0]
+  if (!first) return null
 
   const labels = first.map(line => line.label)
   const asWritten = tune(labels)

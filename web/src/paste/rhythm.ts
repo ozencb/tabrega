@@ -26,8 +26,10 @@ const FINER = [8, 6, 16]
 const isTriplet = (perQuarter: number) => perQuarter % 3 === 0
 
 const MAX_PAD = 3
-const STRETCHES = [0, 1, -1, 2, -2]
+const STRETCHES = [0, 1, -1, 2, -2, 3]
 const STRETCH_COST = 0.008
+/** A few dashes before the first note are more often a margin than a rest. */
+const LATE_START_COST = 0.02
 /** How much better triplets must fit before they are used. */
 const TRIPLET_LEAD = 0.01
 
@@ -65,7 +67,8 @@ function fit(columns: number[], width: number, quarters: number, perQuarter: num
       const slots = exact.map(Math.round)
       if (slots.at(-1)! >= count || slots.some((slot, index) => slot === slots[index - 1])) continue
       const cost = slots.reduce((sum, slot, index) => sum + Math.abs(exact[index]! - slot) / perQuarter + offBeat(slot, perQuarter), 0)
-      const error = cost / columns.length + Math.abs(stretch) * STRETCH_COST
+      const late = slots[0]! > 0 && columns[0]! <= MAX_PAD ? LATE_START_COST : 0
+      const error = cost / columns.length + Math.abs(stretch) * STRETCH_COST + late
       if (!best || error < best.error - 1e-9) best = { slots, error }
     }
   }

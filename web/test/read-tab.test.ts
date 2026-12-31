@@ -136,3 +136,64 @@ test('reads a tuning typed by hand, lowest first', () => {
   expect(parseTuning('E3 A2 D3 G3 B3 E4', 6)?.at(-1)).toBe('E3')
   for (const wrong of ['E A D', 'H A D G B E', '', 'E A D G B E x']) expect(parseTuning(wrong, 6)).toBeNull()
 })
+
+test('never reads a tab as having fewer strings than it shows', () => {
+  const rest = ['B|--1----|', 'G|-------|', 'D|-------|', 'A|-------|', 'E|-------|']
+  for (const top of ['e|--7B9--|', 'e|--7bfull--|', 'e|--0--1-| 2x - fade', 'e|--0--1-| (play twice - slowly)', 'e|--0--let ring-|', 'e|-0-3-5-7|', '|--0----|']) {
+    const tab = read([top, ...rest].join('\n'))
+    expect(tab.tuning, top).toEqual(STANDARD)
+    expect(tab.bars, top).toHaveLength(1)
+    expect(tab.bars[0]!.events.flatMap(event => event.notes).find(note => note.fret === 1 && note.string === 2), top).toBeDefined()
+  }
+  expect(notes('-7B9-')[0]!.bend).toEqual({ semitones: 2, release: false })
+  expect(notes('-7bfull-').map(note => note.bend)).toEqual([{ semitones: 2, release: false }])
+})
+
+test('goes by the usual number of strings, not the first', () => {
+  const four = system('BGDA', '-0-', '---', '---', '---')
+  const tab = read(`${four}\n\n${only('-0-')}\n\n${only('-0-')}`)
+  expect(tab.tuning).toEqual(STANDARD)
+  expect(tab.bars).toHaveLength(2)
+  expect(tab.ignored).toEqual(['Lines 1-4: 4 strings instead of 6'])
+})
+
+test('lists repeat counts, endings and words instead of reading them as notes', () => {
+  const inside = (line: string) => {
+    const tab = read(only(line))
+    return [tab.bars.flatMap(bar => bar.events.flatMap(event => event.notes.map(note => note.fret))), tab.ignored]
+  }
+  expect(inside('-0--0--x4--')).toEqual([[0, 0], ['"x4" in line 6']])
+  expect(inside('-0--(2x)--')).toEqual([[0], ['"(2x)" in line 6']])
+  expect(inside('1.--0--')).toEqual([[0], ['"1." in line 6']])
+  expect(inside('-0--let ring--')).toEqual([[0], ['"let" in line 6', '"ring" in line 6']])
+  const open = only('-0-').replaceAll(/\|$/gm, '')
+  expect(read(`${open} x4`).ignored).toEqual(['x4'])
+  expect(read(`${open} x4`).bars[0]!.events).toHaveLength(1)
+})
+
+test('reads bends written as fractions', () => {
+  for (const [bend, semitones] of [['1/2', 1], ['(1/2)', 1], ['1/4', 0.5], ['3/4', 1.5]] as const) {
+    expect(notes(`-7b${bend}-`)).toEqual([{ string: 6, fret: 7, marks: [], bend: { semitones, release: false } }])
+  }
+})
+
+test('does not take a counting line above an unlabelled tab for a string', () => {
+  const tab = read(` 1--2--3--4--\n${['|--0----|', ...Array(5).fill('|-------|')].join('\n')}`)
+  expect(tab.tuning).toEqual(STANDARD)
+  expect(tab.ignored).toEqual(['1--2--3--4--'])
+  expect(tab.bars[0]!.events[0]!.notes[0]!.string).toBe(1)
+})
+
+test('reads other ways to draw lines', () => {
+  const plain = only('-0---2-')
+  expect(readTab(plain.replaceAll('|', '-|').replaceAll(/\s*-\|$/gm, '|'))).toEqual(readTab(plain))
+  expect(readTab(plain.replaceAll('-', '─').replaceAll('|', '┃'))).toEqual(readTab(plain))
+  expect(readTab(plain.replaceAll('--', '‐‑'))).toEqual(readTab(plain))
+  expect(readTab(plain.replaceAll(/^/gm, '\t'))).toEqual(readTab(plain))
+})
+
+test('reads a very long tab without stalling the page', () => {
+  const start = performance.now()
+  expect(read('e|-\n'.repeat(50_000)).bars).toHaveLength(12_500)
+  expect(performance.now() - start).toBeLessThan(1000)
+})
