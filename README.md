@@ -27,7 +27,7 @@ On a phone:
 - **Jam:** improvise over blues, rock, metal and jazz backing tracks, or build your own. A large neck shows the scale, the current chord and where the next one is close
 - **Library:** import Guitar Pro and MusicXML files, paste text tabs, or upload alphaTex, and keep your songs as plain files on your own server, with search, favorites and setlists
 - **Linked collections:** paste a link to a song or a collection hosted elsewhere, then play it or save a copy
-- **Export:** download any song as its own file or for Guitar Pro
+- **Print and export:** print the tracks on screen (or save them as PDF), and download any song as its own file or for Guitar Pro
 - **Keyboard:** find, open and practice songs without the mouse. Press `?` for the keys
 - **Themes:** Songbook, Gruvbox, Catppuccin, Nord and Solarized, each light and dark
 - **Editor:** click the tab and type frets, or edit the song as text. Both views stay in step, and you can play from any beat

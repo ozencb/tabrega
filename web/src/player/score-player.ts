@@ -57,6 +57,19 @@ function themeColors() {
   }
 }
 
+// 190 mm, which fits A4 and US Letter inside 10 mm margins.
+const PAPER_WIDTH = 718
+
+/** Black on white, whatever the theme. */
+const PAPER_COLORS = {
+  staffLineColor: '#777777',
+  barSeparatorColor: '#444444',
+  barNumberColor: '#444444',
+  mainGlyphColor: '#000000',
+  secondaryGlyphColor: '#444444',
+  scoreInfoColor: '#000000',
+}
+
 /** alphaTab prints "All Rights Reserved" under every copyright line, which is wrong for free music. */
 function hideDefaultRights(score: model.Score): void {
   score.style ??= new model.ScoreStyle()
@@ -97,6 +110,7 @@ export class ScorePlayer {
     error: new Set(),
   }
   private readonly cleanup: (() => void)[] = []
+  private endPrint = () => {}
   private ready = false
   private midiLoaded = false
   private loop: BarRange | null = null
@@ -347,7 +361,58 @@ export class ScorePlayer {
     this.redraw()
   }
 
+  /**
+   * Draws the shown tracks again for paper, then opens the print dialog. alphaTab's
+   * own print() is not used: it needs a popup window, and keeps the theme's colors.
+   */
+  print(): void {
+    const { score } = this.api
+    if (!score) return
+    this.endPrint()
+    const sheet = document.createElement('div')
+    sheet.className = 'print-sheet'
+    sheet.style.width = `${PAPER_WIDTH}px`
+    document.body.append(sheet)
+    const paper = new AlphaTabApi(sheet, {
+      core: { fontDirectory: '/font/', enableLazyLoading: false },
+      display: { resources: PAPER_COLORS, scale: 0.8, stretchForce: 0.8 },
+      player: { playerMode: PlayerMode.Disabled },
+    })
+    const title = document.title
+    let frame = 0
+    // Not `afterprint`: some phone browsers send it while the page is still being read. Anyone
+    // who can touch the page or press a key again is done with the dialog.
+    const over = ['pointerdown', 'keydown']
+    const end = () => {
+      this.endPrint = () => {}
+      for (const event of over) removeEventListener(event, end, true)
+      cancelAnimationFrame(frame)
+      document.title = title
+      paper.destroy()
+      sheet.remove()
+    }
+    this.endPrint = end
+    paper.postRenderFinished.on(() => {
+      if (frame) return
+      // The drawing reaches the page a frame later.
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          // Browsers suggest the page title as the name of a PDF.
+          document.title = score.artist ? `${score.title} - ${score.artist}` : score.title
+          for (const event of over) addEventListener(event, end, true)
+          window.print()
+        })
+      })
+    })
+    paper.error.on(error => {
+      end()
+      this.emit('error', error.message)
+    })
+    paper.renderScore(score, this.shownTracks)
+  }
+
   destroy(): void {
+    this.endPrint()
     this.cleanup.forEach(run => run())
     this.api.destroy()
   }

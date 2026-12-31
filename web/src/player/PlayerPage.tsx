@@ -2,7 +2,7 @@ import './player.css'
 import type { model } from '@coderline/alphatab'
 import { useQuery } from '@tanstack/react-query'
 import type { PlayerState, Song } from '@tabrega/shared/api'
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type RefObject } from 'react'
 import { Link, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
 import { isDemo } from '../demo.ts'
@@ -49,13 +49,14 @@ export function PlayerPage() {
   // Opening, reloading and going back are all POP. Sound starts only when the run itself moves here.
   const autoStart = useNavigationType() !== 'POP' && running
   const back = () => void navigate(setlist ? `/?setlist=${setlist}` : '/')
+  const player = useRef<ScorePlayer | null>(null)
   // With a player shown, Escape is its to handle, as it may have a panel to close first.
   const playable = !problem && parsed && !('errors' in parsed) && details.data
   useKeys(playable ? {} : { Escape: back })
 
   return (
     <div className="page">
-      <PlayerHeader song={song} isJam={isJam} />
+      <PlayerHeader song={song} isJam={isJam} onPrint={playable ? () => player.current?.print() : undefined} />
       {problem ? (
         <main className="notice">
           <h2>This song could not be opened</h2>
@@ -67,7 +68,7 @@ export function PlayerPage() {
       ) : parsed && 'errors' in parsed ? (
         <Mistakes errors={parsed.errors} />
       ) : parsed && details.data ? (
-        <Player key={`${id}-${params.get('at')}-${file.dataUpdatedAt}`} running={running} autoStart={autoStart} onFinished={next} onBack={back} song={details.data.song} saved={details.data.state} score={parsed.score} />
+        <Player playerRef={player} key={`${id}-${params.get('at')}-${file.dataUpdatedAt}`} running={running} autoStart={autoStart} onFinished={next} onBack={back} song={details.data.song} saved={details.data.state} score={parsed.score} />
       ) : (
         <main className="score-sheet" aria-busy="true" />
       )}
@@ -159,7 +160,7 @@ function EditButton({ song, query }: { song: Song; query: string }) {
   )
 }
 
-function PlayerHeader({ song, isJam }: { song: Song | undefined; isJam: boolean }) {
+function PlayerHeader({ song, isJam, onPrint }: { song: Song | undefined; isJam: boolean; onPrint: (() => void) | undefined }) {
   const navigate = useNavigate()
   const toast = useToast()
   const favorite = useFavorite()
@@ -209,7 +210,7 @@ function PlayerHeader({ song, isJam }: { song: Song | undefined; isJam: boolean 
             onClick={() => favorite.mutate(song)}
           />
           <IconButton icon="settings" label="Settings" onClick={openSettings} />
-          <SongMenu key={`menu-${song.id}`} song={song} onDeleted={() => void navigate(`/${query}`)} />
+          <SongMenu key={`menu-${song.id}`} song={song} onPrint={onPrint} onDeleted={() => void navigate(`/${query}`)} />
         </>
       )}
     </header>
@@ -226,9 +227,11 @@ interface PlayerProps {
   autoStart: boolean
   onFinished: (() => void) | undefined
   onBack(): void
+  /** For the header, which is outside, to reach the player. */
+  playerRef: RefObject<ScorePlayer | null>
 }
 
-function Player({ song, saved, score, running, autoStart, onFinished, onBack }: PlayerProps) {
+function Player({ song, saved, score, running, autoStart, onFinished, onBack, playerRef }: PlayerProps) {
   const toast = useToast()
   const scroller = useRef<HTMLElement>(null)
   const host = useRef<HTMLDivElement>(null)
@@ -269,7 +272,9 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack }: 
     next.on('passFinished', onPassFinished)
     next.on('error', onEvent)
     setPlayer(next)
+    playerRef.current = next
     return () => {
+      playerRef.current = null
       next.destroy()
       setPlayer(null)
       setReady(false)
@@ -277,7 +282,7 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack }: 
       setCurrentBar(0)
       setRun(null)
     }
-  }, [changeLoop])
+  }, [changeLoop, playerRef])
 
   useEffect(() => player?.showTracks(state.shownTracks), [player, state.shownTracks])
   useEffect(() => player?.setStaff(state.staff), [player, state.staff])

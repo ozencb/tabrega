@@ -79,3 +79,16 @@
   .player-bar.full .readout { min-width: 48px; }
   .player-bar.full .play { min-width: 48px; }
 }
+
+/* The copy of the score that print() draws. It is off the screen, and alone on paper. */
+.print-sheet { position: absolute; top: 0; left: -10000px; }
+@media print {
+  @page { margin: 10mm; }
+  body:has(> .print-sheet) { height: auto; overflow: visible; background: #fff; color: #000; }
+  :root:has(.print-sheet) { height: auto; background: #fff; color-scheme: light; }
+  body:has(> .print-sheet) > :not(.print-sheet) { display: none !important; }
+  /* Room for the title, which is drawn a little above its box. */
+  .print-sheet { position: static; margin: auto; padding-top: 8px; }
+  .print-sheet .at-surface { height: auto !important; }
+  .print-sheet .at-surface > div { position: relative !important; top: auto !important; left: auto !important; break-inside: avoid; }
+}

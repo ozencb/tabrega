@@ -16,9 +16,11 @@ interface Props {
   song: Song
   onRemoveFromSetlist?: (() => void) | undefined
   onDeleted?: () => void
+  /** Given where the score is shown. */
+  onPrint?: (() => void) | undefined
 }
 
-export function SongMenu({ song, onRemoveFromSetlist, onDeleted }: Props) {
+export function SongMenu({ song, onRemoveFromSetlist, onDeleted, onPrint }: Props) {
   const toast = useToast()
   const [dialog, setDialog] = useState<'setlist' | 'delete' | null>(null)
   const remove = useChange(api.deleteSong, () => {
@@ -35,6 +37,7 @@ export function SongMenu({ song, onRemoveFromSetlist, onDeleted }: Props) {
 
   const items: MenuItem[] = [{ label: 'Add to setlist', onSelect: () => setDialog('setlist') }]
   if (onRemoveFromSetlist) items.push({ label: 'Remove from setlist', onSelect: onRemoveFromSetlist })
+  if (onPrint) items.push({ label: 'Print', onSelect: onPrint })
   if (!song.unavailable) {
     items.push({ label: 'Download', onSelect: () => save('stored') }, { label: 'Download as Guitar Pro', onSelect: () => save('guitar-pro') })
   }
