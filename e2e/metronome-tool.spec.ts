@@ -116,6 +116,16 @@ test('fits the screen with the most beats', async ({ page, app }) => {
   for (const beat of await beats(page).all()) expect((await beat.boundingBox())!.width).toBeGreaterThanOrEqual(40)
 })
 
+test('fits the narrowest phones', async ({ page, app }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await open(page, app)
+  await tempo(page).fill('300')
+  const buttons = await page.locator('.tempo .button').all()
+  expect(buttons).toHaveLength(4)
+  for (const step of buttons) await expect(step).toBeInViewport({ ratio: 1 })
+  expect(await page.locator('.tempo').evaluate(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)).toBeLessThanOrEqual(0)
+})
+
 test.describe('sound', () => {
   test.use({ bypassCSP: true })
 
