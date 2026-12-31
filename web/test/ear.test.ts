@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { pitch, TUNINGS } from '../src/editor/tunings.ts'
 import { CHORD_TYPES } from '../src/tools/chords.ts'
 import { DEFAULT_EAR } from '../src/tools/ear-settings.ts'
-import { answersOf, chordNotes, LEVELS, makeQuestion, weightName, type EarQuestion, type EarSettings, type Exercise } from '../src/tools/ear.ts'
+import { answersOf, chordNotes, INTERVALS, LEVELS, makeQuestion, mixUps, weightName, type EarQuestion, type EarSettings, type Exercise } from '../src/tools/ear.ts'
 import { seeded } from './seeded.ts'
 
 const MAJOR = [0, 2, 4, 5, 7, 9, 11]
@@ -102,4 +102,15 @@ test('asks for what was missed more often', () => {
   expect(ratio).toBeGreaterThan(8 * 0.85)
   expect(ratio).toBeLessThan(8 * 1.15)
   expect(weightName(makeQuestion(at('phrases', 1), {}, random))).toBeNull()
+})
+
+test('sums up what was mixed up, the most frequent first', () => {
+  const wrong = [
+    { asked: 'Octave', taken: 'Perfect 5th' },
+    ...Array.from({ length: 3 }, () => ({ asked: 'Minor 3rd', taken: 'Major 3rd' })),
+    ...Array.from({ length: 2 }, () => ({ asked: 'm7', taken: 'minor (m)' })),
+  ]
+  expect(mixUps(wrong)).toEqual(['Minor 3rd, taken for major 3rd: 3 times', 'm7, taken for minor (m): 2 times', 'Octave, taken for perfect 5th: once'])
+  expect(mixUps([])).toEqual([])
+  expect(mixUps(INTERVALS.map(({ name }) => ({ asked: 'Tritone', taken: name })))).toHaveLength(5)
 })

@@ -89,3 +89,25 @@ export function makeQuestion(settings: EarSettings, weights: Weights, random: ()
   // No note comes twice, as the microphone may not hear one again that still rings.
   return { kind: 'phrases', notes: Array.from({ length: count }, () => root + left.splice(below(left.length), 1)[0]!) }
 }
+
+const MOST_MIX_UPS = 5
+/** In the middle of a sentence. Chord types keep their capitals, as M and m differ. */
+export const inWords = (answer: string): string => (INTERVALS.some(({ name }) => name === answer) ? answer.toLowerCase() : answer)
+
+export interface MixUp {
+  asked: string
+  taken: string
+}
+
+/** What was taken for what, the most frequent first. */
+export function mixUps(wrong: MixUp[]): string[] {
+  const counts = new Map<string, number>()
+  for (const { asked, taken } of wrong) {
+    const line = `${asked}, taken for ${inWords(taken)}`
+    counts.set(line, (counts.get(line) ?? 0) + 1)
+  }
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, MOST_MIX_UPS)
+    .map(([line, count]) => `${line}: ${count === 1 ? 'once' : `${count} times`}`)
+}

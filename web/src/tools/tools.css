@@ -112,6 +112,15 @@
   .quiz-question h2 { font-size: 24px; }
   .quiz-notes[data-all='true'] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+
+.ear-answers { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.ear-answers .button { height: 46px; padding: 0 4px; }
+.ear .icon { fill: currentColor; }
+.ear .quiz-question ul { margin: 6px 0 0; padding: 0; list-style: none; }
+@media (max-width: 699px) {
+  .ear-answers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ear-answers .button { font-size: 14px; white-space: normal; line-height: 1.15; }
+}
 /* Every place on the neck stays large enough to tap. */
 @media (max-width: 335px) {
   .tools .neck:not(.whole) { width: calc(100% + 20px); margin-inline: -10px; }

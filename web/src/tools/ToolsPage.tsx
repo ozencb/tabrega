@@ -45,6 +45,12 @@ export function ToolsPage() {
               <small className="muted">Learn where every note is on the neck.</small>
             </Link>
           </li>
+          <li>
+            <Link to="/tools/ear">
+              <strong>Ear training</strong>
+              <small className="muted">Recognize intervals and chords, and play back what you hear.</small>
+            </Link>
+          </li>
         </ul>
       </main>
     </div>
