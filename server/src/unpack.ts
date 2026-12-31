@@ -42,8 +42,12 @@ function checkZip(bytes: Buffer, required: string, limits: Limits): boolean {
     if (entries > limits.entries) throw new TooLargeError()
     const flags = bytes.readUInt16LE(at + 6)
     const method = bytes.readUInt16LE(at + 8)
-    const nameEnd = at + 30 + bytes.readUInt16LE(at + 26)
-    const start = nameEnd + bytes.readUInt16LE(at + 28)
+    // alphaTab reads both lengths as signed and would jump backwards.
+    const nameLength = bytes.readInt16LE(at + 26)
+    const extraLength = bytes.readInt16LE(at + 28)
+    if (nameLength < 0 || extraLength < 0) return false
+    const nameEnd = at + 30 + nameLength
+    const start = nameEnd + extraLength
     let size = bytes.readUInt32LE(at + 22)
     let packedSize = size
     if (method === 8) ({ size, packedSize } = inflate(bytes.subarray(start), limits.bytes - total))
@@ -99,23 +103,27 @@ function unpackGpx(bytes: Buffer, maxBytes: number): Buffer | null {
 }
 
 /** Entries can share sectors, so a small file can claim to hold a lot. Reads them as alphaTab does. */
-function checkSectors(bytes: Buffer, limits: Limits): void {
+function checkSectors(bytes: Buffer, limits: Limits): boolean {
   const data = bytes.subarray(4)
   let entries = 0
   let total = 0
+  let pointers = 0
   for (let at = SECTOR; at + 3 < data.length; at += SECTOR) {
     if (data.readInt32LE(at) !== 2) continue
     if (++entries > limits.entries) throw new TooLargeError()
-    let pointer = at + 148
-    if (pointer + 4 > data.length) return
-    total += Math.max(0, data.readInt32LE(at + 140))
+    const size = data.readInt32LE(at + 140)
+    if (size < 0) return false
+    total += size
     if (total > limits.bytes) throw new TooLargeError()
-    for (; pointer + 4 <= data.length; pointer += 4) {
-      const start = data.readInt32LE(pointer) * SECTOR
-      if (start <= 0 || start >= data.length) break
-      at = Math.max(at, start)
+    for (let pointer = at + 148; ; pointer += 4) {
+      const sector = data.readInt32LE(pointer)
+      if (sector === 0) break
+      if (sector < 0 || sector * SECTOR >= data.length) return false
+      if (++pointers > limits.bytes / SECTOR) throw new TooLargeError()
+      at = Math.max(at, sector * SECTOR)
     }
   }
+  return true
 }
 
 function check(ext: string, bytes: Buffer, limits: Limits): Uint8Array | null {
@@ -129,8 +137,7 @@ function check(ext: string, bytes: Buffer, limits: Limits): Uint8Array | null {
     case '.gpx': {
       const plain = startsWith(bytes, 'BCFZ') ? unpackGpx(bytes, limits.bytes) : bytes
       if (!plain || !startsWith(plain, 'BCFS')) return null
-      checkSectors(plain, limits)
-      return plain
+      return checkSectors(plain, limits) ? plain : null
     }
     default:
       return startsWith(bytes, 'FICHIER GUITAR PRO', 1) ? bytes : null
