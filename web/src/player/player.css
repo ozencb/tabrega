@@ -28,6 +28,11 @@
 .bar-strip button.looped[aria-current] { box-shadow: inset 0 -4px 0 var(--on-accent); }
 .strip-row .clear-loop { height: 28px; padding: 0 8px; }
 
+.player-neck { padding: 6px 20px; border-top: 1px solid var(--line); background: var(--paper); }
+.player-neck p { padding: 10px 0; color: var(--muted); font-size: 14px; text-align: center; }
+.player-neck .neck, .player-neck .neck.whole { max-width: none; overflow: visible; }
+.player-neck .neck svg, .player-neck .neck.whole svg { min-width: 0; max-height: 28dvh; }
+
 .panel-anchor { position: relative; }
 .panel { position: absolute; right: 16px; bottom: 12px; z-index: 5; width: 340px; max-height: calc(100dvh - 160px); overflow: auto; padding: 16px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .panel h2 { margin-bottom: 10px; font: 600 18px/1.25 var(--serif); }
@@ -60,7 +65,17 @@
   .player-bar.full .play { min-width: 56px; }
   .player-bar.full .controls > .button:not(.play, .step, .readout) span { display: none; }
   .player-bar .readout { font-size: 20px; min-width: 56px; }
+  .player-bar.full .step { min-width: 36px; }
+  .player-bar.full .readout { min-width: 52px; }
+  .player-neck { padding: 4px 8px; }
   .bar-strip button { height: 36px; flex-basis: 26px; }
   .strip-row .clear-loop { height: 44px; min-width: 44px; }
   .panel { left: 0; right: 0; bottom: 0; width: auto; border-radius: var(--radius) var(--radius) 0 0; }
+}
+/* The narrowest phones have no room for the usual widths. */
+@media (max-width: 389px) {
+  .player-bar.full .button { min-width: 40px; }
+  .player-bar.full .step { min-width: 32px; }
+  .player-bar.full .readout { min-width: 48px; }
+  .player-bar.full .play { min-width: 48px; }
 }

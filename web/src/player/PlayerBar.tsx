@@ -17,6 +17,9 @@ interface Props {
   onPanel(panel: Panel): void
   onLoop(): void
   onClick(): void
+  /** Whether the neck is open. */
+  neck?: boolean
+  onNeck?(): void
   onSpeed?(direction: 1 | -1): void
   /** Shown above the controls of the player. */
   strip?: ReactNode
@@ -29,7 +32,7 @@ export function describeLoop(loop: PlayerState['loop']): string {
   return loop.startBar === loop.endBar ? `Bar ${loop.startBar + 1}` : `${loop.startBar + 1} to ${loop.endBar + 1}`
 }
 
-export function PlayerBar({ state, speed, training, ready, playing, panel, onPlay, onPanel, onLoop, onClick, onSpeed, strip, compact }: Props) {
+export function PlayerBar({ state, speed, training, ready, playing, panel, onPlay, onPanel, onLoop, onClick, neck, onNeck, onSpeed, strip, compact }: Props) {
   // The editor gives most letters to notes, so only the keys it shares are shown there.
   const hint = (k: string) => (k && (!compact || k === 'L') ? <Key k={k} /> : null)
   const button = (icon: IconName, label: string, text: ReactNode, key: string, props: object, run: () => void) => (
@@ -83,6 +86,7 @@ export function PlayerBar({ state, speed, training, ready, playing, panel, onPla
         <span className="grow" />
         {button('trainer', 'Trainer', 'Trainer', 'T', { 'aria-expanded': panel === 'trainer', className: training ? 'button training' : 'button' }, () => onPanel('trainer'))}
         {metronome}
+        {button('neck', 'Neck', 'Neck', 'N', { 'aria-pressed': neck }, () => onNeck?.())}
         {button('tracks', 'Tracks', 'Tracks', 'V', { 'aria-expanded': panel === 'tracks' }, () => onPanel('tracks'))}
       </div>
     </div>

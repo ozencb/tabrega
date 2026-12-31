@@ -26,7 +26,7 @@ import { useHelpers } from './helpers.ts'
 import { readJam, UNREADABLE, writeJam, type Notes } from './jam-file.ts'
 import { HelperBar, JamBar, MixPanel, type Mix } from './JamBar.tsx'
 import { Neck } from './Neck.tsx'
-import { neckMarks, type Layers } from './neck.ts'
+import { neckMarks, TUNINGS, type Layers } from './neck.ts'
 import type { PartKind } from './parts.ts'
 import { loadSounds } from './sounds.ts'
 import { TheoryChart, TheoryDialog } from './TheoryChart.tsx'
@@ -310,7 +310,7 @@ function JamScreen({ initial, isNew = false, file }: ScreenProps) {
           </div>
           <Neck
             marks={marks}
-            tuning={helpers.tuning}
+            strings={TUNINGS[helpers.tuning].strings}
             position={helpers.position}
             label={helpers.label}
             nameOf={note => noteName(note, jam.key, jam.scale, chord)}

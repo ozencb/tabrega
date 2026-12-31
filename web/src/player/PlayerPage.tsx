@@ -19,8 +19,10 @@ import { usePopups } from '../ui/popups.tsx'
 import { useToast } from '../ui/Toast.tsx'
 import { stepSpeed, withEnd, withStart, type BarRange } from './loop.ts'
 import { BarStrip } from './BarStrip.tsx'
+import { neckStaff } from './neck-notes.ts'
 import { parseSong, type TextError } from './parse-song.ts'
 import { describeLoop, PlayerBar, type Panel } from './PlayerBar.tsx'
+import { PlayerNeck, useNeckOpen } from './PlayerNeck.tsx'
 import { ScorePlayer } from './score-player.ts'
 import { SpeedPanel } from './SpeedPanel.tsx'
 import { TracksPanel } from './TracksPanel.tsx'
@@ -235,6 +237,7 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack }: 
   const [playing, setPlaying] = useState(false)
   const [currentBar, setCurrentBar] = useState(0)
   const [panel, setPanel] = useState<Panel | null>(null)
+  const [neckOpen, toggleNeck] = useNeckOpen()
   const [trainer, setTrainer] = useState<TrainerOptions>({ settings: DEFAULT_TRAINER, metronome: true, clickOnly: false })
   const [run, setRun] = useState<TrainerRun | null>(null)
   const training = run !== null
@@ -344,6 +347,7 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack }: 
     t: () => togglePanel('trainer'),
     m: () => change({ click: !state.click }),
     v: () => togglePanel('tracks'),
+    n: toggleNeck,
   }
   useKeys({
     Escape: () => {
@@ -358,6 +362,7 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack }: 
       <main className="score-sheet" ref={scroller}>
         <div className="score" ref={host} aria-label={`Score of ${song.title}`} role="img" />
       </main>
+      {neckOpen && <PlayerNeck player={player} strung={neckStaff(score, state.shownTracks) !== undefined} />}
       <div className="panel-anchor">
         {panel && (
           <section className="panel" aria-label={PANEL_NAMES[panel]}>
@@ -387,6 +392,8 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack }: 
         onPanel={togglePanel}
         onLoop={toggleLoop}
         onClick={() => change({ click: !state.click })}
+        neck={neckOpen}
+        onNeck={toggleNeck}
         onSpeed={direction => changeSpeed(stepSpeed(speed, direction))}
         strip={
           <div className="strip-row">

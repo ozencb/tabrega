@@ -22,7 +22,7 @@ On a phone:
 
 ## What it does
 
-- **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track
+- **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track. A neck view shows where the notes you hear are fretted
 - **Speed trainer:** repeats a passage and speeds up as you go
 - **Jam:** improvise over blues, rock, metal and jazz backing tracks, or build your own. A large neck shows the scale, the current chord and where the next one is close
 - **Library:** import Guitar Pro and MusicXML files, paste text tabs, or upload alphaTex, and keep your songs as plain files on your own server, with search, favorites and setlists

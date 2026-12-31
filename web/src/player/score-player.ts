@@ -1,6 +1,7 @@
 import { AlphaTabApi, PlayerMode, ScrollMode, model, type rendering } from '@coderline/alphatab'
 import type { PlayerState } from '@tabrega/shared/api'
 import { onThemeChange } from '../theme.ts'
+import { heardNeck, neckStaff, type NeckView } from './neck-notes.ts'
 import { barRange, exactRange, wholeSong, type BarRange } from './loop.ts'
 import type { LoopRange } from './seamless-loop.ts'
 
@@ -31,6 +32,8 @@ export interface ScorePlayerEvents {
   beat: (bar: number, beat: number) => void
   /** A click on the score. The string is known only on tab. */
   pick: (beat: model.Beat, string: number | null) => void
+  /** The notes now being heard, or where the cursor is, are not the ones they were. Read them from `neck`. */
+  neck: () => void
   error: (message: string) => void
 }
 
@@ -78,6 +81,10 @@ export class ScorePlayer {
   /** A bar to scroll to once the cursor is there. */
   private revealBar: number | null = null
   private markedBars: number[] = []
+  /** Null without a shown track that has strings. */
+  neck: NeckView | null = null
+  /** What `neck` was made from, to make it again only when that changes. */
+  private neckFrom: unknown[] = []
   private readonly listeners: { [E in keyof ScorePlayerEvents]: Set<ScorePlayerEvents[E]> } = {
     ready: new Set(),
     playing: new Set(),
@@ -86,6 +93,7 @@ export class ScorePlayer {
     bar: new Set(),
     beat: new Set(),
     pick: new Set(),
+    neck: new Set(),
     error: new Set(),
   }
   private readonly cleanup: (() => void)[] = []
@@ -398,6 +406,7 @@ export class ScorePlayer {
     const index = beat?.voice.bar.index
     if (index === this.soughtBar) this.soughtBar = null
     if (index !== undefined && this.soughtBar === null) this.heard(index, tick)
+    this.showNeck(tick)
     const bounds = beat && this.api.boundsLookup?.findBeat(beat)
     if (!bounds) return
     const bar = bounds.barBounds.masterBarBounds.visualBounds
@@ -411,6 +420,22 @@ export class ScorePlayer {
       this.revealBar = null
       this.noteBand.scrollIntoView({ block: 'nearest' })
     }
+  }
+
+  /** Finds the notes from the same tick as the highlight, so the two agree. */
+  private showNeck(tick: number): void {
+    const { score, tickCache } = this.api
+    if (!score) return
+    const staff = neckStaff(score, this.shownTracks)
+    // A slice of time in which every voice of the track stays as it is.
+    const slice = staff && tickCache?.findBeat(new Set([staff.track.index]), tick)?.beatLookup
+    if (this.neckFrom[0] === staff && this.neckFrom[1] === slice) return
+    this.neckFrom = [staff, slice]
+    const beats = slice?.highlightedBeats.map(item => item.beat).filter(beat => beat.voice.bar.staff === staff)
+    const neck = staff ? heardNeck(staff, beats ?? []) : null
+    if (JSON.stringify(neck) === JSON.stringify(this.neck)) return
+    this.neck = neck
+    this.emit('neck')
   }
 
   private firstBeat(): model.Beat | undefined {

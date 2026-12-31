@@ -1,29 +1,38 @@
 import './jam.css'
-import { FRETS, POSITION_FRETS, TUNINGS, type Mark, type TuningId } from './neck.ts'
+import { FRETS, POSITION_FRETS, type Mark } from './neck.ts'
 
 const GAP = 38
 const TOP = 24
 const EDGE = 14
 const OPEN = 46
 const RADIUS = 15
-const INLAYS = [3, 5, 7, 9, 12, 15]
+const INLAYS = [3, 5, 7, 9, 12, 15, 17, 19, 21, 24]
 
 export interface NeckProps {
   marks: Mark[]
-  tuning: TuningId
+  /** MIDI notes of the open strings, the highest first. */
+  strings: number[]
   /** The first fret shown, or null for the whole neck. */
   position: number | null
+  /** How many frets a position shows. */
+  span?: number
+  /** The last fret of the whole neck. */
+  frets?: number
+  /** Show open strings even away from the first position. */
+  open?: boolean
+  capo?: number
   label: 'note' | 'role' | 'none'
   nameOf(note: number): string
   roleOf(note: number): string
 }
 
-export function Neck({ marks, tuning, position, label, nameOf, roleOf }: NeckProps) {
-  const strings = TUNINGS[tuning].strings.length
+export function Neck({ marks, strings: tuning, position, span = POSITION_FRETS, frets: end = FRETS, open = false, capo = 0, label, nameOf, roleOf }: NeckProps) {
+  const strings = tuning.length
   const first = position ?? 1
-  const last = position === null ? FRETS : position + POSITION_FRETS - 1
+  const last = position === null ? end : position + span - 1
   // Open strings belong to the first position.
-  const left = first === 1 ? OPEN : EDGE
+  const openShown = open || first === 1
+  const left = openShown ? OPEN : EDGE
   const width = position === null ? 1200 : 480
   const board = width - left - EDGE
   const height = TOP + GAP * (strings - 1) + 52
@@ -31,11 +40,11 @@ export function Neck({ marks, tuning, position, label, nameOf, roleOf }: NeckPro
 
   /** Where the wire of a fret is. On the whole neck, frets get narrower as on a guitar. */
   const wire = (fret: number) =>
-    left + board * (position === null ? (1 - 2 ** (-fret / 12)) / (1 - 2 ** (-FRETS / 12)) : (fret - first + 1) / POSITION_FRETS)
+    left + board * (position === null ? (1 - 2 ** (-fret / 12)) / (1 - 2 ** (-end / 12)) : (fret - first + 1) / span)
   const middle = (fret: number) => (fret === 0 ? left / 2 : (wire(fret - 1) + wire(fret)) / 2)
   const stringY = (string: number) => TOP + GAP * (string - 1)
   const frets = Array.from({ length: last - first + 1 }, (_, index) => first + index)
-  const shown = marks.filter(({ fret }) => (fret === 0 ? first === 1 : fret >= first && fret <= last))
+  const shown = marks.filter(({ fret }) => (fret === 0 ? openShown : fret >= first && fret <= last))
   const centre = (TOP - EDGE + bottom) / 2
 
   return (
@@ -50,9 +59,10 @@ export function Neck({ marks, tuning, position, label, nameOf, roleOf }: NeckPro
         {[first - 1, ...frets].map(fret => (
           <line key={fret} className={fret === 0 ? 'wire nut' : 'wire'} x1={wire(fret)} x2={wire(fret)} y1={TOP - EDGE} y2={bottom} />
         ))}
-        {TUNINGS[tuning].strings.map((open, index) => (
-          <line key={open} className="string" x1={left} x2={left + board} y1={stringY(index + 1)} y2={stringY(index + 1)} strokeWidth={1 + index * 0.45} />
+        {tuning.map((_, index) => (
+          <line key={index} className="string" x1={left} x2={left + board} y1={stringY(index + 1)} y2={stringY(index + 1)} strokeWidth={1 + index * 0.45} />
         ))}
+        {capo >= first && capo <= last && <rect className="capo" x={middle(capo) - 6} y={TOP - EDGE} width={12} height={bottom - TOP + EDGE} rx={6} />}
         {frets
           .filter(fret => position !== null || fret === 1 || INLAYS.includes(fret))
           .map(fret => (

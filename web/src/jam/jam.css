@@ -15,6 +15,9 @@
 .neck [data-kind='next'] .dot { stroke: none; }
 .neck [data-kind='root'] rect { fill: var(--accent); }
 .neck [data-kind='root'] text { fill: var(--on-accent); }
+.neck [data-kind='heard'] .dot { fill: var(--accent); stroke: none; }
+.neck [data-kind='heard'] text { fill: var(--on-accent); }
+.neck .capo { fill: var(--muted); }
 .neck .ring { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 3; }
 
 .jam { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 16px 20px; background: var(--paper); }
