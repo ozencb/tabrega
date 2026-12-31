@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { findPitch, WIDE, WINDOW } from '../src/tools/pitch.ts'
+import { findPitch, hearNote, WIDE, WINDOW } from '../src/tools/pitch.ts'
 
 const cents = (a: number, b: number) => 1200 * Math.log2(a / b)
 const hertz = (note: number) => 440 * 2 ** ((note - 69) / 12)
@@ -55,7 +55,7 @@ for (const rate of [44100, 48000]) {
   test.each(MIXES.map(levels => [levels]))(`hears every note up to the 15th fret at ${rate} Hz, with harmonics %j`, levels => {
     for (let note = 23; note <= 84; note++) {
       for (const cents of [-20, 0, 20]) {
-        const hz = findPitch(tone(hertz(note + cents / 100), rate, levels, 0.05), rate, WIDE)
+        const { hz } = hearNote(tone(hertz(note + cents / 100), rate, levels, 0.05), rate)
         expect(Math.round(69 + 12 * Math.log2(hz! / 440)), `note ${note}, ${cents} cents`).toBe(note)
       }
     }

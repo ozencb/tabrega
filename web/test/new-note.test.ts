@@ -2,14 +2,16 @@ import { expect, test } from 'vitest'
 import { NewNote } from '../src/tools/new-note.ts'
 import { frequency } from '../src/tools/tuning.ts'
 
+type Part = [note: number | null | 'unclear', ms: number, level?: number]
+
 /** Reads every 50 ms. Gives the notes that came out, with the time of each. */
-function listen(...parts: [note: number | null, ms: number][]): [number, number][] {
+function listen(...parts: Part[]): [number, number][] {
   const notes = new NewNote()
   const heard: [number, number][] = []
   let now = 0
-  for (const [note, ms] of parts) {
+  for (const [note, ms, level = note === null ? 0 : 0.1] of parts) {
     for (const end = now + ms; now < end; now += 50) {
-      const given = notes.add(note === null ? null : frequency(note), now)
+      const given = notes.add({ hz: typeof note === 'number' ? frequency(note) : null, level }, now)
       if (given !== null) heard.push([given, now])
     }
   }
@@ -27,26 +29,22 @@ test('leaves out what is between two notes', () => {
   expect(listen([45.35, 1000])).toEqual([[45, 150]])
 })
 
-test('gives a note again after another one or silence', () => {
-  expect(listen([45, 500], [47, 500], [45, 500]).map(([note]) => note)).toEqual([45, 47, 45])
+test('gives a note again after silence, or when it gets louder', () => {
   expect(listen([45, 500], [null, 250], [45, 500]).map(([note]) => note)).toEqual([45, 45])
+  expect(listen([45, 500], [45, 500, 0.04], [45, 500, 0.1]).map(([note]) => note)).toEqual([45, 45])
 })
 
-test('a ringing note that flickers is not new', () => {
-  expect(listen([45, 500], [null, 50], [45, 500])).toHaveLength(1)
-  expect(listen([45, 500], [47, 50], [45, 500])).toHaveLength(1)
-  expect(listen([45, 500], [null, 100], [46.5, 50], [null, 50], [45, 500])).toHaveLength(1)
+test('a ringing note is not new when another one or a noise ends', () => {
+  expect(listen([45, 500], [47, 500, 0.12], [45, 500, 0.09]).map(([note]) => note)).toEqual([45, 47])
+  expect(listen([45, 500], ['unclear', 1000, 0.3], [45, 500, 0.08])).toHaveLength(1)
 })
 
 test('a note that has begun can be left out', () => {
   const notes = new NewNote()
-  notes.add(frequency(45), 0)
+  const add = (note: number, now: number, level = 0.1) => notes.add({ hz: frequency(note), level }, now)
+  add(45, 0, 0.03)
   notes.skip()
-  expect(notes.add(frequency(45), 200)).toBeNull()
-  notes.add(frequency(47), 250)
-  expect(notes.add(frequency(47), 400)).toBe(47)
-  notes.add(null, 450)
-  notes.skip()
-  notes.add(frequency(45), 500)
-  expect(notes.add(frequency(45), 650)).toBe(45)
+  for (const now of [50, 100, 150, 200, 500]) expect(add(45, now)).toBeNull()
+  add(47, 550)
+  expect(add(47, 700)).toBe(47)
 })

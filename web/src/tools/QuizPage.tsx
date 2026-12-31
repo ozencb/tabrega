@@ -17,7 +17,7 @@ import { useMic, type MicProblem } from './mic.ts'
 import { useMidi, type MidiProblem } from './midi.ts'
 import { isNarrow, watchWidth } from './narrow.ts'
 import { NewNote } from './new-note.ts'
-import { findPitch, WIDE, WINDOW } from './pitch.ts'
+import { hearNote, WINDOW } from './pitch.ts'
 import { readQuiz, type SavedQuiz } from './quiz-settings.ts'
 import {
   advance, answer, FIRST_WEIGHT, nextWeight, pause, pickQuestion, questionsFor, RANGES, rangeOf, resume, ROUND, showAnswer, startRound, summary, weightKey,
@@ -180,7 +180,7 @@ export function QuizPage() {
     const samples = new Float32Array(WINDOW)
     const timer = setInterval(() => {
       mic.read(samples)
-      const note = played.current.add(findPitch(samples, mic.sampleRate, WIDE), performance.now())
+      const note = played.current.add(hearNote(samples, mic.sampleRate), performance.now())
       if (note !== null) heard(note)
     }, READ_EVERY_MS)
     return () => clearInterval(timer)
@@ -388,7 +388,7 @@ export function QuizPage() {
               Change settings
             </button>
           )}
-          {mic && <p className="muted">Any string with this exact pitch counts.</p>}
+          {mic && <p className="muted">Any string with this exact pitch counts. Mute strings that still ring.</p>}
           {midi.on && <p className="muted">{midi.keyboards.length ? `Listening to ${midi.keyboards.join(', ')}` : 'No keyboard connected. Plug one in.'}</p>}
           {!naming && problem && (
             <div className="problem" role="alert">

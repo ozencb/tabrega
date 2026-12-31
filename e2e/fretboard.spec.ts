@@ -506,7 +506,7 @@ test.describe('name the note', () => {
     await page.getByLabel('Sharps and flats').check()
     await button(page, 'Start').click()
     await expect(answers(page)).toHaveCount(12)
-    // Without scrolling, on every question.
+    // Without scrolling.
     await expect(answers(page).last()).toBeInViewport({ ratio: 1 })
     expect(await fits(page)).toBe(true)
   })

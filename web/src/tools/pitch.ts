@@ -68,3 +68,46 @@ export function findPitch(samples: Float32Array, sampleRate: number, { highestHz
   const bend = before - 2 * peak + after
   return sampleRate / (from + best + (bend === 0 ? 0 : (before - after) / (2 * bend)))
 }
+
+/** A harmonic this much weaker than the strongest one is not there. */
+const ABSENT = 0.03
+/** Harmonics that two notes sounding together mostly leave out. */
+const TELLING = [2, 3, 5, 7]
+
+/** How strong one frequency is in a sound. */
+function strength(samples: Float32Array, sampleRate: number, hz: number): number {
+  const turn = 2 * Math.cos((2 * Math.PI * hz) / sampleRate)
+  const fade = (2 * Math.PI) / samples.length
+  let one = 0
+  let two = 0
+  for (let at = 0; at < samples.length; at++) {
+    const next = samples[at]! * (1 - Math.cos(fade * at)) + turn * one - two
+    two = one
+    one = next
+  }
+  return Math.sqrt(Math.max(0, one * one + two * two - turn * one * two))
+}
+
+/**
+ * Two notes together repeat like one lower note that nobody played. Such a note lacks its
+ * first harmonic and several others, while a real one lacks only the first at most.
+ */
+function isTwoNotes(samples: Float32Array, sampleRate: number, hz: number): boolean {
+  const harmonics = Array.from({ length: 8 }, (_, index) => strength(samples, sampleRate, hz * (index + 1)))
+  const present = Math.max(...harmonics) * ABSENT
+  return harmonics[0]! < present && TELLING.filter(number => harmonics[number - 1]! < present).length >= 2
+}
+
+export interface Sound {
+  /** Null if no note is clear. */
+  hz: number | null
+  /** Root mean square. */
+  level: number
+}
+
+/** Hears a note up to the 15th fret, and tells one note from two. */
+export function hearNote(samples: Float32Array, sampleRate: number): Sound {
+  const level = Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length)
+  const hz = findPitch(samples, sampleRate, WIDE)
+  return { hz: hz !== null && isTwoNotes(samples, sampleRate, hz) ? null : hz, level }
+}
