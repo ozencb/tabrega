@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { pitch, TUNINGS } from '../src/editor/tunings.ts'
-import { nextWeight, pickQuestion, questionsFor, RANGES, weightKey, type Question } from '../src/tools/quiz.ts'
+import { advance, answer, nextWeight, pause, pickQuestion, questionsFor, RANGES, resume, showAnswer, startRound, summary, weightKey, type Question, type Round } from '../src/tools/quiz.ts'
 import { DEFAULT_QUIZ } from '../src/tools/quiz-settings.ts'
 
 /** Chance that is the same on every run. */
@@ -97,4 +97,51 @@ test('tunings that share a string share what is known about it', () => {
   expect(key('Standard', 5)).toBe(key('Drop D', 5))
   expect(key('Standard', 6)).not.toBe(key('Drop D', 6))
   expect(key('Standard', 5)).not.toBe(key('Standard', 5, 'name'))
+})
+
+const [first, second, third] = questionsFor(STANDARD, DEFAULT_QUIZ) as [Question, Question, Question]
+
+test('a question is missed once, however many wrong answers', () => {
+  let round = startRound(first, 0)
+  for (const now of [100, 200, 300]) round = answer(round, false, now)
+  expect(round).toMatchObject({ state: 'asking', missed: true, results: [] })
+  round = answer(round, true, 400)
+  expect(round).toMatchObject({ state: 'right', results: [{ question: first, missed: true, ms: 400 }] })
+})
+
+test('being shown the answer is a miss', () => {
+  expect(showAnswer(startRound(first, 0), 700)).toMatchObject({ state: 'shown', results: [{ question: first, missed: true, ms: 700 }] })
+})
+
+test('takes one answer for each question', () => {
+  const asking = startRound(first, 0)
+  expect(advance(asking, second, 100)).toBe(asking)
+  const right = answer(asking, true, 100)
+  expect(answer(right, false, 200)).toBe(right)
+  expect(answer(right, true, 200)).toBe(right)
+  expect(showAnswer(right, 200)).toBe(right)
+  expect(advance(right, second, 900)).toMatchObject({ state: 'asking', question: second, number: 2, missed: false })
+})
+
+test('ends after 20 questions, and sums them up', () => {
+  let round = startRound(first, 0)
+  for (let number = 1, now = 0; number <= 20; number++, now += 1000) {
+    if (number === 3 || number === 5) round = answer(round, false, now)
+    round = number === 7 ? showAnswer(round, now + 500) : answer(round, true, now + 500)
+    expect(round.number).toBe(number)
+    round = advance(round, number === 6 ? third : second, now + 1000)
+  }
+  expect(round).toMatchObject({ state: 'done', number: 20 })
+  expect(advance(round, first, 0)).toBe(round)
+  expect(summary(round)).toEqual({ right: 17, averageMs: 500, missed: [second, third] })
+})
+
+test('time stands still while paused', () => {
+  const asking = startRound(first, 1000)
+  expect(resume(asking, 1500)).toBe(asking)
+  const paused = pause(asking, 3000)
+  expect(pause(paused, 9000)).toBe(paused)
+  const right: Round = answer(resume(paused, 63_000), true, 64_000)
+  expect(right.results[0]!.ms).toBe(3000)
+  expect(pause(right, 70_000)).toBe(right)
 })

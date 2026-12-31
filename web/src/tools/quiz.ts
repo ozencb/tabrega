@@ -69,3 +69,56 @@ export function nextWeight(weight: number, missed: boolean, ms: number): number 
   if (missed) return Math.min(MOST_WEIGHT, weight * 2)
   return ms <= QUICK_MS ? Math.max(1, weight / 2) : weight
 }
+
+export const ROUND = 20
+
+export interface Round {
+  question: Question
+  /** Counted from 1. */
+  number: number
+  state: 'asking' | 'right' | 'shown' | 'done'
+  missed: boolean
+  /** When the clock last started, or null while it stands still. */
+  since: number | null
+  /** Time on this question before that. */
+  spent: number
+  results: { question: Question; missed: boolean; ms: number }[]
+}
+
+const ask = (question: Question, number: number, results: Round['results'], now: number): Round => ({
+  question, number, state: 'asking', missed: false, since: now, spent: 0, results,
+})
+
+export const startRound = (question: Question, now: number): Round => ask(question, 1, [], now)
+
+const spentBy = ({ since, spent }: Round, now: number): number => spent + (since === null ? 0 : now - since)
+
+function settle(round: Round, state: 'right' | 'shown', missed: boolean, now: number): Round {
+  const spent = spentBy(round, now)
+  return { ...round, state, missed, since: null, spent, results: [...round.results, { question: round.question, missed, ms: spent }] }
+}
+
+export function answer(round: Round, right: boolean, now: number): Round {
+  if (round.state !== 'asking') return round
+  return right ? settle(round, 'right', round.missed, now) : { ...round, missed: true }
+}
+
+export const showAnswer = (round: Round, now: number): Round => (round.state === 'asking' ? settle(round, 'shown', true, now) : round)
+
+export function advance(round: Round, next: Question, now: number): Round {
+  if (round.state === 'asking' || round.state === 'done') return round
+  return round.number === ROUND ? { ...round, state: 'done' } : ask(next, round.number + 1, round.results, now)
+}
+
+export const pause = (round: Round, now: number): Round => (round.since === null ? round : { ...round, since: null, spent: spentBy(round, now) })
+
+export const resume = (round: Round, now: number): Round => (round.state === 'asking' && round.since === null ? { ...round, since: now } : round)
+
+export function summary({ results }: Round): { right: number; averageMs: number; missed: Question[] } {
+  const missed = results.filter(result => result.missed).map(({ question }) => question)
+  return {
+    right: results.length - missed.length,
+    averageMs: results.reduce((sum, { ms }) => sum + ms, 0) / results.length,
+    missed: missed.filter((question, at) => missed.findIndex(({ string, frets }) => string === question.string && frets[0] === question.frets[0]) === at),
+  }
+}
