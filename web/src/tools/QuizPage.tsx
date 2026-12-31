@@ -118,7 +118,8 @@ export function QuizPage() {
     const now = performance.now()
     const asked = advance(round, pick(round.question), now)
     setMessage('')
-    if (naming && asked.state === 'asking') lookAt(asked.question)
+    const show = asked.state === 'done' ? summary(asked).missed[0] : naming ? asked.question : undefined
+    if (show) lookAt(show)
     setRound(document.visibilityState === 'hidden' ? pause(asked, now) : asked)
   }
   /** Takes over the round, and learns from a question that is over. */
