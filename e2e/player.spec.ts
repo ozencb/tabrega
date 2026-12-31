@@ -22,6 +22,8 @@ async function barCenters(page: Page, app: TestApp, id: number, bars: number[]) 
   await app.call('PUT', `/api/songs/${id}/player-state`, defaults)
   await page.goto(`${app.url}/songs/${id}`)
   await playable(page)
+  // The score can be drawn a moment later, and a touch before that hits nothing.
+  await expect(page.locator('.score svg text').first()).toBeVisible()
   return centers
 }
 
