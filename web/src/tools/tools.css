@@ -81,3 +81,25 @@
   .chord-modes .button { flex: 1; }
   .chord-modes { width: 100%; }
 }
+
+.tools.quiz { display: flex; flex-direction: column; gap: 18px; max-width: 1100px; }
+.quiz > * { flex: none; }
+.quiz button, .quiz .place { touch-action: manipulation; }
+.quiz .field { margin: 0; }
+.quiz [aria-pressed='true']:is(button) { background: var(--soft); border-color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
+.quiz-choices { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
+.quiz-strings { display: flex; flex-wrap: wrap; gap: 6px 4px; }
+.quiz-strings span { flex-basis: 100%; font-weight: 600; }
+.quiz-check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.quiz-strings .button { min-width: 40px; padding: 0 4px; font-weight: 600; }
+.quiz-question { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; min-height: 74px; }
+.quiz-question h2 { font: 700 28px/1.2 var(--serif); }
+.quiz-question p { min-height: 24px; }
+.quiz-count { flex: none; }
+@media (max-width: 699px) {
+  .quiz-choices .field { flex: 1; }
+  .quiz-choices select { width: 100%; }
+  .quiz-strings { width: 100%; }
+  .quiz-strings .button { flex: 1; min-width: 0; }
+  .quiz-question h2 { font-size: 24px; }
+}

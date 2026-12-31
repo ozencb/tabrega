@@ -1,0 +1,308 @@
+import './tools.css'
+import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { pitch, TUNINGS } from '../editor/tunings.ts'
+import { Neck, type NeckTap } from '../jam/Neck.tsx'
+import type { Mark } from '../jam/neck.ts'
+import { useKeys } from '../keys.ts'
+import { ConfirmDialog } from '../ui/Dialog.tsx'
+import { Icon } from '../ui/Icon.tsx'
+import { IconButton } from '../ui/IconButton.tsx'
+import { Key } from '../ui/Key.tsx'
+import { usePopups } from '../ui/popups.tsx'
+import { plainNote } from './chords.ts'
+import { keepFocus, letGo } from './focus.ts'
+import { isNarrow, watchWidth } from './narrow.ts'
+import { readQuiz, type SavedQuiz } from './quiz-settings.ts'
+import {
+  advance, answer, FIRST_WEIGHT, nextWeight, pause, pickQuestion, questionsFor, RANGES, rangeOf, resume, ROUND, showAnswer, startRound, summary, weightKey,
+  type Question, type QuizSettings, type Round,
+} from './quiz.ts'
+import { stringNames } from './tuning.ts'
+
+const KEY = 'tabrega-fretboard'
+const SPAN = 5
+const MOVE = 3
+const NEXT_MS = 700
+
+function saved(): SavedQuiz {
+  try {
+    return readQuiz(localStorage.getItem(KEY))
+  } catch {
+    return readQuiz(null)
+  }
+}
+
+const marksOf = (questions: Question[]): Mark[] =>
+  questions.flatMap(({ string, frets, note }) => frets.map(fret => ({ string, fret, note, kind: 'heard' as const, coming: false })))
+
+export function QuizPage() {
+  const navigate = useNavigate()
+  const { openSettings } = usePopups()
+  const [{ settings, weights }, setSaved] = useState(saved)
+  const [tuning, names] = TUNINGS.find(([name]) => name === settings.tuning)!
+  const strings = useMemo(() => names.map(pitch), [names])
+  const [round, setRound] = useState<Round | null>(null)
+  const [message, setMessage] = useState('')
+  const [forgetting, setForgetting] = useState(false)
+  const narrow = useSyncExternalStore(watchWidth, isNarrow)
+  const { from, to } = rangeOf(settings)
+  const lowest = Math.max(1, from)
+  const [first, setFirst] = useState(lowest)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ settings, weights }))
+    } catch {
+      // They still apply until the page is closed.
+    }
+  }, [settings, weights])
+
+  const change = (part: Partial<QuizSettings>) => {
+    const next = { ...settings, ...part }
+    setSaved({ settings: next, weights })
+    setRound(null)
+    setFirst(Math.max(1, rangeOf(next).from))
+  }
+
+  const labels = stringNames(strings).map(name => name.replace(/\d/, '').replace('b', '♭').replace('#', '♯'))
+  const stringName = (string: number) => `string ${string} (${labels[string - 1]})`
+  const keyOf = ({ string, frets }: Question) => weightKey(settings.mode, strings[string - 1]!, frets[0]!)
+  const pick = (last: Question | null) => pickQuestion(questionsFor(strings, settings), question => weights[keyOf(question)] ?? FIRST_WEIGHT, last, Math.random)
+
+  const asking = round?.state === 'asking'
+  const playing = round !== null && round.state !== 'done'
+  const begin = () => {
+    setMessage('')
+    setRound(startRound(pick(null), performance.now()))
+  }
+  const next = () => {
+    if (!round) return
+    const now = performance.now()
+    const asked = advance(round, pick(round.question), now)
+    setMessage('')
+    setRound(document.visibilityState === 'hidden' ? pause(asked, now) : asked)
+  }
+  /** Takes over the round, and learns from a question that is over. */
+  const settle = (after: Round) => {
+    setRound(after)
+    const result = after.results.at(-1)
+    if (!result || after.results.length === round?.results.length) return
+    const key = keyOf(result.question)
+    setSaved({ settings, weights: { ...weights, [key]: nextWeight(weights[key] ?? FIRST_WEIGHT, result.missed, result.ms) } })
+  }
+  const reply = (right: boolean, wrong: string) => {
+    if (!round || !asking) return
+    setMessage(right ? 'Right' : `${wrong} Try again.`)
+    settle(answer(round, right, performance.now()))
+  }
+  const reveal = () => {
+    if (!round || !asking) return
+    const fret = round.question.frets[0]!
+    // An open string is always in view.
+    if (fret > 0 && (fret < first || fret >= first + SPAN)) setFirst(Math.min(Math.max(lowest, fret - 2), to - SPAN + 1))
+    setMessage(round.question.frets.map(fret => (fret ? `Fret ${fret}` : 'Open string')).join(', '))
+    settle(showAnswer(round, performance.now()))
+  }
+
+  const goOn = useEffectEvent(next)
+  const isRight = round?.state === 'right'
+  useEffect(() => {
+    if (!isRight) return
+    const timer = setTimeout(() => goOn(), NEXT_MS)
+    return () => clearTimeout(timer)
+  }, [isRight])
+  useEffect(() => {
+    const onVisibility = () => {
+      const change = document.visibilityState === 'hidden' ? pause : resume
+      const now = performance.now()
+      setRound(round => round && change(round, now))
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  useKeys({
+    Escape: () => void navigate('/tools'),
+    Space: () => (!playing ? begin() : round.state === 'shown' ? next() : undefined),
+  })
+
+  const tap: NeckTap = {
+    onTap: (string, fret) => {
+      if (!round) return
+      const { question } = round
+      const note = (strings[string - 1]! + fret) % 12
+      const right = string === question.string && question.frets.includes(fret)
+      reply(right, note === question.note ? 'Right note, wrong string.' : `That is ${plainNote(note)}.`)
+    },
+    nameOf: (string, fret) => `String ${string} (${labels[string - 1]}), ${fret ? `fret ${fret}` : 'open'}`,
+    isOn: () => false,
+  }
+
+  const result = round?.state === 'done' ? summary(round) : null
+  const marks = result ? marksOf(result.missed) : round && !asking ? marksOf([round.question]) : []
+  const all = !narrow && to - lowest >= SPAN
+  return (
+    <div className="page">
+      <header className="topbar">
+        <Link className="button" to="/tools" aria-label="Back to tools" title="Back to tools">
+          <Icon name="back" />
+        </Link>
+        <h1 className="grow">Fretboard quiz</h1>
+        <IconButton icon="settings" label="Settings" onClick={openSettings} />
+      </header>
+      <main className="tools quiz" onMouseDown={keepFocus}>
+        <div className="quiz-choices">
+          <label className="field">
+            <span>Tuning</span>
+            <select
+              value={tuning}
+              onChange={event => {
+                const name = event.target.value
+                change({ tuning: name, strings: TUNINGS.find(([other]) => other === name)![1].map((_, index) => index + 1) })
+                letGo(event.target)
+              }}
+            >
+              {TUNINGS.map(([name]) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Frets</span>
+            <select
+              value={settings.range}
+              onChange={event => {
+                change({ range: event.target.value })
+                letGo(event.target)
+              }}
+            >
+              {RANGES.map(({ name }) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <div className="quiz-strings" role="group" aria-label="Strings">
+            <span aria-hidden="true">Strings</span>
+            {labels
+              .map((label, index) => {
+                const string = index + 1
+                const on = settings.strings.includes(string)
+                return (
+                  <button
+                    key={string}
+                    type="button"
+                    className="button outline"
+                    aria-label={`String ${string} (${label})`}
+                    aria-pressed={on}
+                    disabled={on && settings.strings.length === 1}
+                    onClick={() => change({ strings: on ? settings.strings.filter(other => other !== string) : [...settings.strings, string].sort((a, b) => a - b) })}
+                  >
+                    {label}
+                  </button>
+                )
+              })
+              .reverse()}
+          </div>
+          <label className="quiz-check">
+            <input
+              type="checkbox"
+              checked={settings.accidentals}
+              onChange={event => {
+                change({ accidentals: event.target.checked })
+                letGo(event.target)
+              }}
+            />
+            Sharps and flats
+          </label>
+        </div>
+        <div className="quiz-question">
+          <div role="status">
+            {result ? (
+              <>
+                <h2>
+                  {result.right} of {ROUND}
+                </h2>
+                <p>
+                  {(result.averageMs / 1000).toFixed(1)} s per note. {result.missed.length ? 'The notes you missed are marked.' : 'Nothing missed.'}
+                </p>
+              </>
+            ) : round ? (
+              <>
+                <h2>
+                  Find {round.question.name} on {stringName(round.question.string)}
+                </h2>
+                <p>{message}</p>
+              </>
+            ) : (
+              <p className="muted">{ROUND} notes to find. The ones you miss come up more often.</p>
+            )}
+          </div>
+          {playing && (
+            <p className="quiz-count muted">
+              {round.number} of {ROUND}
+            </p>
+          )}
+        </div>
+        <Neck
+          marks={marks}
+          strings={strings}
+          position={all ? (from ? from : null) : first}
+          span={all ? to - from + 1 : SPAN}
+          frets={to}
+          open={from === 0}
+          label="note"
+          nameOf={note => (round && !result ? round.question.name : plainNote(note))}
+          roleOf={() => ''}
+          {...(playing ? { tap } : {})}
+        />
+        <div className="chord-actions">
+          {!playing && (
+            <button type="button" className="button primary" aria-label={result ? 'New round' : 'Start'} onClick={begin}>
+              {result ? 'New round' : 'Start'} <Key k="Space" />
+            </button>
+          )}
+          {asking && (
+            <button type="button" className="button outline" onClick={reveal}>
+              Show me
+            </button>
+          )}
+          {round?.state === 'shown' && (
+            <button type="button" className="button primary" aria-label="Next" onClick={next}>
+              Next <Key k="Space" />
+            </button>
+          )}
+          {narrow && to - lowest >= SPAN && (
+            <>
+              <button type="button" className="button outline" disabled={first === lowest} onClick={() => setFirst(Math.max(lowest, first - MOVE))}>
+                Lower frets
+              </button>
+              <button type="button" className="button outline" disabled={first === to - SPAN + 1} onClick={() => setFirst(Math.min(to - SPAN + 1, first + MOVE))}>
+                Higher frets
+              </button>
+            </>
+          )}
+          {!playing && (
+            <button type="button" className="button outline" disabled={!Object.keys(weights).length} onClick={() => setForgetting(true)}>
+              Forget progress
+            </button>
+          )}
+        </div>
+      </main>
+      {forgetting && (
+        <ConfirmDialog
+          title="Forget progress?"
+          action="Forget"
+          danger
+          onClose={() => setForgetting(false)}
+          onConfirm={() => {
+            setSaved({ settings, weights: {} })
+            setForgetting(false)
+          }}
+        >
+          Every note will come up equally often again, in every tuning.
+        </ConfirmDialog>
+      )}
+    </div>
+  )
+}

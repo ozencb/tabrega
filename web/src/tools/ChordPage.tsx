@@ -14,14 +14,13 @@ import { readChords, type ChordSettings } from './chord-settings.ts'
 import { CHORD_TYPES, chordOf, nameChord, noteIn, overBass, plainNote, rootOf, spelled, type ChordType, type NamedChord } from './chords.ts'
 import { keepFocus, letGo } from './focus.ts'
 import { useMidi, type MidiProblem } from './midi.ts'
+import { isNarrow, watchWidth } from './narrow.ts'
 import { findShapes, hasBass, shapeNotes, shapeText, type Shape } from './shapes.ts'
 import { strumTex } from './strum.ts'
 import { stringNames } from './tuning.ts'
 import { useStrum } from './useStrum.ts'
 
 const KEY = 'tabrega-chords'
-/** Below this width the whole neck does not fit. */
-const NARROW = '(max-width: 931px)'
 const SPAN = 5
 const LAST_FIRST = 11
 const MOVE = 3
@@ -39,12 +38,6 @@ function savedSettings(): ChordSettings {
   } catch {
     return readChords(null)
   }
-}
-
-function watchWidth(changed: () => void): () => void {
-  const narrow = matchMedia(NARROW)
-  narrow.addEventListener('change', changed)
-  return () => narrow.removeEventListener('change', changed)
 }
 
 /** The first fret to show, so that all of a shape is seen. */
@@ -75,7 +68,7 @@ export function ChordPage() {
   /** The last chord held on a MIDI keyboard, until the neck is tapped. */
   const [keys, setKeys] = useState<number[]>([])
   const [first, setFirst] = useState(1)
-  const narrow = useSyncExternalStore(watchWidth, () => matchMedia(NARROW).matches)
+  const narrow = useSyncExternalStore(watchWidth, isNarrow)
   const { host, loading, strum } = useStrum()
 
   useEffect(() => {

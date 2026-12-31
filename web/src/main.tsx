@@ -48,6 +48,7 @@ const router = createBrowserRouter([
   { path: '/tools', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./tools/ToolsPage.tsx')).ToolsPage }) },
   { path: '/tools/tuner', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./tools/TunerPage.tsx')).TunerPage }) },
   { path: '/tools/chords', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./tools/ChordPage.tsx')).ChordPage }) },
+  { path: '/tools/fretboard', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./tools/QuizPage.tsx')).QuizPage }) },
   { path: '/tools/metronome', HydrateFallback: () => null, lazy: async () => ({ Component: (await import('./tools/MetronomePage.tsx')).MetronomePage }) },
   { path: '*', element: <NotFound /> },
 ])

@@ -39,6 +39,12 @@ export function ToolsPage() {
               <small className="muted">Shapes for any chord in your tuning, and names for the ones you play.</small>
             </Link>
           </li>
+          <li>
+            <Link to="/tools/fretboard">
+              <strong>Fretboard quiz</strong>
+              <small className="muted">Learn where every note is on the neck.</small>
+            </Link>
+          </li>
         </ul>
       </main>
     </div>
