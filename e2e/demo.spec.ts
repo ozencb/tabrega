@@ -58,7 +58,7 @@ test('nothing offers to add, delete or rescan', async ({ page, app, isPhone }) =
   await expect(songs(page)).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Add', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Options for A one' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Add to setlist'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Add to setlist', 'Download', 'Download as Guitar Pro'])
   await page.keyboard.press('Escape')
   await page.keyboard.press('?')
   await expect(page.getByRole('dialog')).toContainText('Resume practicing')
@@ -67,6 +67,16 @@ test('nothing offers to add, delete or rescan', async ({ page, app, isPhone }) =
   await openSidebar(page, isPhone)
   await expect(page.getByRole('link', { name: /My library/ })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Options for My library' })).toHaveCount(0)
+})
+
+test('a visitor can take a song with them', async ({ page, app }) => {
+  await page.goto(app.url)
+  for (const [item, name] of [['Download', 'Traditional - A one.atex'], ['Download as Guitar Pro', 'Traditional - A one.gp']] as const) {
+    await page.getByRole('button', { name: 'Options for A one' }).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: item, exact: true }).click()
+    expect((await download).suggestedFilename()).toBe(name)
+  }
 })
 
 test('songs and jams can be edited and heard, but not saved', async ({ page, app }) => {
