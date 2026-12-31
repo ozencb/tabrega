@@ -112,3 +112,7 @@
   .quiz-question h2 { font-size: 24px; }
   .quiz-notes[data-all='true'] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+/* Every place on the neck stays large enough to tap. */
+@media (max-width: 335px) {
+  .tools .neck:not(.whole) { width: calc(100% + 20px); margin-inline: -10px; }
+}

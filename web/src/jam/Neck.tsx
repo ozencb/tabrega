@@ -33,7 +33,8 @@ export interface NeckProps {
 export interface NeckTap {
   onTap(string: number, fret: number): void
   nameOf(string: number, fret: number): string
-  isOn(string: number, fret: number): boolean
+  /** Left out where places are not switched on and off. */
+  isOn?(string: number, fret: number): boolean
 }
 
 const ARROWS: Record<string, [strings: number, frets: number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }
@@ -142,7 +143,7 @@ export function Neck({ marks, strings: tuning, position, span = POSITION_FRETS, 
                 role="button"
                 data-place={`${index + 1}-${fret}`}
                 aria-label={tap.nameOf(index + 1, fret)}
-                aria-pressed={tap.isOn(index + 1, fret)}
+                aria-pressed={tap.isOn?.(index + 1, fret)}
                 tabIndex={stop.string === index + 1 && stop.fret === fret ? 0 : -1}
                 onFocus={() => setFocused({ string: index + 1, fret })}
                 onKeyDown={event => onKeyDown(event, index + 1, fret)}

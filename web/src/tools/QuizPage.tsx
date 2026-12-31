@@ -1,5 +1,5 @@
 import './tools.css'
-import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { pitch, TUNINGS } from '../editor/tunings.ts'
 import { Neck, type NeckTap } from '../jam/Neck.tsx'
@@ -65,6 +65,8 @@ export function QuizPage() {
   const strings = useMemo(() => names.map(pitch), [names])
   const [round, setRound] = useState<Round | null>(null)
   const [message, setMessage] = useState('')
+  const [tries, setTries] = useState(0)
+  const said = useRef<HTMLDivElement>(null)
   const [forgetting, setForgetting] = useState(false)
   const { mic, starting, problem, start, stop } = useMic()
   useWakeLock(mic !== null)
@@ -133,6 +135,7 @@ export function QuizPage() {
   const reply = (right: boolean, wrong: string) => {
     if (!round || !asking) return
     setMessage(right ? 'Right' : `${wrong} Try again.`)
+    setTries(tries + 1)
     settle(answer(round, right, performance.now()))
   }
   const reveal = () => {
@@ -140,6 +143,12 @@ export function QuizPage() {
     lookAt(round.question)
     setMessage(naming ? `It is ${round.question.name}.` : round.question.frets.map(fret => (fret ? `Fret ${fret}` : 'Open string')).join(', '))
     settle(showAnswer(round, performance.now()))
+  }
+
+  /** For buttons that go when pressed, which would send the keyboard back to the top of the page. */
+  const andGo = (press: () => void) => (event: MouseEvent) => {
+    if (document.activeElement === event.currentTarget) said.current?.focus()
+    press()
   }
 
   const goOn = useEffectEvent(next)
@@ -173,7 +182,7 @@ export function QuizPage() {
   // It listens between questions too, so that a note still ringing is not taken for the next answer.
   const played = useRef(new NewNote())
   useEffect(() => {
-    if (asking) played.current.skip()
+    if (asking) played.current.skip(performance.now())
   }, [asking])
   useEffect(() => {
     if (!mic) return
@@ -201,7 +210,6 @@ export function QuizPage() {
       reply(right, note === question.note ? 'Right note, wrong string.' : `That is ${plainNote(note)}.`)
     },
     nameOf: placeName,
-    isOn: () => false,
   }
 
   const result = round?.state === 'done' ? summary(round) : null
@@ -290,7 +298,7 @@ export function QuizPage() {
           </label>
         </div>
         <div className="quiz-question">
-          <div role="status">
+          <div ref={said} role="status" tabIndex={-1}>
             {result ? (
               <>
                 <h2>
@@ -307,7 +315,8 @@ export function QuizPage() {
                     ? placeName(round.question.string, round.question.frets[0]!)
                     : `Find ${round.question.name} on string ${round.question.string} (${labels[round.question.string - 1]})`}
                 </h2>
-                <p>{message}</p>
+                {/* A new element each time, or screen readers would not say the same thing twice. */}
+                <p key={tries}>{message}</p>
               </>
             ) : (
               <p className="muted">{ROUND} notes to {naming ? 'name' : 'find'}. The ones you miss come up more often.</p>
@@ -345,17 +354,17 @@ export function QuizPage() {
         )}
         <div className="chord-actions">
           {!playing && (
-            <button type="button" className="button primary" aria-label={result ? 'New round' : 'Start'} onClick={begin}>
+            <button type="button" className="button primary" aria-label={result ? 'New round' : 'Start'} onClick={andGo(begin)}>
               {result ? 'New round' : 'Start'} <Key k="Space" />
             </button>
           )}
           {asking && (
-            <button type="button" className="button outline" onClick={reveal}>
+            <button type="button" className="button outline" onClick={andGo(reveal)}>
               Show me
             </button>
           )}
           {round?.state === 'shown' && (
-            <button type="button" className="button primary" aria-label="Next" onClick={next}>
+            <button type="button" className="button primary" aria-label="Next" onClick={andGo(next)}>
               Next <Key k="Space" />
             </button>
           )}
@@ -384,7 +393,7 @@ export function QuizPage() {
             </button>
           )}
           {playing && (
-            <button type="button" className="button outline quiz-change" onClick={() => setRound(null)}>
+            <button type="button" className="button outline quiz-change" onClick={andGo(() => setRound(null))}>
               Change settings
             </button>
           )}

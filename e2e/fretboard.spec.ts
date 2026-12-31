@@ -180,6 +180,38 @@ test.describe('find the note', () => {
     await expect(page.locator('.neck .place:focus')).toHaveCount(1)
   })
 
+  test('says a wrong answer again when it is given again', async ({ page, app }) => {
+    await begin(page, app)
+    const { string, fret } = await asked(page)
+    await tap(page, string, fret === 3 ? 5 : 3)
+    // Screen readers speak only what is new on the page.
+    const before = await status(page).locator('p').elementHandle()
+    await tap(page, string, fret === 3 ? 5 : 3)
+    await expect.poll(() => before!.evaluate(line => line.isConnected)).toBe(false)
+    await expect(status(page)).toContainText('Try again')
+    await expect(page.locator('.neck .place[aria-pressed]')).toHaveCount(0)
+  })
+
+  test('keeps the place of the keyboard when a button goes', async ({ page, app, isPhone }) => {
+    await open(page, app)
+    await button(page, 'Start').focus()
+    await page.keyboard.press('Enter')
+    await expect(status(page)).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.locator('.neck .place:focus')).toHaveCount(1)
+    await button(page, 'Show me').focus()
+    await page.keyboard.press('Enter')
+    await expect(status(page)).toBeFocused()
+    await button(page, 'Next').focus()
+    await page.keyboard.press('Enter')
+    await expect(count(page)).toHaveText('2 of 20')
+    await expect(status(page)).toBeFocused()
+    if (!isPhone) return
+    await button(page, 'Change settings').focus()
+    await page.keyboard.press('Enter')
+    await expect(status(page)).toBeFocused()
+  })
+
   test('works on a left-handed neck', async ({ page, app }) => {
     await page.addInitScript(() => localStorage.setItem('settings', JSON.stringify({ leftHanded: true })))
     await begin(page, app)
@@ -219,6 +251,8 @@ test.describe('find the note', () => {
     expect(await fits(page)).toBe(true)
     await button(page, 'Start').click()
     expect(await fits(page)).toBe(true)
+    const sizes = await page.locator('.neck .place').evaluateAll(places => places.map(item => item.getBoundingClientRect()).map(({ width, height }) => Math.min(width, height)))
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(24)
     await button(page, 'Show me').click()
     expect(await fits(page)).toBe(true)
     await button(page, 'Next').click()
@@ -315,6 +349,8 @@ interface FakeMic {
 const play = (page: Page, note: number | null) => page.evaluate(note => (window as unknown as { mic: FakeMic }).mic.play(note), note)
 const live = (page: Page) => page.evaluate(() => (window as unknown as { mic: FakeMic }).mic.live())
 const askedNote = async (page: Page) => {
+  // Nobody answers sooner than this, so the page takes it for an earlier note.
+  await page.waitForTimeout(200)
   const { string, fret } = await asked(page)
   return OPEN[string - 1]! + fret
 }
