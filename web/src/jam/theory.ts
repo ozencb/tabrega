@@ -42,7 +42,7 @@ const SPELLINGS: ScaleSpelling[] = [
 
 export const SCALES: Scale[] = SPELLINGS
 
-const QUALITIES: Record<Quality, { steps: number[]; letters: number[]; also: string[] }> = {
+export const QUALITIES: Record<Quality, { steps: number[]; letters: number[]; also: string[] }> = {
   '': { steps: [0, 4, 7], letters: [0, 2, 4], also: ['maj', 'M'] },
   m: { steps: [0, 3, 7], letters: [0, 2, 4], also: ['min', 'mi', '-'] },
   '5': { steps: [0, 7], letters: [0, 4], also: [] },
@@ -95,7 +95,7 @@ function plainName(note: number, key: number, scale: ScaleId): string {
 export const keyName = (key: number, scale: ScaleId): string => plainName(key, key, scale)
 
 /** Names a note by its letter above a root, or gives up if that takes a double sharp or flat. */
-function nameAbove(rootName: string, root: number, note: number, { steps, letters }: { steps: number[]; letters: number[] }): string | null {
+export function nameAbove(rootName: string, root: number, note: number, { steps, letters }: { steps: number[]; letters: number[] }): string | null {
   const index = steps.indexOf(wrap(note - root))
   if (index < 0) return null
   const letter = (LETTERS.indexOf(rootName[0]!) + letters[index]!) % 7
