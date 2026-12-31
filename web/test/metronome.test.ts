@@ -33,10 +33,10 @@ const FRAMES_PER_BUFFER = 2048
  * Runs alphaTab's real synthesizer against a simulated sound card. Like in the
  * browser, messages between the two take time, and an empty buffer means silence.
  */
-function record(options: { bpm: number; speed: number; seconds: number; loop?: [number, number]; passSpeeds?: number[]; countIn?: boolean; onPass?: () => void; during?: { second: number; run(player: synth.AlphaSynth): void }; onEnd?: (player: synth.AlphaSynth) => void; sounds?: Uint8Array }): Float32Array {
+function record(options: { bpm: number; speed: number; seconds: number; loop?: [number, number]; passSpeeds?: number[]; countIn?: boolean; onPass?: () => void; during?: { second: number; run(player: synth.AlphaSynth): void }; onEnd?: (player: synth.AlphaSynth) => void; sounds?: Uint8Array; tex?: string; eachStep?: (second: number, player: synth.AlphaSynth) => void }): Float32Array {
   const settings = new Settings()
   const reader = new importer.AlphaTexImporter()
-  reader.initFromString(`\\tempo ${options.bpm}\n${Array(64).fill('r.1').join(' | ')} |`, settings)
+  reader.initFromString(options.tex ?? `\\tempo ${options.bpm}\n${Array(64).fill('r.1').join(' | ')} |`, settings)
   const score = reader.readScore()
   const file = new midi.MidiFile()
   const generator = new midi.MidiFileGenerator(score, settings, new midi.AlphaSynthMidiFileHandler(file))
@@ -75,7 +75,7 @@ function record(options: { bpm: number; speed: number; seconds: number; loop?: [
   const player = new synth.AlphaSynth(output as never, 500)
   player.loadSoundFont(options.sounds ?? soundFont, false)
   player.loadMidiFile(file)
-  player.metronomeVolume = 1
+  player.metronomeVolume = options.tex ? 0 : 1
   player.playbackSpeed = options.speed
   player.countInVolume = options.countIn ? 1 : 0
   player.finished.on(() => options.onPass?.())
@@ -94,6 +94,7 @@ function record(options: { bpm: number; speed: number; seconds: number; loop?: [
       during.run(player)
       during = undefined
     }
+    options.eachStep?.(now / SAMPLE_RATE, player)
     while (mail[0] && mail[0].due <= now) mail.shift()!.deliver()
     if (buffered / FRAMES_PER_BUFFER + requested < low) {
       requested += low
@@ -202,4 +203,52 @@ test('the whole song includes its repeats', () => {
   const generator = new midi.MidiFileGenerator(score, settings, new midi.AlphaSynthMidiFileHandler(new midi.MidiFile()))
   generator.generate()
   expect(wholeSong(generator.tickLookup)).toEqual({ startTick: 0, endTick: 8 * 3840 })
+})
+
+const BAR = '\\tempo 120\n\\instrument percussion\n\\articulation defaults\nMetronomeHit.4 MetronomeHit.4 MetronomeHit.4 MetronomeHit.4 |'
+const looped = { bpm: 120, speed: 1, loop: [0, 0] as [number, number], tex: BAR }
+
+test.each([3.1, 3.45].flatMap(second => [1.05, 1.5, 0.5].map(speed => ({ second, speed }))))('a new speed of $speed at $second s does not break the beat', ({ second, speed }) => {
+  const samples = record({ ...looped, seconds: 10, during: { second, run: player => (player.playbackSpeed = speed) } })
+  const clicks = findClicks(samples, SAMPLE_RATE)
+  const intervals = intervalsMs(clicks, SAMPLE_RATE)
+  const beat = 500 / speed
+  for (const interval of intervals) {
+    expect(interval).toBeGreaterThan(Math.min(500, beat) - 3)
+    expect(interval).toBeLessThan(Math.max(500, beat) + 3)
+  }
+  // What was already prepared, up to a tenth of a second, is still heard at the old speed.
+  const after = intervals.slice(clicks.findIndex(click => click / SAMPLE_RATE > second + 0.15) + 1)
+  expect(after.length).toBeGreaterThan(3)
+  for (const interval of after) expect(Math.abs(interval - beat)).toBeLessThan(3)
+})
+
+test('the beat never stumbles while the speed is dragged', () => {
+  let steps = 0
+  const samples = record({
+    ...looped, seconds: 10,
+    eachStep: (second, player) => {
+      if (steps < 40 && second >= 2 + steps * 0.05) player.playbackSpeed = 1 + 0.0125 * ++steps
+    },
+  })
+  const intervals = intervalsMs(findClicks(samples, SAMPLE_RATE), SAMPLE_RATE)
+  intervals.slice(1).forEach((interval, index) => expect(interval - intervals[index]!).toBeLessThan(4.5))
+  for (const interval of intervals.slice(-8)) expect(Math.abs(interval - 500 / 1.5)).toBeLessThan(3)
+})
+
+test('the position stays with the sound after a new speed', () => {
+  let position = 0
+  let passes = 0
+  const samples = record({
+    ...looped, seconds: 6, onPass: () => passes++,
+    during: { second: 3, run: player => (player.playbackSpeed = 1.5) },
+    onEnd: player => (position = player.tickPosition),
+  })
+  const clicks = findClicks(samples, SAMPLE_RATE)
+  // Counted from the last click heard, in beats of 960 ticks.
+  const beats = clicks.length - 1 + (samples.length - clicks.at(-1)!) / SAMPLE_RATE / (0.5 / 1.5)
+  const away = Math.abs(position / 960 - (beats % 4))
+  expect(Math.min(away, 4 - away) * (500 / 1.5)).toBeLessThan(80)
+  // A new speed is not the end of a pass.
+  expect(passes).toBe(Math.floor(beats / 4))
 })

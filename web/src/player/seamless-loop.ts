@@ -4,6 +4,9 @@
  * far more when the page is busy. The same gap follows a count-in. This moves on
  * while the sound is prepared, so what comes next is already waiting.
  *
+ * alphaTab also throws prepared sound away when the speed changes, which makes a
+ * beat about 100 ms late. In a loop, a new speed starts with the next sound made.
+ *
  * It runs in alphaTab's audio worker (see vite.config.ts) and relies on private
  * parts of alphaTab, which is why alphaTab is pinned to an exact version.
  * web/test/metronome.test.ts and e2e/metronome.spec.ts guard it.
@@ -17,12 +20,14 @@ export interface LoopRange {
 }
 
 interface Wrap {
-  /** How much sound is still to be heard before this pass, or the song after a count-in, begins. */
+  /** How much sound is still to be heard before this pass, the song after a count-in, or a new speed begins. */
   frames: number
   speed: number
   /** Where in the song it begins, at normal speed. */
   startTime: number
   afterCountIn: boolean
+  /** Whether a pass ends here. */
+  isPass: boolean
 }
 
 interface LoopState {
@@ -46,6 +51,7 @@ export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): voi
     onSampleRequest: player.onSampleRequest,
     updateTimePosition: player.updateTimePosition,
     checkForFinish: player.checkForFinish,
+    updatePlaybackSpeed: player.updatePlaybackSpeed,
   }
   const states = new WeakMap<object, LoopState>()
 
@@ -109,6 +115,7 @@ export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): voi
         speed: this.sequencer.playbackSpeed,
         startTime,
         afterCountIn,
+        isPass: !afterCountIn,
       })
     }
     this._notPlayedSamples += samples.length
@@ -129,7 +136,7 @@ export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): voi
       const wrap = state.wraps.shift()!
       state.heardSpeed = wrap.speed
       time = wrap.startTime / wrap.speed - wrap.frames * toMs
-      if (!wrap.afterCountIn) passes++
+      if (wrap.isPass) passes++
     }
 
     // The sequencer may already be preparing a pass at another speed than the one being heard.
@@ -147,13 +154,26 @@ export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): voi
     if (!loops(this) && !sequencer.isPlayingCountIn && !state.wraps.length) original.checkForFinish.call(this)
   }
 
+  player.updatePlaybackSpeed = function (this: any, speed: number): void {
+    const state = stateOf(this)
+    if (this.state !== 1 || !loops(this) || state.range?.passSpeeds) return original.updatePlaybackSpeed.call(this, speed)
+    this.sequencer.playbackSpeed = speed
+    state.wraps.push({
+      frames: this._notPlayedSamples / 2,
+      speed,
+      startTime: this.sequencer._mainState.currentTime,
+      afterCountIn: false,
+      isPass: false,
+    })
+  }
+
   player.updateTimePosition = function (this: any, time: number, isSeek: boolean): void {
     let skipped = 0
     if (isSeek) {
       const before = states.get(this)?.range
       const state = stateOf(this)
       // A seek jumps straight into the pass being prepared, so the trainer has to hear about it.
-      if (state.range?.passSpeeds && state.range === before) skipped = state.wraps.filter(wrap => !wrap.afterCountIn).length
+      if (state.range?.passSpeeds && state.range === before) skipped = state.wraps.filter(wrap => wrap.isPass).length
       state.wraps = []
       state.heardSpeed = this.sequencer.playbackSpeed
     }
