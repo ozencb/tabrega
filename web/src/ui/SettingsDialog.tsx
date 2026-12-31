@@ -46,6 +46,10 @@ export function SettingsDialog({ onClose, onShortcuts }: { onClose(): void; onSh
           <input type="checkbox" checked={settings.leftHanded} onChange={event => change({ leftHanded: event.target.checked })} />
           <span className="grow">Left-handed</span>
         </label>
+        <label>
+          <input type="checkbox" checked={settings.wholeBar} onChange={event => change({ wholeBar: event.target.checked })} />
+          <span className="grow">Show the whole bar while playing a song</span>
+        </label>
       </fieldset>
       <div className="actions">
         <button type="button" className="button" onClick={onShortcuts}>

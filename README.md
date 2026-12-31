@@ -22,7 +22,7 @@ On a phone:
 
 ## What it does
 
-- **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track. A neck view shows where the notes you hear are fretted
+- **Player:** tab and standard notation, speed control, looping, metronome, count-in, and mute/solo per track. A neck view shows where the notes you hear are fretted, and the rest of the bar if you turn that on in Settings
 - **Transpose and retune:** move a song to another key, tuning or capo position. Tabrega finds new frets and saves the result as a new song
 - **Speed trainer:** repeats a passage and speeds up as you go
 - **Jam:** improvise over blues, rock, metal and jazz backing tracks, or build your own. A large neck shows the scale, the current chord and where the next one is close

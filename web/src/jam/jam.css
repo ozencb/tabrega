@@ -17,6 +17,8 @@
 .neck [data-kind='root'] text { fill: var(--on-accent); }
 .neck [data-kind='heard'] .dot { fill: var(--accent); stroke: none; }
 .neck [data-kind='heard'] text { fill: var(--on-accent); }
+.neck [data-kind='bar'] { opacity: 0.55; }
+.neck [data-kind='bar'] .dot { stroke: var(--accent); }
 .neck .capo { fill: var(--muted); }
 .neck .ring { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 3; }
 

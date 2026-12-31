@@ -12,6 +12,8 @@ export interface NeckView {
   key: number
   /** Frets count from the nut, not the capo. The note is -1 for a dead note. */
   marks: Mark[]
+  /** The other places played in the bar. */
+  rest: Mark[]
   /** Frets pressed anywhere in the bar, so a window on the neck can hold still through it. */
   barFrets: number[]
 }
@@ -39,19 +41,27 @@ function lastFret(staff: model.Staff): number {
   return last
 }
 
-export function heardNeck(staff: model.Staff, beats: model.Beat[]): NeckView {
+function marksOf(staff: model.Staff, notes: model.Note[], kind: Mark['kind']): Map<string, Mark> {
   const marks = new Map<string, Mark>()
-  for (const note of beats.flatMap(beat => beat.notes)) {
+  for (const note of notes) {
     const place = placeOf(staff, note)
-    if (place) marks.set(`${place.string}-${place.fret}`, { ...place, note: note.isDead ? -1 : note.realValue % 12, kind: 'heard', coming: false })
+    if (place) marks.set(`${place.string}-${place.fret}`, { ...place, note: note.isDead ? -1 : note.realValue % 12, kind, coming: false })
   }
+  return marks
+}
+
+export function heardNeck(staff: model.Staff, beats: model.Beat[]): NeckView {
+  const marks = marksOf(staff, beats.flatMap(beat => beat.notes), 'heard')
   const bar = beats[0]?.voice.bar
+  const rest = marksOf(staff, bar ? notesOf(bar) : [], 'bar')
+  for (const place of marks.keys()) rest.delete(place)
   return {
     strings: staff.tuning,
     capo: staff.capo,
     frets: lastFret(staff),
     key: ((((bar?.keySignature ?? 0) * 7) % 12) + 12) % 12,
     marks: [...marks.values()],
+    rest: [...rest.values()],
     barFrets: bar ? [...new Set(notesOf(bar).flatMap(note => placeOf(staff, note)?.fret || []))].sort((a, b) => a - b) : [],
   }
 }

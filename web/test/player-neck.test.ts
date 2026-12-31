@@ -65,6 +65,14 @@ test('collects the fretted places of the whole bar', () => {
   expect(heardNeck(song.tracks[0]!.staves[0]!, beats(song, 0, 0)).barFrets).toEqual([3, 7])
 })
 
+test('the rest of the bar is every other place in it, open strings and all voices too', () => {
+  const song = score('\\track "A" \\staff {tabs} \n\\voice \n3.1.4 0.2.4 3.1.4 r.4 | 9.1.1 \n\\voice \n5.6.1 | r.1')
+  const rest = (beat: number) => heardNeck(song.tracks[0]!.staves[0]!, beats(song, 0, beat)).rest.map(({ string, fret, kind }) => [string, fret, kind])
+  expect(rest(0)).toEqual([[2, 0, 'bar']])
+  expect(rest(1)).toEqual([[1, 3, 'bar'], [6, 5, 'bar']])
+  expect(rest(3)).toEqual([[1, 3, 'bar'], [2, 0, 'bar'], [6, 5, 'bar']])
+})
+
 test('takes the first shown track that has strings and is not percussion', () => {
   const song = score('\\track "Voice" \n3.1.4 |\n\\track "Bass" \n3.4.4 |\n\\track "Drums" \n3.1.4 |')
   // Set by hand, which is shorter than writing drums and a voice in alphaTex.

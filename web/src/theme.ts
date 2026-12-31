@@ -13,6 +13,8 @@ export interface Settings {
   theme: ThemeName
   mode: Mode
   leftHanded: boolean
+  /** Whether the player's neck also shows the rest of the bar. */
+  wholeBar: boolean
 }
 
 const KEY = 'settings'
@@ -32,6 +34,7 @@ export function parseSettings(stored: string | null, legacyTheme: string | null)
     theme: THEMES.find(([name]) => name === saved.theme)?.[0] ?? 'songbook',
     mode: MODES.find(mode => mode === saved.mode) ?? 'system',
     leftHanded: saved.leftHanded === true,
+    wholeBar: saved.wholeBar === true,
   }
 }
 
@@ -56,11 +59,14 @@ export function applySettings(settings: Settings): void {
   if (settings.mode === 'system') delete root.dataset.mode
   else root.dataset.mode = settings.mode
   root.toggleAttribute('data-left-handed', settings.leftHanded)
+  root.toggleAttribute('data-whole-bar', settings.wholeBar)
   window.dispatchEvent(new Event('themechange'))
 }
 
 /** Whether necks are drawn for a left-handed guitar. Kept on the page, so every neck follows a change at once. */
 export const isLeftHanded = (): boolean => document.documentElement.hasAttribute('data-left-handed')
+
+export const isWholeBarShown = (): boolean => document.documentElement.hasAttribute('data-whole-bar')
 
 /** Calls back when the visible theme changes, by choice or by the system. */
 export function onThemeChange(callback: () => void): () => void {

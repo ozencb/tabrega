@@ -28,7 +28,7 @@ export interface Mark {
   fret: number
   /** 0 is C. */
   note: number
-  kind: 'root' | 'chord' | 'scale' | 'next' | 'heard'
+  kind: 'root' | 'chord' | 'scale' | 'next' | 'heard' | 'bar'
   /** New in the next chord, and one fret from a note of this one. */
   coming: boolean
 }

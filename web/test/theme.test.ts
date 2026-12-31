@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applySettings, parseSettings, savedSettings } from '../src/theme.ts'
 
-const defaults = { theme: 'songbook', mode: 'system', leftHanded: false }
+const defaults = { theme: 'songbook', mode: 'system', leftHanded: false, wholeBar: false }
 
 describe('saved settings', () => {
   it('starts with the defaults', () => {
@@ -16,6 +16,7 @@ describe('saved settings', () => {
     expect(parseSettings('{"theme":"nord","mode":"light"}', 'dark')).toEqual({ ...defaults, theme: 'nord', mode: 'light' })
     expect(parseSettings('{"theme":"nord"}', null)).toEqual({ ...defaults, theme: 'nord' })
     expect(parseSettings('{"leftHanded":true}', null)).toEqual({ ...defaults, leftHanded: true })
+    expect(parseSettings('{"wholeBar":true}', null)).toEqual({ ...defaults, wholeBar: true })
   })
 
   it('ignores anything it does not know', () => {
@@ -34,6 +35,6 @@ describe('storage that fails', () => {
     vi.stubGlobal('document', { documentElement: { dataset: {}, toggleAttribute: () => {} } })
     vi.stubGlobal('window', new EventTarget())
     expect(savedSettings()).toEqual(defaults)
-    expect(() => applySettings({ theme: 'nord', mode: 'dark', leftHanded: true })).not.toThrow()
+    expect(() => applySettings({ theme: 'nord', mode: 'dark', leftHanded: true, wholeBar: true })).not.toThrow()
   })
 })

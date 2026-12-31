@@ -1,6 +1,7 @@
 import { useCallback, useState, useSyncExternalStore } from 'react'
 import { Neck } from '../jam/Neck.tsx'
 import { noteName } from '../jam/theory.ts'
+import { isWholeBarShown, onThemeChange } from '../theme.ts'
 import { neckWindow, type NeckView } from './neck-notes.ts'
 import type { ScorePlayer } from './score-player.ts'
 
@@ -47,6 +48,7 @@ export function PlayerNeck({ player, strung }: { player: ScorePlayer | null; str
 }
 
 function Heard({ neck, narrow }: { neck: NeckView; narrow: boolean }) {
+  const wholeBar = useSyncExternalStore(onThemeChange, isWholeBarShown)
   const [first, setFirst] = useState(1)
   const beatFrets = neck.marks.flatMap(mark => mark.fret || [])
   const shown = neckWindow(first, { barFrets: neck.barFrets, beatFrets, span: WINDOW_FRETS, frets: neck.frets })
@@ -54,7 +56,7 @@ function Heard({ neck, narrow }: { neck: NeckView; narrow: boolean }) {
 
   return (
     <Neck
-      marks={neck.marks}
+      marks={wholeBar ? [...neck.rest, ...neck.marks] : neck.marks}
       strings={neck.strings}
       capo={neck.capo}
       frets={neck.frets}
