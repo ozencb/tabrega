@@ -103,6 +103,8 @@ const convertFile = createWorkerCall<{ ext: string; bytes: Uint8Array }, Convers
 const REFUSED = {
   unreadable: ['unreadable-file', 'This file could not be read. It may be damaged or in another format.'],
   'too-large': ['file-too-large', 'This file is too large once unpacked.'],
+  failed: ['conversion-failed', 'This file could not be converted. It may be damaged, or too complex.'],
+  'text-too-large': ['song-too-large', 'This song is larger than 10 MB once converted to alphaTex.'],
   changed: ['conversion-changed', 'This file could not be converted without changing its music, so it was not added.'],
 } as const
 
@@ -116,12 +118,14 @@ export async function importFile(ctx: Context, input: NewFile, converter: Conver
   const ext = importExtension(input.name)
   if (!ext) throw new HttpError(400, 'unsupported-format', 'This file type is not supported. Use alphaTex, MusicXML or Guitar Pro.')
   checkSize(input.bytes)
-  const result = (await converter({ ext, bytes: input.bytes })) ?? { failed: 'unreadable' as const }
+  const result = (await converter({ ext, bytes: input.bytes })) ?? { failed: 'failed' as const }
   if ('failed' in result) {
     const [code, message] = REFUSED[result.failed]
     throw new HttpError(400, code, message)
   }
-  const song = await addFile(ctx, { ...input, name: `${input.name.slice(0, -ext.length)}.atex`, bytes: new TextEncoder().encode(result.text) })
+  const bytes = new TextEncoder().encode(result.text)
+  if (bytes.length > MAX_FILE_BYTES) throw new HttpError(400, ...REFUSED['text-too-large'])
+  const song = await addFile(ctx, { ...input, name: `${input.name.slice(0, -ext.length)}.atex`, bytes })
   return { song, converted: { lost: result.lost } }
 }
 

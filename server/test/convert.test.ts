@@ -1,5 +1,5 @@
-import { importer, Settings, type model } from '@coderline/alphatab'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { importer, model, Settings } from '@coderline/alphatab'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { compare, convert } from '../src/convert.ts'
 import { gp, gpx, mxl } from './archives.ts'
@@ -125,6 +125,8 @@ test.each([
   ['length', '0.1.4 |', '0.1.8 |'],
   ['start', '0.1.4 r.4 0.1.4 |', '0.1.4 0.1.4 r.4 |'],
   ['small shift', 'r.64 0.1.4 |', 'r.128 0.1.4 |'],
+  ['jump', '0.1.1 | \\jump DaCapo 0.1.1 |', '0.1.1 | 0.1.1 |'],
+  ['swing', '\\tf t8 0.1.1 |', '0.1.1 |'],
   ['number of bars', '0.1.1 |', '0.1.1 | r.1 |'],
   ['tempo', '\\tempo 90 0.1.1 |', '\\tempo 91 0.1.1 |'],
   ['time signature', '\\ts (4 4) 0.1.2 |', '\\ts (2 4) 0.1.2 |'],
@@ -137,6 +139,15 @@ test('names the playing marks that are missing', () => {
   expect(compare(read('3.1{pm}.4 3.1{v}.4 |'), read('3.1.4 3.1.4 |'))).toEqual(['palm mutes', 'vibrato'])
 })
 
+test.each([
+  ['section names', '\\section "Solo" 0.1.1 |'],
+  ['octave signs', '\\ottava 8va 0.1.1 |'],
+  ['fermatas', '0.1.1{fermata medium} |'],
+  ['instruments', '\\track "T" \\instrument 30 0.1.1 |'],
+])('reports lost %s', (label, tex) => {
+  expect(compare(read(tex), read('0.1.1 |'))).toEqual([label])
+})
+
 test('reports text lost from a rest', () => {
   expect(compare(read('r.4{txt "Solo"} 0.1.4 |'), read('r.4 0.1.4 |'))).toEqual(['text'])
 })
@@ -146,12 +157,81 @@ test('says why a file fails', () => {
   expect(convert('.musicxml', text('<html></html>'))).toEqual({ failed: 'unreadable' })
 })
 
-// These need files saved by a Guitar Pro compatible app: alphaTab cannot write the old formats.
-for (const ext of ['.gp3', '.gp4', '.gp5']) {
-  const file = new URL(`../../fixtures/ode-to-joy${ext}`, import.meta.url)
-  test.skipIf(!existsSync(file))(`converts ${ext} from an app`, () => {
-    const result = converted(ext, new Uint8Array(readFileSync(file)))
-    expect(result.lost).toEqual([])
-    expect(read(result.text)).toMatchObject({ title: 'Ode to Joy', artist: 'Ludwig van Beethoven' })
+// Our own song, written by PyGuitarPro because alphaTab cannot write the old formats.
+test.each(['.gp3', '.gp4', '.gp5'])('converts %s', ext => {
+  const result = converted(ext, fixture(`ode-to-joy${ext}`))
+  expect(result.lost).toEqual([])
+  const score = read(result.text)
+  expect(score).toMatchObject({ title: 'Ode to Joy', artist: 'Ludwig van Beethoven', tempo: 108 })
+  expect(compare(read(song), score)).not.toBeNull()
+})
+
+test.each(['.gp3', '.gp4', '.gp5'])('reads accents in %s', ext => {
+  const file = Buffer.from(fixture(`ode-to-joy${ext}`))
+  file.write('J\xF6y', file.indexOf('Ode to Joy') + 7, 'latin1')
+  expect(read(converted(ext, file).text).title).toBe('Ode to Jöy')
+})
+
+describe('MusicXML details', () => {
+  const part = (content: string, setup = '<score-part id="P1"><part-name>Lead Guitar</part-name></score-part>') =>
+    text(`<?xml version="1.0"?><score-partwise version="4.0"><part-list>${setup}</part-list><part id="P1">${content}</part></score-partwise>`)
+  const whole = '<note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><type>half</type></note>'
+
+  test('keeps an empty bar at the end', () => {
+    const attributes = '<attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>'
+    const result = converted('.musicxml', part(`<measure number="1">${attributes}${whole}</measure><measure number="2"></measure>`))
+    expect(read(result.text).masterBars).toHaveLength(2)
   })
-}
+
+  test('keeps a 2/4 bar that is marked as common time', () => {
+    const attributes = '<attributes><divisions>1</divisions><time symbol="common"><beats>2</beats><beat-type>4</beat-type></time></attributes>'
+    const bar = read(converted('.musicxml', part(`<measure number="1">${attributes}${whole}</measure>`)).text).masterBars[0]!
+    expect([bar.timeSignatureNumerator, bar.timeSignatureDenominator]).toEqual([2, 4])
+  })
+
+  test('keeps text on rests, and quiet notes', () => {
+    const bar = `<measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>
+      <direction><direction-type><words>Solo</words></direction-type></direction><note><rest/><duration>2</duration><voice>1</voice><type>half</type></note>
+      <direction><direction-type><dynamics><p/></dynamics></direction-type></direction>${whole}</measure>`
+    const result = converted('.musicxml', part(bar))
+    expect(result.lost).toEqual([])
+    const beats = read(result.text).tracks[0]!.staves[0]!.bars[0]!.voices[0]!.beats
+    expect(beats[0]!.text).toBe('Solo')
+    expect(beats[1]!.notes[0]!.dynamics).toBe(model.DynamicValue.P)
+  })
+
+  test('keeps a voice that follows one ending in an empty bar', () => {
+    const bar = (number: number, content: string) =>
+      `<measure number="${number}">${number === 1 ? '<attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>' : ''}${content}</measure>`
+    const inVoice = (voice: number) => whole.replace('<voice>1', `<voice>${voice}`)
+    const back = '<backup><duration>2</duration></backup>'
+    const result = converted('.musicxml', part(bar(1, whole + back + inVoice(2)) + bar(2, '<print><measure-numbering>none</measure-numbering></print>' + whole + back + inVoice(3))))
+    expect(result.lost).toEqual([])
+  })
+
+  test('keeps quiet notes after a gap', () => {
+    const attributes = '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>'
+    const quiet = '<direction><direction-type><dynamics><p/></dynamics></direction-type></direction>'
+    const result = converted('.musicxml', part(`<measure number="1">${attributes}${quiet}${whole}</measure><measure number="2"><forward><duration>2</duration></forward>${whole}</measure>`))
+    expect(result.lost).toEqual([])
+  })
+
+  test('writes ordinary spaces in track names', () => {
+    const attributes = '<attributes><divisions>1</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>'
+    const result = converted('.musicxml', part(`<measure number="1">${attributes}${whole}</measure>`))
+    expect(read(result.text).tracks[0]!.name).toBe('Lead Guitar')
+    expect(result.text).not.toContain('\u00A0')
+  })
+
+  test.each([['no sound', ''], ['a sound alphaTab lacks', '<midi-unpitched>28</midi-unpitched>']])('says that a drum with %s is replaced', (_what, sound) => {
+    const setup = `<score-part id="P1"><part-name>Drums</part-name><score-instrument id="I1"><instrument-name>Kick</instrument-name></score-instrument>
+      <midi-instrument id="I1"><midi-channel>10</midi-channel>${sound}</midi-instrument></score-part>`
+    const drum = `<measure number="1"><attributes><divisions>1</divisions><time><beats>1</beats><beat-type>4</beat-type></time><clef><sign>percussion</sign></clef></attributes>
+      <note><unpitched><display-step>F</display-step><display-octave>4</display-octave></unpitched><duration>1</duration><instrument id="I1"/><voice>1</voice><type>quarter</type></note></measure>`
+    expect(converted('.musicxml', part(drum, setup)).lost).toEqual(['drum sounds'])
+  })
+})
+
+test('a tempo that is only repeated is not a change', () => {
+  expect(compare(read('\\tempo 90 0.1.1 | 0.1.1 |'), read('\\tempo 90 0.1.1 | \\tempo 90 0.1.1 |'))).toEqual([])
+})

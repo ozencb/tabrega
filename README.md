@@ -118,7 +118,7 @@ Tabrega's native format is [alphaTex](https://alphatab.net/docs/alphatex/introdu
 
 Each note is `fret.string.duration`.
 
-Guitar Pro 3 to 8 files (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) and MusicXML files (`.musicxml`, `.mxl`) become alphaTex when you upload them, so you can edit them. Tabrega does not keep the original, so keep your own copy. If a file can't be converted with the same notes and rhythm, it is not added. Guitar Pro 3 to 6 files have not been tested with files from the original apps yet.
+Guitar Pro 3 to 8 files (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) and MusicXML files (`.musicxml`, `.mxl`) become alphaTex when you upload them, so you can edit them. Tabrega does not keep the original, so keep your own copy. If a file can't be converted with the same notes and rhythm, it is not added. If only playing marks such as bends are lost, Tabrega tells you which.
 
 `.musicxml` files that you put in the library folder yourself, or that are in a linked collection, play as they are. To edit one, upload it, or save a copy of the linked song.
 

@@ -2,6 +2,7 @@ import type { Added } from '@tabrega/shared/api'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import type { Conversion } from '../src/convert.ts'
 import { importFile } from '../src/library.ts'
 import { listSongs } from '../src/songs.ts'
 import { gp, mxl } from './archives.ts'
@@ -41,10 +42,11 @@ test.each([
   [{ failed: 'changed' }, 'conversion-changed'],
   [{ failed: 'too-large' }, 'file-too-large'],
   [{ failed: 'unreadable' }, 'unreadable-file'],
-  [null, 'unreadable-file'],
-] as const)('%o is refused and nothing is saved', async (answer, code) => {
+  [null, 'conversion-failed'],
+  [{ text: 'x'.repeat(10 * 1024 * 1024 + 1), lost: [] }, 'song-too-large'],
+] as const)('a conversion that gives %.40o is refused and nothing is saved', async (answer, code) => {
   const env = setup()
-  await expect(importFile(env.ctx, { name: 'a.gp', bytes: gp(song) }, async () => answer)).rejects.toMatchObject({ code })
+  await expect(importFile(env.ctx, { name: 'a.gp', bytes: gp(song) }, async () => answer as Conversion | null)).rejects.toMatchObject({ code })
   expect(listSongs(env.ctx)).toEqual([])
 })
 

@@ -5,7 +5,7 @@ export type Conversion = { text: string; lost: string[] } | { failed: 'unreadabl
 
 type Points = model.BendPoint[] | null
 
-const points = (list: Points) => list?.map(point => [point.offset, point.value])
+const points = (list: Points) => list?.map(point => [point.offset, point.value]).sort((a, b) => a[0]! - b[0]!)
 
 const NOTE_MARKS: [label: string, value: (note: model.Note) => unknown][] = [
   ['palm mutes', note => note.isPalmMute],
@@ -23,6 +23,8 @@ const NOTE_MARKS: [label: string, value: (note: model.Note) => unknown][] = [
   ['trills', note => note.isTrill && [note.trillValue, note.trillSpeed]],
   ['dynamics', note => note.dynamics],
   ['fingering', note => [note.leftHandFinger, note.rightHandFinger]],
+  ['octave signs', note => [note.beat.ottava, note.beat.voice.bar.clefOttava]],
+  ['drum sounds', note => note.isPercussion && note.realValue],
 ]
 
 const BEAT_MARKS: [label: string, value: (beat: model.Beat) => unknown][] = [
@@ -34,6 +36,12 @@ const BEAT_MARKS: [label: string, value: (beat: model.Beat) => unknown][] = [
   ['text', beat => beat.text],
 ]
 
+const SCORE_MARKS: [label: string, value: (score: model.Score) => unknown][] = [
+  ['instruments', score => score.tracks.map(track => !track.isPercussion && track.playbackInfo.program)],
+  ['section names', score => score.masterBars.map(bar => bar.section && [bar.section.marker, bar.section.text])],
+  ['fermatas', score => score.masterBars.map(bar => [...(bar.fermata ?? [])].map(([position, fermata]) => [Math.round(position), fermata.type]))],
+]
+
 const sortedNotes = (beat: model.Beat) => [...beat.notes].sort((a, b) => a.realValue - b.realValue || a.string - b.string)
 
 const staves = (score: model.Score) => score.tracks.map(track => track.staves)
@@ -43,11 +51,25 @@ const isSounding = (beat: model.Beat) => beat.notes.length > 0 || beat.deadSlapp
 /** Rests are left out: a gap can be written in several ways, and the notes around it show whether it kept its length. */
 const voices = (staff: model.Staff) => staff.bars.map(bar => bar.voices.map(voice => voice.beats.filter(isSounding)).filter(beats => beats.length))
 
+/** Guitar Pro 3 to 5 files name the first tempo twice, so only real changes count. */
+function tempos(score: model.Score): unknown {
+  let current = 120
+  return score.masterBars.map(bar => {
+    const last = new Map(bar.tempoAutomations.map(tempo => [tempo.ratioPosition.toFixed(3), tempo.value]))
+    return [...last].filter(([, value]) => {
+      const isChange = value !== current
+      current = value
+      return isChange
+    })
+  })
+}
+
 function structure(score: model.Score): unknown {
   return [
+    tempos(score),
     score.masterBars.map(bar => [
       bar.timeSignatureNumerator, bar.timeSignatureDenominator, bar.isRepeatStart, bar.repeatCount, bar.alternateEndings, bar.isAnacrusis,
-      bar.tempoAutomations.map(tempo => [tempo.value, tempo.ratioPosition]),
+      bar.tripletFeel, [...(bar.directions ?? [])].sort((a, b) => a - b),
     ]),
     staves(score).map(track =>
       track.map(staff => [
@@ -56,7 +78,7 @@ function structure(score: model.Score): unknown {
         staff.showTablature && staff.tuning,
         voices(staff).map(bar =>
           bar.map(beats =>
-            beats.map(beat => [beat.graceType, sortedNotes(beat).map(note => [note.realValue, note.isTieDestination, staff.showTablature && note.string])]),
+            beats.map(beat => [beat.graceType, sortedNotes(beat).map(note => [!note.isPercussion && note.realValue, note.isTieDestination, staff.showTablature && note.string])]),
           ),
         ),
       ]),
@@ -90,6 +112,7 @@ export function compare(before: model.Score, after: model.Score): string[] | nul
       .filter(beat => isSounding(beat) || !same(value(beat), value(PLAIN_BEAT)))
       .map(value)
   return [
+    ...SCORE_MARKS.filter(([, value]) => !same(value(before), value(after))),
     ...NOTE_MARKS.filter(([, value]) => !same(noteMarks(a, value), noteMarks(b, value))),
     ...BEAT_MARKS.filter(([, value]) => !same(beatMarks(before, value), beatMarks(after, value))),
   ].map(([label]) => label)
@@ -164,13 +187,60 @@ function restsFor(ticks: number): model.Beat[] {
 }
 
 /** alphaTab's MusicXML reader fills gaps with a rest of any length, but writes it to alphaTex as a very short one. */
+function isGap(beat: model.Beat): boolean {
+  const length = beat.overrideDisplayDuration
+  if (length === undefined || isSounding(beat)) return false
+  beat.overrideDisplayDuration = undefined
+  beat.updateDurations()
+  const written = beat.displayDuration
+  beat.overrideDisplayDuration = length
+  beat.updateDurations()
+  return Math.abs(written - length) > 0.5
+}
+
+function writeOutGap(gap: model.Beat): model.Beat[] {
+  const rests = restsFor(gap.overrideDisplayDuration!)
+  for (const beat of rests) beat.dynamics = gap.dynamics
+  if (rests[0]) Object.assign(rests[0], { text: gap.text, lyrics: gap.lyrics, fermata: gap.fermata })
+  return rests
+}
+
 function writeOutGaps(score: model.Score): void {
   for (const voice of staves(score).flat().flatMap(staff => staff.bars.flatMap(bar => bar.voices))) {
-    if (!voice.beats.some(beat => beat.overrideDisplayDuration !== undefined && !isSounding(beat))) continue
-    const beats = voice.beats.flatMap(beat => (beat.overrideDisplayDuration === undefined || isSounding(beat) ? beat : restsFor(beat.overrideDisplayDuration)))
+    if (!voice.beats.some(isGap)) continue
+    const beats = voice.beats.flatMap(beat => (isGap(beat) ? writeOutGap(beat) : beat))
     voice.beats = []
     for (const beat of beats) voice.addBeat(beat)
   }
+}
+
+/** Works around things that alphaTab writes in a way it then reads differently. */
+function prepare(score: model.Score): void {
+  // Its MusicXML reader returns non-breaking spaces.
+  const clean = (value: string) => value.replaceAll('\u00A0', ' ')
+  for (const field of ['title', 'artist', 'album', 'copyright'] as const) score[field] = clean(score[field])
+  for (const track of score.tracks) {
+    track.name = clean(track.name)
+    track.shortName = clean(track.shortName)
+  }
+  // "Common time" is always read as 4/4.
+  for (const bar of score.masterBars) {
+    if (bar.timeSignatureNumerator !== 4 || bar.timeSignatureDenominator !== 4) bar.timeSignatureCommon = false
+  }
+  // A last bar with nothing in it is dropped, and confuses the voice written after it. A rest does neither.
+  for (const staff of staves(score).flat()) {
+    const last = staff.bars.at(-1)
+    const empty = last?.voices.filter((voice, i) => voice.isEmpty && (last.isEmpty || i < last.voices.length - 1)) ?? []
+    for (const voice of empty) {
+      voice.beats = []
+      voice.addBeat(rest(1))
+    }
+    if (empty.length) last!.finish(new Settings())
+  }
+  // It writes the dynamics of beats, but MusicXML files can set them on notes only.
+  for (const beat of staves(score).flat().flatMap(staff => voices(staff).flat(2))) beat.dynamics = beat.notes[0]?.dynamics ?? beat.dynamics
+  useStandardDrums(score)
+  writeOutGaps(score)
 }
 
 export function convert(ext: string, bytes: Uint8Array): Conversion {
@@ -185,11 +255,8 @@ export function convert(ext: string, bytes: Uint8Array): Conversion {
   const score = checked && read(checked)
   if (!original || !score) return { failed: 'unreadable' }
 
-  // alphaTab's MusicXML reader returns non-breaking spaces.
-  for (const field of ['title', 'artist', 'album', 'copyright'] as const) score[field] = score[field].replaceAll('\u00A0', ' ')
   try {
-    useStandardDrums(score)
-    writeOutGaps(score)
+    prepare(score)
     const text = new TextDecoder().decode(new exporter.AlphaTexExporter().export(score, new Settings()))
     const reader = new importer.AlphaTexImporter()
     reader.initFromString(text, new Settings())
