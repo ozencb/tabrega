@@ -16,20 +16,18 @@ import { keepFocus, letGo } from './focus.ts'
 import { useMic, type MicProblem } from './mic.ts'
 import { useMidi, type MidiProblem } from './midi.ts'
 import { isNarrow, watchWidth } from './narrow.ts'
-import { NewNote } from './new-note.ts'
-import { hearNote, WINDOW } from './pitch.ts'
 import { readQuiz, type SavedQuiz } from './quiz-settings.ts'
 import {
   advance, answer, FIRST_WEIGHT, nextWeight, pause, pickQuestion, questionsFor, RANGES, rangeOf, resume, ROUND, showAnswer, startRound, summary, weightKey,
   type Question, type QuizSettings, type Round,
 } from './quiz.ts'
 import { stringNames } from './tuning.ts'
+import { useNotes } from './useNotes.ts'
 
 const KEY = 'tabrega-fretboard'
 const SPAN = 5
 const MOVE = 3
 const NEXT_MS = 700
-const READ_EVERY_MS = 50
 
 const MIC_PROBLEMS: Record<MicProblem, string> = {
   insecure: 'Browsers allow the microphone only over HTTPS. You can still tap the neck.',
@@ -173,27 +171,17 @@ export function QuizPage() {
     Space: () => (!playing ? begin() : round.state === 'shown' ? next() : undefined),
   })
 
-  const heard = useEffectEvent((played: number) => {
+  // It listens between questions too, so that a note still ringing is not taken for the next answer.
+  const notes = useNotes(mic, false, played => {
     if (!round) return
     const { string, frets, note } = round.question
     const right = frets.some(fret => strings[string - 1]! + fret === played)
     reply(right, played % 12 === note ? 'Right note, wrong octave.' : `That is ${plainNote(played % 12)}.`)
   })
-  // It listens between questions too, so that a note still ringing is not taken for the next answer.
-  const played = useRef(new NewNote())
+  const skip = useEffectEvent(notes.skip)
   useEffect(() => {
-    if (asking) played.current.skip(performance.now())
+    if (asking) skip()
   }, [asking])
-  useEffect(() => {
-    if (!mic) return
-    const samples = new Float32Array(WINDOW)
-    const timer = setInterval(() => {
-      mic.read(samples)
-      const note = played.current.add(hearNote(samples, mic.sampleRate), performance.now())
-      if (note !== null) heard(note)
-    }, READ_EVERY_MS)
-    return () => clearInterval(timer)
-  }, [mic])
 
   const name = (note: number) => reply(note === round?.question.note, `Not ${plainNote(note)}.`)
   const midi = useMidi(notes => {

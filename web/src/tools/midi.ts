@@ -8,6 +8,8 @@ const KEY_DOWN = 0x90
 /** Which keys are down, on any number of keyboards. */
 export class HeldNotes {
   private readonly held = new Map<string, Set<number>>()
+  /** The key that went down last. */
+  pressed: number | null = null
 
   /**
    * Gives every held note, the lowest first, when a key goes down. Letting go gives
@@ -26,6 +28,7 @@ export class HeldNotes {
       return null
     }
     notes.add(note)
+    this.pressed = note
     return [...new Set([...this.held.values()].flatMap(notes => [...notes]))].sort((a, b) => a - b)
   }
 
@@ -36,7 +39,7 @@ export class HeldNotes {
 }
 
 /** Listens to every connected keyboard, until the component is no longer shown. */
-export function useMidi(onNotes: (notes: number[]) => void) {
+export function useMidi(onNotes: (notes: number[], pressed: number) => void) {
   const [on, setOn] = useState(false)
   const [starting, setStarting] = useState(false)
   const [keyboards, setKeyboards] = useState<string[]>([])
@@ -90,7 +93,7 @@ export function useMidi(onNotes: (notes: number[]) => void) {
         known.set(input.id, input)
         input.onmidimessage ??= ({ data }) => {
           const notes = data && held.message(input.id, data)
-          if (notes) latest.current(notes)
+          if (notes) latest.current(notes, held.pressed!)
         }
       }
       setKeyboards(inputs.map(({ name }) => name ?? 'MIDI keyboard'))

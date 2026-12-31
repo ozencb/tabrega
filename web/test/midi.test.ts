@@ -14,6 +14,17 @@ test('gives the held notes when a key goes down, and nothing when one goes up', 
   expect(held.message('a', bytes(0x90, 72, 80))).toEqual([60, 67, 72])
 })
 
+test('says which key went down', () => {
+  const held = new HeldNotes()
+  expect(held.pressed).toBeNull()
+  held.message('a', bytes(0x90, 64, 80))
+  held.message('a', bytes(0x90, 60, 80))
+  expect(held.pressed).toBe(60)
+  held.message('a', bytes(0x80, 60, 0))
+  held.message('a', bytes(0x90, 67, 0))
+  expect(held.pressed).toBe(60)
+})
+
 test('leaves other messages alone', () => {
   const held = new HeldNotes()
   for (const other of [[0xf8], [0xfe], [0xb0, 64, 127], [0xe0, 0, 64], [0xd0, 90], [0x90], []]) expect(held.message('a', bytes(...other)), other.join()).toBeNull()

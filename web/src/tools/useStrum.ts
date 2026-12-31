@@ -8,6 +8,8 @@ export function useStrum() {
   const toast = useToast()
   const host = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(false)
+  /** From when a sound is asked for until its last bar has ended. */
+  const [sounding, setSounding] = useState(false)
   const player = useRef<ScorePlayer | null>(null)
   /** What to play as soon as that is possible. */
   const wanted = useRef<string | null>(null)
@@ -34,6 +36,7 @@ export function useStrum() {
 
   const strum = async (text: string) => {
     wanted.current = text
+    setSounding(true)
     if (ready.current && shown.current === text) {
       wanted.current = null
       player.current!.pause()
@@ -43,6 +46,7 @@ export function useStrum() {
     const fail = (message: string) => {
       close()
       setLoading(false)
+      setSounding(false)
       toast(message || 'The sounds could not be loaded.')
     }
     if (!player.current) {
@@ -61,6 +65,7 @@ export function useStrum() {
           wanted.current = null
           next.play()
         })
+        next.on('passFinished', () => setSounding(false))
         next.on('error', fail)
         player.current = next
       } catch {
@@ -80,5 +85,11 @@ export function useStrum() {
     player.current.showScore(parsed.score)
   }
 
-  return { host, loading, strum }
+  const stop = useCallback(() => {
+    wanted.current = null
+    player.current?.pause()
+    setSounding(false)
+  }, [])
+
+  return { host, loading, sounding, strum, stop }
 }
