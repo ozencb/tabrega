@@ -21,7 +21,10 @@
     "e2e": "npm run build && playwright test",
     "perf": "node scripts/perf.ts",
     "make-index": "node scripts/make-index.ts",
-    "start": "node server/src/index.ts"
+    "start": "node server/src/index.ts",
+    "bump:patch": "npm version patch --no-git-tag-version",
+    "bump:minor": "npm version minor --no-git-tag-version",
+    "bump:major": "npm version major --no-git-tag-version"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
