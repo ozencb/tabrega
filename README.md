@@ -122,7 +122,7 @@ Guitar Pro 3 to 8 files (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`) and MusicXML fil
 
 To add a plain text tab, choose **Add > Paste a text tab**. Text tabs rarely say how long notes last, so Tabrega guesses the rhythm from the spacing. Check it by ear and fix it in the editor. Repeat signs and notes such as "x4" are not applied, and Tabrega lists everything it ignored. Only paste tabs that you have the right to use.
 
-`.musicxml` files that you put in the library folder yourself, or that are in a linked collection, play as they are. To edit one, upload it, or save a copy of the linked song.
+`.musicxml` files that you put in the library folder yourself, or that are in a linked collection, play as they are. To edit one, upload it, or save a copy of the linked song. Guitar Pro and `.mxl` files in the library folder are ignored. Upload them instead.
 
 ## Share a collection
 
