@@ -11,10 +11,10 @@ import { Key } from '../ui/Key.tsx'
 import { usePopups } from '../ui/popups.tsx'
 import { ChordBox } from './ChordBox.tsx'
 import { readChords, type ChordSettings } from './chord-settings.ts'
-import { CHORD_TYPES, chordOf, nameChord, noteIn, plainNote, rootOf, spelled, type ChordType, type NamedChord } from './chords.ts'
+import { CHORD_TYPES, chordOf, nameChord, noteIn, overBass, plainNote, rootOf, spelled, type ChordType, type NamedChord } from './chords.ts'
 import { keepFocus, letGo } from './focus.ts'
 import { useMidi, type MidiProblem } from './midi.ts'
-import { findShapes, shapeNotes, shapeText, type Shape } from './shapes.ts'
+import { findShapes, hasBass, shapeNotes, shapeText, type Shape } from './shapes.ts'
 import { strumTex } from './strum.ts'
 import { stringNames } from './tuning.ts'
 import { useStrum } from './useStrum.ts'
@@ -101,7 +101,7 @@ export function ChordPage() {
     setFrets(muted(strings))
     setKeys(notes)
   })
-  const found = nameChord(keys.length ? keys : shapeNotes(strings, frets))
+  const found = keys.length ? nameChord(keys) : nameChord(shapeNotes(strings, frets), hasBass(strings))
   const chord: NamedChord | undefined = naming ? found.names[0] : chordOf(root, type)
   const shape = naming ? frets : shapes[picked]
   const canPlay = shape?.some(fret => fret !== null) ?? false
@@ -129,6 +129,11 @@ export function ChordPage() {
     setPicked(Math.max(0, same))
   }
 
+  const nameOver = (shape: Shape) => (chord && hasBass(strings) ? overBass(chord, Math.min(...shapeNotes(strings, shape)) % 12) : chord?.name)
+  const slashName = (shape: Shape) => {
+    const name = nameOver(shape)
+    return name && name !== chord?.name ? name : null
+  }
   const others = found.names.slice(1, 1 + MOST_OTHER_NAMES)
   return (
     <div className="page">
@@ -208,7 +213,7 @@ export function ChordPage() {
             </div>
           ) : (
             <div>
-              <h2>{chord!.name}</h2>
+              <h2>{shape ? nameOver(shape) : chord!.name}</h2>
               <p className="chord-notes">{spelled(chord!).join(' ')}</p>
             </div>
           )}
@@ -262,7 +267,7 @@ export function ChordPage() {
           <>
             <div className="chord-shapes" role="group" aria-label="Shapes">
               {shapes.map((other, index) => (
-                <ChordBox key={shapeText(other)} shape={other} selected={index === picked} onPick={() => setPicked(index)} />
+                <ChordBox key={shapeText(other)} shape={other} name={slashName(other)} selected={index === picked} onPick={() => setPicked(index)} />
               ))}
             </div>
             <div className="chord-actions">

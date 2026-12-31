@@ -10,14 +10,21 @@ test.each<[number, ChordType, string]>([
   [0, '', 'x32010'], [9, '', 'x02220'], [7, '', '320003'], [4, '', '022100'], [2, '', 'xx0232'], [5, '', '133211'], [10, '', 'x13331'],
   [9, 'm', 'x02210'], [4, 'm', '022000'], [2, 'm', 'xx0231'], [11, 'm', 'x24432'], [6, 'm', '244222'],
   [4, '7', '020100'], [9, '7', 'x02020'], [11, '7', 'x21202'], [0, '7', 'x32310'], [7, '7', '320001'],
-  [2, 'm7', 'xx0211'], [4, '5', '022xxx'],
+  [2, 'm7', 'xx0211'], [4, '5', '022xxx'], [0, 'add9', 'x32030'], [1, 'm', 'x46654'], [8, '', '466544'],
 ])('the usual guitar shape comes first: %i%s %s', (root, type, shape) => {
   expect(texts('Standard', root, type)[0]).toBe(shape)
 })
 
 test('other usual shapes are near the front', () => {
-  expect(texts('Standard', 0, 'm').slice(0, 4)).toContain('x35543')
-  expect(texts('Standard', 0, 'add9').slice(0, 4)).toContain('x32030')
+  expect(texts('Standard', 0, 'm').slice(0, 3)).toContain('x35543')
+  expect(texts('Standard', 5, 'maj7').slice(0, 3)).toContain('xx3210')
+})
+
+test.each<[string, number, ChordType, string]>([
+  ['7 strings', 0, '', 'xx32010'], ['7 strings', 2, '', 'xxx0232'], ['7 strings', 7, '', 'x320003'], ['7 strings', 9, 'm', 'xx02210'],
+  ['Drop D', 2, '', '000232'], ['Drop D', 0, '', 'x32010'], ['Open G', 7, '', 'x00000'], ['Open D', 2, '', '000000'], ['Half step down', 3, '', '022100'],
+])('the usual shape comes first in %s: %i%s %s', (tuning, root, type, shape) => {
+  expect(texts(tuning, root, type)[0]).toBe(shape)
 })
 
 test.each<[number, ChordType, string]>([

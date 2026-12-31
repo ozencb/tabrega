@@ -55,6 +55,19 @@ test.describe('chord to shapes', () => {
     await expect(shapes(page).first()).toBeInViewport({ ratio: 1 })
   })
 
+  test('names a shape by its bass note, except on a ukulele', async ({ page, app }) => {
+    await open(page, app)
+    await page.getByLabel('Tuning').selectOption('Bass')
+    await button(page, /^\S+, C\/E$/).first().click()
+    await expect(heading(page)).toHaveText('C/E')
+    await page.getByLabel('Tuning').selectOption('Ukulele')
+    await button(page, 'F').click()
+    await expect(chosen(page)).toHaveAccessibleName('2010')
+    await expect(heading(page)).toHaveText('F')
+    await button(page, 'Name this shape').click()
+    await expect(heading(page)).toHaveText('F')
+  })
+
   test('spells the roots for the chosen type', async ({ page, app }) => {
     await open(page, app)
     await button(page, 'D♭').click()
@@ -73,6 +86,18 @@ test.describe('chord to shapes', () => {
     expect(await fits(page)).toBe(true)
   })
 })
+
+/** How much of one frequency there is in a recording. */
+function loudness({ samples, sampleRate }: { samples: Float32Array; sampleRate: number }, hz: number): number {
+  let real = 0
+  let imaginary = 0
+  samples.forEach((sample, at) => {
+    const angle = (2 * Math.PI * hz * at) / sampleRate
+    real += sample * Math.cos(angle)
+    imaginary += sample * Math.sin(angle)
+  })
+  return Math.hypot(real, imaginary)
+}
 
 test.describe('sound', () => {
   test.use({ bypassCSP: true })
@@ -96,15 +121,36 @@ test.describe('sound', () => {
     await button(page, 'Play').click()
     await expect(page.locator('.chords').getByText('Loading…')).toBeVisible()
     await page.keyboard.press('Space')
-    await button(page, 'x35553').click()
+    await button(page, 'E').click()
     await page.keyboard.press('Space')
     release()
     await expect(page.locator('.chords').getByText('Loading…')).toBeHidden({ timeout: 10_000 })
-    await page.waitForTimeout(1000)
-    const { samples } = await finish()
-    expect(samples.reduce((most, sample) => Math.max(most, Math.abs(sample)), 0)).toBeGreaterThan(0.01)
+    // Only E major has a low E, and only C major a C.
+    const E2 = 82.4
+    const C3 = 130.8
+    await page.waitForTimeout(3200)
+    const first = await finish()
+    expect(loudness(first, E2)).toBeGreaterThan(3 * loudness(first, C3))
+    await button(page, 'C').click()
+    await button(page, 'Play').click()
+    await page.waitForTimeout(2000)
+    const both = await finish()
+    const second = { ...both, samples: both.samples.subarray(first.samples.length) }
+    expect(loudness(second, C3)).toBeGreaterThan(3 * loudness(second, E2))
     await expect(page.locator('.toast')).toHaveCount(0)
     expect(errors).toEqual([])
+  })
+
+  test('says when the sounds do not load, and tries again', async ({ page, app }) => {
+    await page.route('**/soundfont/**', route => route.abort(), { times: 1 })
+    await open(page, app)
+    await button(page, 'Play').click()
+    await expect(page.locator('.toast')).toHaveText('The sounds could not be loaded.')
+    await expect(page.locator('.chords').getByText('Loading…')).toBeHidden()
+    const again = page.waitForResponse('**/soundfont/**')
+    await button(page, 'Play').click()
+    expect((await again).ok()).toBe(true)
+    await expect(page.locator('.chords').getByText('Loading…')).toBeHidden({ timeout: 10_000 })
   })
 })
 

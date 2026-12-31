@@ -79,10 +79,13 @@ export function noteIn({ root, type: id }: NamedChord, note: number): string {
   return nameAbove(rootName(root, type), root, note, type) ?? plainNote(note)
 }
 
+/** The name with another bass note than the root, such as D/F♯. */
+export const overBass = (chord: NamedChord, bass: number): string => (bass === chord.root ? chord.name : `${chord.name}/${noteIn(chord, bass)}`)
+
 export const spelled = (chord: NamedChord): string[] => typeOf(chord.type).steps.map(step => noteIn(chord, (chord.root + step) % 12))
 
-/** Finds names for MIDI notes sounding together, the likeliest first. */
-export function nameChord(sounding: number[]): { notes: string[]; names: NamedChord[] } {
+/** Finds names for MIDI notes sounding together, the likeliest first. Without `hasBass`, the lowest note says nothing. */
+export function nameChord(sounding: number[], hasBass = true): { notes: string[]; names: NamedChord[] } {
   const heard = [...new Set(sounding.toSorted((a, b) => a - b).map(note => note % 12))]
   const bass = heard[0]
   const found = CHORD_TYPES.flatMap(type =>
@@ -92,8 +95,8 @@ export function nameChord(sounding: number[]): { notes: string[]; names: NamedCh
       const missing = type.steps.filter(step => !steps.includes(step))
       if (missing.length && !(canDropFifth(type) && missing.length === 1 && missing[0] === FIFTH)) return []
       const chord = chordOf(root, type.id)
-      const name = root === bass ? chord.name : `${chord.name}/${noteIn(chord, bass!)}`
-      return [{ chord: { ...chord, name }, rank: (missing.length ? 2 : 0) + (root === bass ? 0 : 1) }]
+      const name = hasBass ? overBass(chord, bass!) : chord.name
+      return [{ chord: { ...chord, name }, rank: (missing.length ? 2 : 0) + (hasBass && root !== bass ? 1 : 0) }]
     }),
   )
   const names = found.toSorted((a, b) => a.rank - b.rank).map(({ chord }) => chord)

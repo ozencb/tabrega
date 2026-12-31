@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { parseTex } from '../player/parse-song.ts'
 import type { ScorePlayer } from '../player/score-player.ts'
 import { useToast } from '../ui/Toast.tsx'
 
@@ -13,6 +14,7 @@ export function useStrum() {
   const shown = useRef<string | null>(null)
   const ready = useRef(false)
   const opening = useRef(false)
+  const parse = useRef<typeof parseTex | null>(null)
   const gone = useRef(false)
 
   const close = useCallback(() => {
@@ -41,14 +43,15 @@ export function useStrum() {
     const fail = (message: string) => {
       close()
       setLoading(false)
-      toast(message)
+      toast(message || 'The sounds could not be loaded.')
     }
     if (!player.current) {
       if (opening.current) return
       opening.current = true
       setLoading(true)
       try {
-        const { ScorePlayer } = await import('../player/score-player.ts')
+        const [{ ScorePlayer }, song] = await Promise.all([import('../player/score-player.ts'), import('../player/parse-song.ts')])
+        parse.current = song.parseTex
         if (gone.current) return
         const next = new ScorePlayer(host.current!, host.current!)
         next.on('ready', () => {
@@ -61,17 +64,16 @@ export function useStrum() {
         next.on('error', fail)
         player.current = next
       } catch {
-        if (!gone.current) fail('The sounds could not be loaded.')
+        if (!gone.current) fail('')
         return
       } finally {
         opening.current = false
       }
     }
-    const { parseTex } = await import('../player/parse-song.ts')
     // Another one may have been asked for since.
     const latest = wanted.current
     if (latest === null || latest === shown.current || !player.current) return
-    const parsed = parseTex(latest)
+    const parsed = parse.current!(latest)
     if ('errors' in parsed) return
     shown.current = latest
     ready.current = false

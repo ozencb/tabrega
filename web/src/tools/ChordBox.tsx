@@ -11,12 +11,14 @@ const SIDE = 24
 
 interface Props {
   shape: Shape
+  /** Set if it is not simply the chord, such as C/E. */
+  name: string | null
   selected: boolean
   onPick(): void
 }
 
 /** A small chord diagram, with the lowest string on the left. */
-export function ChordBox({ shape, selected, onPick }: Props) {
+export function ChordBox({ shape, name, selected, onPick }: Props) {
   const leftHanded = useSyncExternalStore(onThemeChange, isLeftHanded)
   const pressed = shape.flatMap(fret => fret || [])
   const first = Math.max(0, ...pressed) <= FRETS ? 1 : Math.min(...pressed)
@@ -24,7 +26,7 @@ export function ChordBox({ shape, selected, onPick }: Props) {
   const board = last * GAP
   const x = (string: number) => SIDE + (leftHanded ? string : last - string) * GAP
   return (
-    <button type="button" className="button outline chord-box" aria-label={shapeText(shape)} aria-pressed={selected} onClick={onPick}>
+    <button type="button" className="button outline chord-box" aria-label={name ? `${shapeText(shape)}, ${name}` : shapeText(shape)} aria-pressed={selected} onClick={onPick}>
       <svg viewBox={`0 0 ${board + SIDE * 2} ${TOP + FRETS * FRET + 6}`} aria-hidden="true">
         {shape.map((_, string) => (
           <line key={string} x1={x(string)} x2={x(string)} y1={TOP} y2={TOP + FRETS * FRET} />
@@ -48,6 +50,7 @@ export function ChordBox({ shape, selected, onPick }: Props) {
         )}
       </svg>
       {shapeText(shape)}
+      {name && <strong>{name}</strong>}
     </button>
   )
 }

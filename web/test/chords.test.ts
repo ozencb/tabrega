@@ -31,6 +31,11 @@ test('names a chord without its fifth, and a power chord', () => {
   expect(named(43, 48)).toEqual(['C5/G'])
 })
 
+test('leaves out the bass where the strings have none', () => {
+  expect(nameChord([60, 65, 69], false).names.map(({ name }) => name)).toEqual(['F'])
+  expect(nameChord([60, 64, 67, 69], false).names.map(({ name }) => name)).toEqual(['Am7', 'C6'])
+})
+
 test('names symmetrical chords from each of their notes', () => {
   expect(named(48, 52, 56)).toHaveLength(3)
   expect(named(48, 51, 54, 57)).toHaveLength(4)

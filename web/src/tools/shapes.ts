@@ -29,6 +29,9 @@ export function fingersFor(shape: Shape): number {
 /** Every way to give each string one of its choices. */
 const combine = (choices: Shape[]): Shape[] => choices.reduce<Shape[]>((shapes, frets) => shapes.flatMap(shape => frets.map(fret => [...shape, fret])), [[]])
 
+/** On a ukulele the last string is not the lowest, so the bass note says little. */
+export const hasBass = (strings: number[]): boolean => strings.every((open, string) => string === 0 || open <= strings[string - 1]!)
+
 interface Chord {
   root: number
   /** 0 is C. */
@@ -50,22 +53,30 @@ function cost(strings: number[], shape: Shape, { root, notes, spare }: Chord): n
   const high = Math.max(0, ...pressed)
   const played = shape.flatMap((fret, string) => (fret === null ? [] : string))
   const gaps = played.at(-1)! - played[0]! + 1 - played.length
-  const muted = shape.length - played.length - gaps
   const hasOpen = shape.includes(0)
   const between = shape.slice(shape.findIndex(Boolean), shape.findLastIndex(Boolean) + 1).filter(fret => fret === 0).length
   const isStretched = (low >= 2 && high >= 4) || (fingers === FINGERS && high >= 3)
-  // On a ukulele the last string is not the lowest, so the bass note says little.
-  const inOrder = strings.every((open, string) => string === 0 || open <= strings[string - 1]!)
+  const inOrder = hasBass(strings)
+  // Low strings are easy to leave out of a strum, high ones are not.
+  const mutedHigh = played[0]!
+  const mutedLow = shape.length - 1 - played.at(-1)!
+  const muted = notes.length > 2 ? mutedHigh * 3.5 + mutedLow * (inOrder ? 1.5 : 3.5) : (mutedHigh + mutedLow) * 0.5
+  // The finger on the bass note would have to keep clear of the next string.
+  const opensAfterBass = Boolean(shape[played.at(-1)!]) && shape[played.at(-1)! - 1] === 0
+  const barsWithOpen = hasOpen && fingers === FINGERS && pressed.length > FINGERS
   return (
     (inOrder && Math.min(...sounding) % 12 !== root ? 100 : 0) +
     gaps * 20 +
-    muted * (notes.length > 2 ? 2.5 : 0.5) +
+    muted +
     (hasOpen ? high * 0.5 + Math.max(0, high - 4) * 2 : low * 1.5) +
     fingers * 0.8 +
     (high - low) * 0.7 +
     (inOrder ? (sounding.length - new Set(sounding).size) * 2 : 0) +
     (missing.length ? 1.5 : 0) +
-    (isStretched ? between * 1.5 : 0)
+    (isStretched ? between * 1.5 : 0) +
+    (inOrder && opensAfterBass ? 4 : 0) +
+    (barsWithOpen ? 4 : 0) +
+    (fingers >= FINGERS - 1 && high - low === REACH - 1 ? 4 : 0)
   )
 }
 
