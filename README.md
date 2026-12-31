@@ -10,15 +10,15 @@ A free, open source, self-hosted web app for playing, practicing and collecting 
 
 ![The player, showing Für Elise as notation and tab](docs/images/player.png)
 
-| Jam | Library | Editor |
-|---|---|---|
-| ![A blues jam with the scale on a guitar neck](docs/images/jam.png) | ![The song library](docs/images/library.png) | ![Editing a song on the tab](docs/images/editor.png) |
+| Jam | Library | Editor | Chord finder |
+|---|---|---|---|
+| ![A blues jam with the scale on a guitar neck](docs/images/jam.png) | ![The song library](docs/images/library.png) | ![Editing a song on the tab](docs/images/editor.png) | ![Shapes for a chord, on a neck and as small diagrams](docs/images/tools.png) |
 
 On a phone:
 
-| Player | Jam | Library | Editor |
-|---|---|---|---|
-| ![The player on a phone](docs/images/phone-player.png) | ![A blues jam on a phone](docs/images/phone-jam.png) | ![The song library on a phone](docs/images/phone-library.png) | ![Editing a song on a phone](docs/images/phone-editor.png) |
+| Player | Jam | Library | Editor | Chord finder |
+|---|---|---|---|---|
+| ![The player on a phone](docs/images/phone-player.png) | ![A blues jam on a phone](docs/images/phone-jam.png) | ![The song library on a phone](docs/images/phone-library.png) | ![Editing a song on a phone](docs/images/phone-editor.png) | ![Shapes for a chord on a phone](docs/images/phone-tools.png) |
 
 ## What it does
 
@@ -86,7 +86,7 @@ Pass these to `podman run` with `-e NAME=value`, or set them as environment vari
 
 **There are no user accounts.** Anyone who can reach Tabrega can change and delete its songs, so by default only your own computer can connect. To use it from other devices, put it behind a proxy that requires a login, or on a private network such as a VPN.
 
-Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter. They also block the microphone, which the tuner, the fretboard quiz and ear training use, let the screen turn off while you play, and may not offer to install Tabrega.
+Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter. They also block the microphone and MIDI keyboards, which some of the tools use, let the screen turn off while you play, and may not offer to install Tabrega. Safari has no MIDI at all, so MIDI keyboards do not work on an iPhone or iPad.
 
 ### Host a demo
 
@@ -110,6 +110,8 @@ This repository has two small collections. In Tabrega, choose **Add > Link a col
 Songs are plain files in `data/library`. You can add, edit, move or delete them there yourself, then choose **Rescan** in the menu next to "My library". The folder can also be a git repository.
 
 `data/app.db` holds favorites, setlists, linked sources and practice settings. To back up everything, stop Tabrega and copy the `data` folder. If you lose `app.db`, your songs are still there.
+
+What the fretboard quiz and ear training learn about you stays in your browser. It is not in the backup, and other devices do not see it.
 
 ### Song format
 
