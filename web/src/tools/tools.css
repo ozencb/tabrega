@@ -91,15 +91,24 @@
 .quiz-strings { display: flex; flex-wrap: wrap; gap: 6px 4px; }
 .quiz-strings span { flex-basis: 100%; font-weight: 600; }
 .quiz-check { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.quiz-check input { margin: 0; }
+.quiz-change { display: none; }
 .quiz-strings .button { min-width: 40px; padding: 0 4px; font-weight: 600; }
 .quiz-question { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; min-height: 74px; }
 .quiz-question h2 { font: 700 28px/1.2 var(--serif); }
 .quiz-question p { min-height: 24px; }
 .quiz-count { flex: none; }
+.quiz-notes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.quiz-notes[data-all='true'] { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.quiz-notes .button { height: 48px; padding: 0; font-weight: 600; }
 @media (max-width: 699px) {
+  /* The answers have to fit on the screen together with the neck. */
+  .quiz[data-playing='true'] :is(.quiz-choices, .chord-modes) { display: none; }
+  .quiz-change { display: inline-flex; }
   .quiz-choices .field { flex: 1; }
   .quiz-choices select { width: 100%; }
   .quiz-strings { width: 100%; }
   .quiz-strings .button { flex: 1; min-width: 0; }
   .quiz-question h2 { font-size: 24px; }
+  .quiz-notes[data-all='true'] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }

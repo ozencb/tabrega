@@ -232,8 +232,9 @@ test.describe('find the note', () => {
 test.describe('settings', () => {
   const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('tabrega-fretboard')!))
 
-  test('are kept, and changing one ends the round', async ({ page, app }) => {
+  test('are kept, and changing one ends the round', async ({ page, app, isPhone }) => {
     await begin(page, app)
+    if (isPhone) await button(page, 'Change settings').click()
     await page.getByLabel('Sharps and flats').check()
     await expect(button(page, 'Start')).toBeVisible()
     await page.getByLabel('Tuning').selectOption('Bass')
@@ -408,3 +409,168 @@ for (const [reason, text] of Object.entries(NO_MIC)) {
     await expect(count(page)).toHaveText('2 of 20')
   })
 }
+
+/** A pretend MIDI keyboard. */
+const fakeMidi = (page: Page) =>
+  page.addInitScript(() => {
+    const port = { id: '1', name: 'Keys', state: 'connected', onmidimessage: null as ((event: { data: Uint8Array }) => void) | null, close: () => Promise.resolve() }
+    Object.assign(window, {
+      midi: { listening: () => port.onmidimessage !== null, send: (...data: number[]) => port.onmidimessage?.({ data: Uint8Array.from(data) }) },
+    })
+    Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => ({ inputs: new Map([['1', port]]), onstatechange: null }) })
+  })
+interface FakeMidi {
+  listening(): boolean
+  send(...data: number[]): void
+}
+const keyDown = (page: Page, note: number) => page.evaluate(note => (window as unknown as { midi: FakeMidi }).midi.send(0x90, note, 80), note)
+const keyUp = (page: Page, note: number) => page.evaluate(note => (window as unknown as { midi: FakeMidi }).midi.send(0x80, note, 0), note)
+const listening = (page: Page) => page.evaluate(() => (window as unknown as { midi: FakeMidi }).midi.listening())
+
+const answers = (page: Page) => page.getByRole('group', { name: 'Notes' }).getByRole('button')
+
+/** The marked place, as its question says it. */
+async function markedNote(page: Page) {
+  const [, string, fret] = /^String (\d) \(\S+\), (open|fret \d+)$/.exec((await question(page).textContent())!)!
+  const at = fret === 'open' ? 0 : Number(fret!.slice(5))
+  await expect(page.locator(`.neck [data-string='${string}'][data-fret='${at}']`)).toHaveText('?')
+  return (OPEN[Number(string) - 1]! + at) % 12
+}
+
+async function beginNaming(page: Page, app: TestApp) {
+  await open(page, app)
+  await button(page, 'Name the note').click()
+  await button(page, 'Start').click()
+  await expect(count(page)).toHaveText('1 of 20')
+}
+
+const NATURAL = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
+
+test.describe('name the note', () => {
+  test('takes the button of the marked note', async ({ page, app }) => {
+    await beginNaming(page, app)
+    await expect(answers(page)).toHaveText(NATURAL)
+    await expect(page.locator('.neck .place')).toHaveCount(0)
+    const note = await markedNote(page)
+    const right = NATURAL.find(name => NOTES[name] === note)!
+    const wrong = NATURAL.find(name => name !== right)!
+    await button(page, wrong).click()
+    await expect(status(page)).toContainText(`Not ${wrong}. Try again.`)
+    await button(page, right).click()
+    await expect(status(page)).toContainText('Right')
+    await expect(page.locator('.neck [data-string]')).toHaveText(right)
+    await expect(count(page)).toHaveText('2 of 20')
+    await markedNote(page)
+  })
+
+  test('has all twelve notes with sharps and flats', async ({ page, app }) => {
+    await open(page, app)
+    await button(page, 'Name the note').click()
+    await page.getByLabel('Sharps and flats').check()
+    await button(page, 'Start').click()
+    await expect(answers(page)).toHaveText(['C', 'C♯ D♭', 'D', 'D♯ E♭', 'E', 'F', 'F♯ G♭', 'G', 'G♯ A♭', 'A', 'A♯ B♭', 'B'])
+    await answers(page).nth(await markedNote(page)).click()
+    await expect(status(page)).toContainText('Right')
+  })
+
+  test('keeps the marked place in view, and shows it with the answer', async ({ page, app }) => {
+    await page.clock.install()
+    await beginNaming(page, app)
+    for (let number = 1; number <= 20; number++) {
+      await expect(count(page)).toHaveText(`${number} of 20`)
+      await expect(page.locator('.neck [data-string]')).toHaveCount(1)
+      const note = await markedNote(page)
+      if (number % 2) {
+        await button(page, 'Show me').click()
+        await expect(page.locator('.neck [data-string]')).toHaveText(NATURAL.find(name => NOTES[name] === note)!)
+        await button(page, 'Next').click()
+      } else {
+        await button(page, NATURAL.find(name => NOTES[name] === note)!).click()
+        await page.clock.runFor(700)
+      }
+    }
+    await expect(question(page)).toHaveText('10 of 20')
+  })
+
+  test('is remembered, and ends a round of the other kind', async ({ page, app, isPhone }) => {
+    await begin(page, app)
+    if (isPhone) await button(page, 'Change settings').click()
+    await button(page, 'Name the note').click()
+    await expect(button(page, 'Start')).toBeVisible()
+    await page.reload()
+    await expect(button(page, 'Name the note')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('fits the narrowest phones', async ({ page, app }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await open(page, app)
+    await button(page, 'Name the note').click()
+    await page.getByLabel('Sharps and flats').check()
+    await button(page, 'Start').click()
+    await expect(answers(page)).toHaveCount(12)
+    // Without scrolling, on every question.
+    await expect(answers(page).last()).toBeInViewport({ ratio: 1 })
+    expect(await fits(page)).toBe(true)
+  })
+
+  test('takes one MIDI key at a time, in any octave', async ({ page, app }) => {
+    await fakeMidi(page)
+    await beginNaming(page, app)
+    await button(page, 'Use MIDI keyboard').click()
+    await expect(page.getByText('Listening to Keys')).toBeVisible()
+    const note = await markedNote(page)
+    await keyDown(page, 84 + ((note + 1) % 12))
+    await expect(status(page)).toContainText('Try again.')
+    // Together with the first key this is no single note.
+    await keyDown(page, 24 + note)
+    await page.waitForTimeout(100)
+    await expect(status(page)).toContainText('Try again.')
+    await keyUp(page, 84 + ((note + 1) % 12))
+    await keyUp(page, 24 + note)
+    await keyDown(page, 24 + note)
+    await expect(status(page)).toContainText('Right')
+    await keyUp(page, 24 + note)
+    await keyDown(page, 24 + ((note + 1) % 12))
+    await expect(count(page)).toHaveText('2 of 20')
+    await expect(status(page).locator('p')).toHaveText('')
+  })
+
+  test('has MIDI, and finding has the microphone', async ({ page, app }) => {
+    await fakeMidi(page)
+    await fakeMic(page)
+    await open(page, app)
+    await expect(button(page, 'Use MIDI keyboard')).toHaveCount(0)
+    await button(page, 'Use microphone').click()
+    await expect.poll(() => live(page)).toBe(1)
+    await button(page, 'Name the note').click()
+    await expect.poll(() => live(page)).toBe(0)
+    await expect(button(page, 'Use microphone')).toHaveCount(0)
+    await button(page, 'Use MIDI keyboard').click()
+    await expect.poll(() => listening(page)).toBe(true)
+    await button(page, 'Find the note').click()
+    await expect.poll(() => listening(page)).toBe(false)
+    await button(page, 'Name the note').click()
+    await button(page, 'Use MIDI keyboard').click()
+    await expect.poll(() => listening(page)).toBe(true)
+    await page.getByRole('link', { name: 'Back to tools' }).click()
+    await expect.poll(() => listening(page)).toBe(false)
+  })
+
+  const NO_MIDI = {
+    denied: "MIDI is blocked. Allow it for this site in your browser's settings, then try again.",
+    unsupported: 'This browser has no MIDI. Safari does not offer it. You can still use the buttons.',
+    insecure: 'Browsers allow MIDI only over HTTPS. You can still use the buttons.',
+  }
+  for (const [reason, text] of Object.entries(NO_MIDI)) {
+    test(`says why there is no MIDI: ${reason}`, async ({ page, app }) => {
+      await page.addInitScript(reason => {
+        const value = reason === 'denied' ? () => Promise.reject(new DOMException('', 'NotAllowedError')) : undefined
+        Object.defineProperty(navigator, 'requestMIDIAccess', { value })
+        if (reason === 'insecure') Object.defineProperty(window, 'isSecureContext', { value: false })
+      }, reason)
+      await beginNaming(page, app)
+      await button(page, 'Use MIDI keyboard').click()
+      await expect(page.getByRole('alert')).toHaveText(text)
+    })
+  }
+})

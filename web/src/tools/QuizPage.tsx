@@ -11,9 +11,10 @@ import { IconButton } from '../ui/IconButton.tsx'
 import { Key } from '../ui/Key.tsx'
 import { useWakeLock } from '../player/wake-lock.ts'
 import { usePopups } from '../ui/popups.tsx'
-import { plainNote } from './chords.ts'
+import { plainNote, ROOTS } from './chords.ts'
 import { keepFocus, letGo } from './focus.ts'
 import { useMic, type MicProblem } from './mic.ts'
+import { useMidi, type MidiProblem } from './midi.ts'
 import { isNarrow, watchWidth } from './narrow.ts'
 import { NewNote } from './new-note.ts'
 import { findPitch, WIDE, WINDOW } from './pitch.ts'
@@ -36,6 +37,14 @@ const MIC_PROBLEMS: Record<MicProblem, string> = {
   missing: 'No microphone could be opened. Check that one is connected and not in use.',
   lost: 'The microphone was disconnected.',
 }
+const MIDI_PROBLEMS: Record<MidiProblem, string> = {
+  insecure: 'Browsers allow MIDI only over HTTPS. You can still use the buttons.',
+  unsupported: 'This browser has no MIDI. Safari does not offer it. You can still use the buttons.',
+  denied: "MIDI is blocked. Allow it for this site in your browser's settings, then try again.",
+}
+
+/** Every note with its spellings, the sharp first. */
+const ANSWERS = ROOTS.map(names => names.toSorted((a, b) => Number(a.includes('♭')) - Number(b.includes('♭'))))
 
 function saved(): SavedQuiz {
   try {
@@ -79,22 +88,37 @@ export function QuizPage() {
     setFirst(Math.max(1, rangeOf(next).from))
   }
 
+  const naming = settings.mode === 'name'
+  const setMode = (mode: QuizSettings['mode']) => {
+    if (mode === settings.mode) return
+    stop()
+    midi.stop()
+    change({ mode })
+  }
+
   const labels = stringNames(strings).map(name => name.replace(/\d/, '').replace('b', '♭').replace('#', '♯'))
-  const stringName = (string: number) => `string ${string} (${labels[string - 1]})`
+  const placeName = (string: number, fret: number) => `String ${string} (${labels[string - 1]}), ${fret ? `fret ${fret}` : 'open'}`
   const keyOf = ({ string, frets }: Question) => weightKey(settings.mode, strings[string - 1]!, frets[0]!)
   const pick = (last: Question | null) => pickQuestion(questionsFor(strings, settings), question => weights[keyOf(question)] ?? FIRST_WEIGHT, last, Math.random)
 
   const asking = round?.state === 'asking'
   const playing = round !== null && round.state !== 'done'
+  /** Moves to where a question is, if only a part of the neck fits. An open string is always in view. */
+  const lookAt = ({ frets: [fret = 0] }: Question) => {
+    if (fret > 0 && (fret < first || fret >= first + SPAN)) setFirst(Math.min(Math.max(lowest, fret - 2), to - SPAN + 1))
+  }
   const begin = () => {
+    const question = pick(null)
     setMessage('')
-    setRound(startRound(pick(null), performance.now()))
+    setRound(startRound(question, performance.now()))
+    if (naming) lookAt(question)
   }
   const next = () => {
     if (!round) return
     const now = performance.now()
     const asked = advance(round, pick(round.question), now)
     setMessage('')
+    if (naming && asked.state === 'asking') lookAt(asked.question)
     setRound(document.visibilityState === 'hidden' ? pause(asked, now) : asked)
   }
   /** Takes over the round, and learns from a question that is over. */
@@ -112,10 +136,8 @@ export function QuizPage() {
   }
   const reveal = () => {
     if (!round || !asking) return
-    const fret = round.question.frets[0]!
-    // An open string is always in view.
-    if (fret > 0 && (fret < first || fret >= first + SPAN)) setFirst(Math.min(Math.max(lowest, fret - 2), to - SPAN + 1))
-    setMessage(round.question.frets.map(fret => (fret ? `Fret ${fret}` : 'Open string')).join(', '))
+    lookAt(round.question)
+    setMessage(naming ? `It is ${round.question.name}.` : round.question.frets.map(fret => (fret ? `Fret ${fret}` : 'Open string')).join(', '))
     settle(showAnswer(round, performance.now()))
   }
 
@@ -163,6 +185,12 @@ export function QuizPage() {
     return () => clearInterval(timer)
   }, [mic])
 
+  const name = (note: number) => reply(note === round?.question.note, `Not ${plainNote(note)}.`)
+  const midi = useMidi(notes => {
+    // Several keys at once are no answer.
+    if (notes.length === 1) name(notes[0]! % 12)
+  })
+
   const tap: NeckTap = {
     onTap: (string, fret) => {
       if (!round) return
@@ -171,12 +199,12 @@ export function QuizPage() {
       const right = string === question.string && question.frets.includes(fret)
       reply(right, note === question.note ? 'Right note, wrong string.' : `That is ${plainNote(note)}.`)
     },
-    nameOf: (string, fret) => `String ${string} (${labels[string - 1]}), ${fret ? `fret ${fret}` : 'open'}`,
+    nameOf: placeName,
     isOn: () => false,
   }
 
   const result = round?.state === 'done' ? summary(round) : null
-  const marks = result ? marksOf(result.missed) : round && !asking ? marksOf([round.question]) : []
+  const marks = result ? marksOf(result.missed) : round && (naming || !asking) ? marksOf([round.question]) : []
   const all = !narrow && to - lowest >= SPAN
   return (
     <div className="page">
@@ -187,7 +215,15 @@ export function QuizPage() {
         <h1 className="grow">Fretboard quiz</h1>
         <IconButton icon="settings" label="Settings" onClick={openSettings} />
       </header>
-      <main className="tools quiz" onMouseDown={keepFocus}>
+      <main className="tools quiz" data-playing={playing} onMouseDown={keepFocus}>
+        <div className="chord-modes" role="group" aria-label="Quiz">
+          <button type="button" className="button outline" aria-pressed={!naming} onClick={() => setMode('find')}>
+            Find the note
+          </button>
+          <button type="button" className="button outline" aria-pressed={naming} onClick={() => setMode('name')}>
+            Name the note
+          </button>
+        </div>
         <div className="quiz-choices">
           <label className="field">
             <span>Tuning</span>
@@ -266,12 +302,14 @@ export function QuizPage() {
             ) : round ? (
               <>
                 <h2>
-                  Find {round.question.name} on {stringName(round.question.string)}
+                  {naming
+                    ? placeName(round.question.string, round.question.frets[0]!)
+                    : `Find ${round.question.name} on string ${round.question.string} (${labels[round.question.string - 1]})`}
                 </h2>
                 <p>{message}</p>
               </>
             ) : (
-              <p className="muted">{ROUND} notes to find. The ones you miss come up more often.</p>
+              <p className="muted">{ROUND} notes to {naming ? 'name' : 'find'}. The ones you miss come up more often.</p>
             )}
           </div>
           {playing && (
@@ -288,10 +326,22 @@ export function QuizPage() {
           frets={to}
           open={from === 0}
           label="note"
-          nameOf={note => (round && !result ? round.question.name : plainNote(note))}
+          nameOf={note => (asking ? '?' : round && !result ? round.question.name : plainNote(note))}
           roleOf={() => ''}
-          {...(playing ? { tap } : {})}
+          {...(playing && !naming ? { tap } : {})}
         />
+        {naming && playing && (
+          <div className="quiz-notes" data-all={settings.accidentals} role="group" aria-label="Notes">
+            {ANSWERS.map(
+              (names, note) =>
+                (settings.accidentals || names.length === 1) && (
+                  <button key={note} type="button" className="button outline" onClick={() => name(note)}>
+                    {names.join(' ')}
+                  </button>
+                ),
+            )}
+          </div>
+        )}
         <div className="chord-actions">
           {!playing && (
             <button type="button" className="button primary" aria-label={result ? 'New round' : 'Start'} onClick={begin}>
@@ -318,18 +368,35 @@ export function QuizPage() {
               </button>
             </>
           )}
-          <button type="button" className="button outline" disabled={starting} onClick={mic ? stop : () => void start()}>
-            {mic ? 'Stop microphone' : 'Use microphone'}
-          </button>
+          {naming ? (
+            <button type="button" className="button outline" disabled={midi.starting} onClick={midi.on ? midi.stop : () => void midi.start()}>
+              {midi.on ? 'Stop MIDI' : 'Use MIDI keyboard'}
+            </button>
+          ) : (
+            <button type="button" className="button outline" disabled={starting} onClick={mic ? stop : () => void start()}>
+              {mic ? 'Stop microphone' : 'Use microphone'}
+            </button>
+          )}
           {!playing && (
             <button type="button" className="button outline" disabled={!Object.keys(weights).length} onClick={() => setForgetting(true)}>
               Forget progress
             </button>
           )}
+          {playing && (
+            <button type="button" className="button outline quiz-change" onClick={() => setRound(null)}>
+              Change settings
+            </button>
+          )}
           {mic && <p className="muted">Any string with this exact pitch counts.</p>}
-          {problem && (
+          {midi.on && <p className="muted">{midi.keyboards.length ? `Listening to ${midi.keyboards.join(', ')}` : 'No keyboard connected. Plug one in.'}</p>}
+          {!naming && problem && (
             <div className="problem" role="alert">
               {MIC_PROBLEMS[problem]}
+            </div>
+          )}
+          {naming && midi.problem && (
+            <div className="problem" role="alert">
+              {MIDI_PROBLEMS[midi.problem]}
             </div>
           )}
         </div>
