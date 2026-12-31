@@ -1,13 +1,13 @@
 import type { Shape } from './shapes.ts'
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
-const pitchName = (note: number) => `${NAMES[note % 12]}${Math.floor(note / 12) - 1}`
+export const pitchName = (note: number) => `${NAMES[note % 12]}${Math.floor(note / 12) - 1}`
 
 /** The highest string of a bass is below this, and the lowest of a ukulele above. */
 const MIDDLE_C = 60
 const BASS_TOP = 50
 
-function instrument(strings: number[]): string {
+export function instrument(strings: number[]): string {
   if (strings[0]! < BASS_TOP) return 'electricbassfinger'
   return Math.min(...strings) >= MIDDLE_C ? 'acousticguitarnylon' : 'acousticguitarsteel'
 }
