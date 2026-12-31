@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { CollectionError, isSafePath, parseCollection } from '../src/collection.ts'
 import { DEFAULT_PLAYER_STATE } from '../src/api.ts'
 import { playerStateSchema } from '../src/player-state.ts'
-import { isSongText, looksLike, songExtension } from '../src/formats.ts'
+import { importExtension, isSongText, looksLike, songExtension } from '../src/formats.ts'
 
 const song = { path: 'a/b.atex', title: 'B' }
 const base = { format: 'tabrega-collection', version: 1, name: 'N', songs: [song] }
@@ -42,6 +42,10 @@ describe('isSafePath', () => {
 
 test('songExtension knows the supported formats only', () => {
   expect(['A.ATEX', 'b.musicxml', 'c.gp', 'atex', '.atex'].map(songExtension)).toEqual(['.atex', '.musicxml', null, null, null])
+})
+
+test('importExtension knows the formats that can be converted', () => {
+  expect(['A.GP5', 'b.Mxl', 'c.gp', 'd.atex', '.gp', 'e.pdf'].map(importExtension)).toEqual(['.gp5', '.mxl', '.gp', null, null, null])
 })
 
 test('player state limits speed', () => {

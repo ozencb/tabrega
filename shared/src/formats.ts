@@ -1,13 +1,18 @@
 export const SONG_EXTENSIONS: readonly string[] = ['.atex', '.musicxml']
+/** Converted to alphaTex when a song is added. */
+export const IMPORT_EXTENSIONS: readonly string[] = ['.gp3', '.gp4', '.gp5', '.gpx', '.gp', '.mxl', '.musicxml']
 export const MAX_FILE_BYTES = 10 * 1024 * 1024
 /** Titles, artists and albums. Longer ones only occur in broken or hostile files. */
 export const MAX_FIELD_LENGTH = 500
 export const MAX_INDEX_BYTES = 5 * 1024 * 1024
 
-export function songExtension(name: string): string | null {
+function extensionIn(extensions: readonly string[], name: string): string | null {
   const lower = name.toLowerCase()
-  return SONG_EXTENSIONS.find(ext => lower.endsWith(ext) && lower.length > ext.length) ?? null
+  return extensions.find(ext => lower.endsWith(ext) && lower.length > ext.length) ?? null
 }
+
+export const songExtension = (name: string): string | null => extensionIn(SONG_EXTENSIONS, name)
+export const importExtension = (name: string): string | null => extensionIn(IMPORT_EXTENSIONS, name)
 
 /**
  * Both song formats are plain text. alphaTab picks a reader from the content, so
