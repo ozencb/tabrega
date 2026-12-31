@@ -50,6 +50,11 @@ export class Needle {
   /** Listens for one string only, or with null for whichever is nearest. */
   lock(string: number | null): void {
     this.locked = string
+    this.reset()
+  }
+
+  /** Forgets what was heard. */
+  reset(): void {
     this.last = null
     this.recent = []
     this.other = null
@@ -57,7 +62,7 @@ export class Needle {
 
   add(hz: number | null, now: number): Reading | null {
     if (hz === null) {
-      if (this.last && now - this.last.at > HOLD_MS) this.lock(this.locked)
+      if (this.last && now - this.last.at > HOLD_MS) this.reset()
       return this.last
     }
     const string = this.locked ?? this.nearest(hz)

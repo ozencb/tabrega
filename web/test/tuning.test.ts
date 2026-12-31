@@ -59,3 +59,14 @@ test('keeps the last reading for two seconds of silence', () => {
   expect(needle.add(null, 3000)).toEqual(last)
   expect(needle.add(null, 3001)).toBeNull()
 })
+
+test('starts afresh after a reset, still on the locked string', () => {
+  const needle = new Needle(STANDARD)
+  needle.lock(4)
+  for (let at = 0; at < 5; at++) needle.add(near(45, -30), at * 50)
+  needle.reset()
+  expect(needle.add(null, 300)).toBeNull()
+  const reading = needle.add(near(50, 0), 350)!
+  expect(reading.string).toBe(4)
+  expect(reading.cents).toBeCloseTo(500)
+})

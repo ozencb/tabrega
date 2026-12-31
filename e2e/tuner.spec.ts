@@ -110,7 +110,7 @@ for (const [reason, text] of Object.entries(NO_MIC)) {
     }, reason)
     await page.goto(`${app.url}/tools/tuner`)
     await button(page, 'Use microphone').click()
-    await expect(page.getByText(text)).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveText(text)
     await button(page, 'Play reference tone').click()
     await expect(button(page, 'Stop tone')).toBeVisible()
     await expect(button(page, 'Play reference tone')).toBeVisible()
@@ -242,4 +242,48 @@ test('leaves the other controls their room in a narrow window', async ({ page, a
       .evaluateAll(buttons => buttons.filter(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth + 1).map(({ ariaLabel }) => ariaLabel))
     expect(squeezed, `at ${width} px`).toEqual([])
   }
+})
+
+test('does not take the end of the reference tone for a string', async ({ page, app }) => {
+  // A microphone next to the speaker, which hears the tone for as long as it plays.
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const context = new AudioContext()
+      const speaker = new GainNode(context, { gain: 0 })
+      const tone = new OscillatorNode(context, { frequency: 440 * 2 ** (-29 / 12) })
+      const heard = context.createMediaStreamDestination()
+      tone.connect(speaker).connect(heard)
+      tone.start()
+      addEventListener('click', ({ target }) => {
+        const name = (target as HTMLElement).textContent
+        if (name === 'Play reference tone') speaker.gain.value = 1
+        if (name === 'Stop tone') speaker.gain.value = 0
+      }, true)
+      return heard.stream
+    }
+  })
+  await page.goto(`${app.url}/tools/tuner`)
+  await button(page, 'Use microphone').click()
+  await expect(status(page)).toHaveText('Play a string')
+  await button(page, 'Play reference tone').click()
+  await page.waitForTimeout(500)
+  await page.evaluate(() => {
+    const seen: string[] = []
+    Object.assign(window, { seen })
+    const element = document.querySelector('.tuner [role=status]')!
+    new MutationObserver(() => seen.push(element.textContent!)).observe(element, { childList: true, characterData: true, subtree: true })
+  })
+  await button(page, 'Stop tone').click()
+  await page.waitForTimeout(800)
+  expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['Play a string'])
+})
+
+test('Space plays the song after the tuner was opened from the menu', async ({ page, app }) => {
+  await openSong(page, app, '0.6.1 | '.repeat(20))
+  await button(page, 'Options for A').click()
+  await page.getByRole('menuitem', { name: 'Tuner' }).click()
+  await button(page, 'A2').click()
+  await page.keyboard.press('Space')
+  await expect(button(page, 'Pause')).toBeVisible()
+  await expect(panel(page)).toHaveCount(0)
 })

@@ -9,6 +9,8 @@ import { Needle, RANGE, stringNames, verdict, type Reading } from './tuning.ts'
 const READ_EVERY_MS = 50
 /** After this long without sound, the last reading is shown faintly. */
 const FRESH_MS = 300
+/** How long the end of the reference tone can still be in what the microphone gives. */
+const TONE_GONE_MS = 300
 
 const PROBLEMS: Record<MicProblem, string> = {
   insecure: 'Browsers allow the microphone only over HTTPS. You can still tune by ear with the reference tone.',
@@ -44,14 +46,17 @@ export function Tuner({ strings, capo = 0 }: Props) {
     // The microphone would hear the reference tone.
     if (!mic || sounding) return
     const samples = new Float32Array(WINDOW)
+    const from = performance.now() + TONE_GONE_MS
     const timer = setInterval(() => {
-      mic.read(samples)
       const now = performance.now()
+      if (now < from) return
+      mic.read(samples)
       const reading = needle.add(findPitch(samples, mic.sampleRate), now)
       setHeard(reading && { reading, faint: now - reading.at > FRESH_MS })
     }, READ_EVERY_MS)
     return () => {
       clearInterval(timer)
+      needle.reset()
       setHeard(null)
     }
   }, [mic, sounding, needle])
@@ -112,7 +117,7 @@ export function Tuner({ strings, capo = 0 }: Props) {
           <span>Sharp</span>
         </div>
       </div>
-      {problem && <div className="problem">{PROBLEMS[problem]}</div>}
+      {problem && <div className="problem" role="alert">{PROBLEMS[problem]}</div>}
       <div className="tuner-actions">
         <button type="button" className={mic ? 'button outline' : 'button primary'} disabled={starting} onClick={mic ? stop : () => void start()}>
           {mic ? 'Stop microphone' : 'Use microphone'}

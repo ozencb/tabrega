@@ -353,6 +353,8 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
   const togglePanel = (next: Panel) => setPanel(current => (current === next ? null : next))
   const openTuner = () => {
     player?.pause()
+    // The menu keeps focus after it closes, and Space would open it again instead of playing.
+    ;(document.activeElement as HTMLElement | null)?.blur()
     setPanel('tuner')
   }
   const toggleTuner = () => (panel === 'tuner' ? setPanel(null) : openTuner())
