@@ -28,6 +28,7 @@ On a phone:
 - **Tuner:** tune by microphone or by ear. Opened from a song, it uses that song's tuning
 - **Metronome:** accents, subdivisions, odd meters and tap tempo, without opening a song
 - **Chord finder:** shapes for any chord in your tuning, and names for what you tap on the neck or hold on a MIDI keyboard
+- **Fretboard quiz:** learn where the notes are by tapping the neck, playing your instrument or naming marked places. What you miss comes up more often
 - **Jam:** improvise over blues, rock, metal and jazz backing tracks, or build your own. A large neck shows the scale, the current chord and where the next one is close
 - **Library:** import Guitar Pro and MusicXML files, paste text tabs, or upload alphaTex, and keep your songs as plain files on your own server, with search, favorites and setlists
 - **Linked collections:** paste a link to a song or a collection hosted elsewhere, then play it or save a copy
@@ -84,7 +85,7 @@ Pass these to `podman run` with `-e NAME=value`, or set them as environment vari
 
 **There are no user accounts.** Anyone who can reach Tabrega can change and delete its songs, so by default only your own computer can connect. To use it from other devices, put it behind a proxy that requires a login, or on a private network such as a VPN.
 
-Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter. They also block the microphone, which the tuner uses, let the screen turn off while you play, and may not offer to install Tabrega.
+Use HTTPS when you open it from another device. Over plain HTTP, browsers turn off the audio feature that keeps playback steady, so sound can stutter. They also block the microphone, which the tuner and the fretboard quiz use, let the screen turn off while you play, and may not offer to install Tabrega.
 
 ### Host a demo
 
