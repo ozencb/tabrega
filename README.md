@@ -26,6 +26,7 @@ On a phone:
 - **Transpose and retune:** move a song to another key, tuning or capo position. Tabrega finds new frets and saves the result as a new song
 - **Speed trainer:** repeats a passage and speeds up as you go
 - **Tuner:** tune by microphone or by ear. Opened from a song, it uses that song's tuning
+- **Metronome:** accents, subdivisions, odd meters and tap tempo, without opening a song
 - **Jam:** improvise over blues, rock, metal and jazz backing tracks, or build your own. A large neck shows the scale, the current chord and where the next one is close
 - **Library:** import Guitar Pro and MusicXML files, paste text tabs, or upload alphaTex, and keep your songs as plain files on your own server, with search, favorites and setlists
 - **Linked collections:** paste a link to a song or a collection hosted elsewhere, then play it or save a copy

@@ -2,6 +2,7 @@
 .tools li a { display: block; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); }
 .tools li a:hover { background: var(--soft); }
 .tools li small { display: block; }
+.tools li + li { margin-top: 10px; }
 .tools select { height: 40px; padding: 0 8px; background: var(--paper); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); font: inherit; }
 
 .tuner { display: flex; flex-direction: column; gap: 16px; }
@@ -21,4 +22,30 @@
 .tuner .problem { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .meter i { transition: none; }
+}
+
+.metronome { display: flex; flex-direction: column; gap: 20px; }
+.metronome > * { flex: none; }
+.metronome button { touch-action: manipulation; }
+.tempo { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.tempo .button { min-width: 46px; height: 46px; }
+.tempo p { min-width: 130px; text-align: center; color: var(--muted); }
+.tempo strong { display: block; color: var(--ink); font: 700 56px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.metronome input[type='range'] { width: 100%; height: 32px; margin: 0; accent-color: var(--accent); }
+.beats { display: grid; grid-template-columns: repeat(var(--beats), 1fr); gap: 4px; }
+.beats button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 88px; padding: 6px 2px; border: 2px solid transparent; border-radius: var(--radius); background: var(--soft); font-weight: 600; }
+.beats i { width: 60%; max-width: 26px; background: var(--ink); border-radius: 2px; }
+.beats [data-kind='accent'] i { height: 46px; }
+.beats [data-kind='normal'] i { height: 22px; }
+.beats [data-kind='silent'] i { height: 2px; opacity: 0.5; }
+.beats [aria-current] { border-color: var(--accent); }
+.beats [aria-current] i { background: var(--accent); }
+.metronome-options { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.metronome-options .field { flex: 1; margin: 0; }
+.metronome-options select { width: 100%; }
+.metronome .start { height: 54px; font-size: 18px; }
+.metronome .start .icon { fill: currentColor; }
+.metronome-score { position: fixed; top: 0; left: -10000px; width: 600px; height: 400px; overflow: hidden; visibility: hidden; }
+@media (max-width: 699px) {
+  .beats { grid-template-columns: repeat(var(--row), 1fr); }
 }

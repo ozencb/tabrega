@@ -50,7 +50,7 @@ export function useKeys(map: KeyMap, fromSearch: readonly string[] = []): void {
   }, [])
 }
 
-export const SHORTCUTS: { where: 'Anywhere' | 'Library' | 'Player' | 'Jam'; keys: string; does: string }[] = [
+export const SHORTCUTS: { where: 'Anywhere' | 'Library' | 'Player' | 'Jam' | 'Metronome'; keys: string; does: string }[] = [
   { where: 'Anywhere', keys: '?', does: 'List keys' },
   { where: 'Anywhere', keys: ',', does: 'Settings' },
   { where: 'Anywhere', keys: 'Esc', does: 'Close a popup or panel' },
@@ -79,4 +79,7 @@ export const SHORTCUTS: { where: 'Anywhere' | 'Library' | 'Player' | 'Jam'; keys
   { where: 'Jam', keys: 'M', does: 'Metronome' },
   { where: 'Jam', keys: 'V', does: 'Mix' },
   { where: 'Jam', keys: 'Esc', does: 'Back to the jams' },
+  { where: 'Metronome', keys: 'Space', does: 'Start or stop' },
+  { where: 'Metronome', keys: '− +', does: 'Slower or faster' },
+  { where: 'Metronome', keys: 'T', does: 'Tap the tempo' },
 ]

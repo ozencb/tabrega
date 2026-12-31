@@ -27,6 +27,12 @@ export function ToolsPage() {
               <small className="muted">Tune by microphone or by ear.</small>
             </Link>
           </li>
+          <li>
+            <Link to="/tools/metronome">
+              <strong>Metronome</strong>
+              <small className="muted">A steady click with accents, subdivisions and tap tempo.</small>
+            </Link>
+          </li>
         </ul>
       </main>
     </div>
