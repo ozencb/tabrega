@@ -54,6 +54,7 @@ test('a left-handed neck is mirrored at once, in songs and jams', async ({ page,
 
   await page.goto(`${app.url}/jam/new`)
   await page.getByRole('button', { name: 'Jam', exact: true }).click()
+  await page.getByRole('button', { name: 'View', exact: true }).click()
   await page.getByRole('button', { name: 'Whole', exact: true }).click()
   await expect(nut).toBeInViewport()
   expect(await nutIsLeft()).toBe(false)

@@ -1,4 +1,4 @@
-import { useRef, type ComponentProps, type ReactNode } from 'react'
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
 import { Key } from '../ui/Key.tsx'
@@ -142,6 +142,7 @@ interface HelperProps {
 /** What the neck shows. */
 export function HelperBar({ jam, helpers, onHelpers, onScale }: HelperProps) {
   const { layers, label, tuning, position, chart, chartOn } = helpers
+  const [open, setOpen] = useState(false)
   const group = (name: string, children: ReactNode) => (
     <div className="helper-group" role="group" aria-label={name}>
       <span className="muted">{name}</span>
@@ -157,42 +158,50 @@ export function HelperBar({ jam, helpers, onHelpers, onScale }: HelperProps) {
   return (
     <div className="helper-bar">
       {group('Show', LAYERS.map(([id, name, key]) => choice(name, layers[id], () => onHelpers({ layers: { ...layers, [id]: !layers[id] } }), key)))}
-      {group('Label by', LABELS.map(([id, name]) => choice(name, label === id, () => onHelpers({ label: id }))))}
-      {group(
-        'Neck',
+      <button type="button" className="button outline" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="settings" />
+        View
+      </button>
+      {open && (
         <>
-          {choice('Whole', position === null, () => onHelpers({ position: null }))}
-          {position === null ? (
-            choice('One position', false, () => onHelpers({ position: 5 }))
-          ) : (
+          {group('Label by', LABELS.map(([id, name]) => choice(name, label === id, () => onHelpers({ label: id }))))}
+          {group(
+            'Neck',
             <>
-              <IconButton icon="back" label="Lower position" disabled={position <= 1} onClick={() => onHelpers({ position: position - 1 })} />
-              <span className="frets">{`Frets ${position}–${position + POSITION_FRETS - 1}`}</span>
-              <IconButton icon="next" label="Higher position" disabled={position >= LAST_POSITION} onClick={() => onHelpers({ position: position + 1 })} />
-            </>
+              {choice('Whole', position === null, () => onHelpers({ position: null }))}
+              {position === null ? (
+                choice('One position', false, () => onHelpers({ position: 5 }))
+              ) : (
+                <>
+                  <IconButton icon="back" label="Lower position" disabled={position <= 1} onClick={() => onHelpers({ position: position - 1 })} />
+                  <span className="frets">{`Frets ${position}–${position + POSITION_FRETS - 1}`}</span>
+                  <IconButton icon="next" label="Higher position" disabled={position >= LAST_POSITION} onClick={() => onHelpers({ position: position + 1 })} />
+                </>
+              )}
+              <MenuSelect aria-label="Instrument and tuning" value={tuning} onChange={event => onHelpers({ tuning: event.target.value as TuningId })}>
+                {Object.entries(TUNINGS).map(([id, { name }]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </MenuSelect>
+            </>,
           )}
-          <MenuSelect aria-label="Instrument and tuning" value={tuning} onChange={event => onHelpers({ tuning: event.target.value as TuningId })}>
-            {Object.entries(TUNINGS).map(([id, { name }]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </MenuSelect>
-        </>,
-      )}
-      {group('Theory', [
-        choice('Off', !chartOn, () => onHelpers({ chartOn: false })),
-        ...CHARTS.map(([id, name]) => choice(name, chartOn && chart === id, () => onHelpers({ chart: id, chartOn: true }))),
-      ])}
-      {group(
-        'Scale',
-        <MenuSelect aria-label="Scale" value={jam.scale} onChange={event => onScale(event.target.value as ScaleId)}>
-          {SCALES.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {`${keyName(jam.key, id)} ${name}`}
-            </option>
-          ))}
-        </MenuSelect>,
+          {group('Theory', [
+            choice('Off', !chartOn, () => onHelpers({ chartOn: false })),
+            ...CHARTS.map(([id, name]) => choice(name, chartOn && chart === id, () => onHelpers({ chart: id, chartOn: true }))),
+          ])}
+          {group(
+            'Scale',
+            <MenuSelect aria-label="Scale" value={jam.scale} onChange={event => onScale(event.target.value as ScaleId)}>
+              {SCALES.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {`${keyName(jam.key, id)} ${name}`}
+                </option>
+              ))}
+            </MenuSelect>,
+          )}
+        </>
       )}
     </div>
   )

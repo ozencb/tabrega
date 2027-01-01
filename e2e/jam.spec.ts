@@ -10,6 +10,7 @@ const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Playback' })
 const chord = (page: Page, name: string) => page.getByRole('heading', { name, exact: true, level: 2 })
 const mark = (page: Page, string: number, fret: number) => page.locator(`.neck [data-string="${string}"][data-fret="${fret}"]`)
 const toggle = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const openView = (page: Page) => toggle(page, 'View').click()
 const bar = (page: Page, number: number) => page.getByRole('button', { name: new RegExp(`^Bar ${number},`) })
 
 async function openJam(page: Page, app: TestApp, path = BLUES) {
@@ -61,8 +62,23 @@ test('shows what the next chord brings in the bar before it', async ({ page, app
   await expect(page.locator('.neck [data-coming=true]')).toHaveCount(0)
 })
 
+test('the settings for the neck are out of the way until asked for', async ({ page, app }) => {
+  await openJam(page, app)
+  const view = toggle(page, 'View')
+  await expect(view).toHaveAttribute('aria-expanded', 'false')
+  await expect(toggle(page, 'Scale')).toBeVisible()
+  await expect(toggle(page, 'Role')).toHaveCount(0)
+  await expect(page.getByLabel('Instrument and tuning')).toHaveCount(0)
+  await view.click()
+  await expect(view).toHaveAttribute('aria-expanded', 'true')
+  await expect(toggle(page, 'Role')).toBeVisible()
+  await view.click()
+  await expect(toggle(page, 'Role')).toHaveCount(0)
+})
+
 test('labels by role', async ({ page, app }) => {
   await openJam(page, app)
+  await openView(page)
   await expect(mark(page, 1, 5)).toHaveText('A')
   await toggle(page, 'Role').click()
   await expect(mark(page, 1, 5)).toHaveText('R')
@@ -87,6 +103,7 @@ test('the tempo changes only for now', async ({ page, app }) => {
 
 test('changing the scale changes the neck', async ({ page, app }) => {
   await openJam(page, app)
+  await openView(page)
   await expect(mark(page, 1, 9)).toHaveCount(0)
   await page.getByLabel('Scale', { exact: true }).and(page.locator('select')).selectOption('A major pentatonic')
   await expect(mark(page, 1, 9)).toHaveText('C♯')
@@ -123,6 +140,7 @@ test('a page that is not a sound file counts as a failure', async ({ page, app }
 
 test('menus keep the keyboard until it moves on', async ({ page, app }) => {
   await openJam(page, app)
+  await openView(page)
   const tuning = page.getByLabel('Instrument and tuning')
   await tuning.focus()
   await page.keyboard.press('b')
@@ -134,6 +152,7 @@ const theory = (page: Page) => page.locator('.jam .theory')
 
 test('a theory chart is off until chosen, and follows the chord', async ({ page, app }) => {
   await openJam(page, app)
+  await openView(page)
   await expect(theory(page)).toHaveCount(0)
   await toggle(page, 'Circle').click()
   await expect(theory(page).locator('[data-current=true]')).toHaveAttribute('data-index', '3')
@@ -151,6 +170,7 @@ test('a theory chart is off until chosen, and follows the chord', async ({ page,
 for (const name of ['Circle', 'In key', 'Intervals']) {
   test(`the ${name} chart leaves the neck in view`, async ({ page, app, isPhone }) => {
     await openJam(page, app)
+    await openView(page)
     await toggle(page, name).click()
     if (isPhone) return expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
     for (const target of [chord(page, 'A7'), mark(page, 1, 5), mark(page, 6, 5), bar(page, 12), toggle(page, 'Off')]) await expect(target).toBeInViewport({ ratio: 1 })
@@ -159,6 +179,7 @@ for (const name of ['Circle', 'In key', 'Intervals']) {
 
 test('the large chart follows the music', async ({ page, app, isPhone }) => {
   await openJam(page, app)
+  await openView(page)
   await toggle(page, 'Circle').click()
   await toggle(page, 'Larger chart').click()
   const dialog = page.getByRole('dialog', { name: 'Theory' })
@@ -177,6 +198,7 @@ test('the large chart follows the music', async ({ page, app, isPhone }) => {
 for (const name of ['In key', 'Intervals', 'Circle']) {
   test(`nothing shifts under the ${name} chart as the chords change`, async ({ page, app }) => {
     await openJam(page, app, '/jam/tracks/minor-blues-in-a')
+    await openView(page)
     await toggle(page, name).click()
     const places = async () => [await theory(page).boundingBox(), await page.locator('.neck').boundingBox()]
     const before = await places()
@@ -190,6 +212,7 @@ for (const name of ['In key', 'Intervals', 'Circle']) {
 
 test('the large charts say what their marks mean', async ({ page, app }) => {
   await openJam(page, app)
+  await openView(page)
   await toggle(page, 'Circle').click()
   await toggle(page, 'Larger chart').click()
   const dialog = page.getByRole('dialog', { name: 'Theory' })
@@ -206,6 +229,7 @@ test('an unknown track says so', async ({ page, app }) => {
 test('one position fits a phone', async ({ page, app, isPhone }) => {
   test.skip(!isPhone, 'phones only')
   await openJam(page, app)
+  await openView(page)
   await expect(page.getByText('Frets 5–9')).toBeVisible()
   await expect(mark(page, 1, 12)).toHaveCount(0)
   const instrument = (await page.locator('.helper-group select').first().boundingBox())!
@@ -396,6 +420,7 @@ test('a new scale keeps hand-edited notes', async ({ page, app }) => {
   writeFileSync(jamFile(app), readFileSync(jamFile(app), 'utf8').replace('\\tempo 80', '\\tempo 81'))
   await app.call('POST', '/api/library/rescan')
   await page.reload()
+  await openView(page)
   await page.locator('select[aria-label=Scale]').selectOption('A blues')
   await save(page).click()
   await expect.poll(() => readFileSync(jamFile(app), 'utf8')).toContain('"scale":"blues"')

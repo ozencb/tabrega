@@ -102,6 +102,7 @@
 .helper-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 24px; }
 .helper-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .helper-group > .muted { margin-right: 4px; }
+.helper-bar > [aria-expanded='true'] { background: var(--soft); color: var(--accent); }
 .helper-group [aria-pressed='true'] { background: var(--soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .helper-group .frets { min-width: 88px; text-align: center; }
 .helper-group select { height: 40px; max-width: 100%; padding: 0 8px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
