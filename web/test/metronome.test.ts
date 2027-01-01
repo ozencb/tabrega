@@ -12,7 +12,7 @@ import { findClicks, intervalsMs } from './clicks.ts'
 Logger.logLevel = LogLevel.Error
 const SAMPLE_RATE = 44_100
 const LATENCY_FRAMES = 1100 // 25 ms each way
-const soundFont = new Uint8Array(readFileSync(join(dirname(createRequire(import.meta.url).resolve('@coderline/alphatab')), 'soundfont/sonivox.sf2')))
+const soundFont = new Uint8Array(readFileSync(join(dirname(createRequire(import.meta.url).resolve('@coderline/alphatab')), 'soundfont/default.sf3')))
 const jamSounds = fileURLToPath(new URL('../public/jam-sounds/musescore-general-0.2.sf3', import.meta.url))
 
 function emitter() {

@@ -8,7 +8,7 @@ import { sendPassSpeeds, type LoopRange } from './seamless-loop.ts'
 export const HOLD_MS = 350
 export const TAP_SLOP = 8
 const NOTE_BAND_WIDTH = 18
-/** alphaTab's synthesizer is quiet. This is as loud as it goes, and nothing clips. */
+/** alphaTab's synthesizer is quiet. This is as loud as it goes, and the bundled songs stay below full scale. */
 const MASTER_VOLUME = 3
 /** What stands above the first bar. The copyright line stays, as it is part of the attribution. */
 const TITLE_ELEMENTS = (['ScoreTitle', 'ScoreSubTitle', 'ScoreArtist', 'ScoreAlbum', 'ScoreWords', 'ScoreMusic', 'ScoreWordsAndMusic', 'GuitarTuning'] as const).map(
@@ -144,7 +144,7 @@ export class ScorePlayer {
       ...(titles ? {} : { notation: { elements: new Map(TITLE_ELEMENTS.map(element => [element, false])) } }),
       player: {
         playerMode: PlayerMode.EnabledSynthesizer,
-        soundFont: ownSounds ? null : '/soundfont/sonivox.sf2',
+        soundFont: ownSounds ? null : '/soundfont/default.sf3',
         scrollElement: scroller,
         scrollMode: ScrollMode.Off,
         scrollOffsetY: -24,
