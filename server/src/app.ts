@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { isIP } from 'node:net'
 import { join } from 'node:path'
 import { HttpError, type Context } from './context.ts'
+import { demoPage, robots, sitemap } from './demo-seo.ts'
 import { apiRoutes } from './routes.ts'
 
 const CONTENT_SECURITY_POLICY = [
@@ -84,10 +85,15 @@ export function createApp(ctx: Context): Hono {
       c.res.headers.set('Cache-Control', cacheControl(c.req.path))
     })
     // Tells the web app before it draws anything.
-    const demoPage = config.demo ? readFileSync(join(root, 'index.html'), 'utf8').replace('<html', '<html data-demo') : null
+    const shell = config.demo ? readFileSync(join(root, 'index.html'), 'utf8') : null
+    if (config.demo) {
+      const origin = config.publicOrigin
+      app.get('/robots.txt', c => c.text(robots(origin)))
+      if (origin) app.get('/sitemap.xml', c => c.body(sitemap(origin), 200, { 'Content-Type': 'application/xml' }))
+    }
     app.get('*', async (c, next) => {
       if (c.req.path.startsWith('/api/')) return next()
-      if (demoPage && (isPage(c.req.path) || c.req.path === '/index.html')) return c.html(demoPage)
+      if (shell && (isPage(c.req.path) || c.req.path === '/index.html')) return c.html(demoPage(shell, c.req.path, config.publicOrigin))
       return serveStatic({ root, ...(isPage(c.req.path) ? { path: 'index.html' } : {}) })(c, next)
     })
   }

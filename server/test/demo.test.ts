@@ -56,3 +56,45 @@ test('only the pages of a demo say that they are one', async () => {
     }
   }
 })
+
+const SHELL = '<!doctype html><html lang="en"><head><title>Tabrega</title></head><body><div id="root"></div></body></html>'
+
+async function pages(overrides: Parameters<typeof setup>[0]) {
+  const webDir = mkdtempSync(join(tmpdir(), 'tabrega-web-'))
+  writeFileSync(join(webDir, 'index.html'), SHELL)
+  const { call } = setup({ webDir, ...overrides })
+  return async (path: string) => {
+    const response = await call('GET', path)
+    return { status: response.status, type: response.headers.get('content-type'), text: await response.text() }
+  }
+}
+
+test('the pages of a demo describe themselves to search engines and link previews', async () => {
+  const get = await pages({ demo: true, publicOrigin: 'https://demo.example' })
+  const home = (await get('/')).text
+  expect(home).toContain('<title>Tabrega: self-hosted guitar tab player and library</title>')
+  expect(home).toContain('<meta name="description"')
+  expect(home).toContain('<link rel="canonical" href="https://demo.example/" />')
+  expect(home).toContain('<meta property="og:image" content="https://demo.example/og.png" />')
+  expect(home).toContain('<noscript>')
+  expect((await get('/tools/tuner')).text).toContain('<link rel="canonical" href="https://demo.example/tools/tuner" />')
+  const song = (await get('/songs/4?a="><script>')).text
+  expect(song).not.toContain('canonical')
+  expect(song).not.toContain('"><script>')
+})
+
+test('a demo lists its pages for search engines', async () => {
+  const get = await pages({ demo: true, publicOrigin: 'https://demo.example' })
+  const robots = await get('/robots.txt')
+  expect(robots.text).toContain('Sitemap: https://demo.example/sitemap.xml')
+  const sitemap = await get('/sitemap.xml')
+  expect(sitemap.type).toMatch(/^application\/xml/)
+  expect(sitemap.text).toContain('<loc>https://demo.example/tools/tuner</loc>')
+})
+
+test('your own library is not described to search engines', async () => {
+  const get = await pages({ publicOrigin: 'https://tabs.example' })
+  expect((await get('/')).text).toBe(SHELL)
+  expect((await get('/robots.txt')).status).toBe(404)
+  expect((await get('/sitemap.xml')).status).toBe(404)
+})

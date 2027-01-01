@@ -1,6 +1,6 @@
 # Tabrega
 
-A free, open source, self-hosted web app for playing, practicing and collecting guitar tabs and scores.
+A free, open source, self-hosted guitar tab player and library. Open Guitar Pro, MusicXML, alphaTex and text tabs in the browser, practice with them, and keep them on your own server.
 
 **[Try the demo](https://tabrega.ozenc.dev)**. Your changes stay in your browser tab.
 
