@@ -49,6 +49,14 @@ test.describe('chord to shapes', () => {
     await expect(shapes(page).first()).toHaveAccessibleName(/^\S{4,}$/)
   })
 
+  test('puts the shapes next to the neck where there is room', async ({ page, app, isPhone }) => {
+    await open(page, app)
+    const neck = (await page.locator('.neck').boundingBox())!
+    const first = (await shapes(page).first().boundingBox())!
+    if (isPhone) expect(first.y).toBeGreaterThan(neck.y + neck.height - 1)
+    else expect(first.x).toBeGreaterThan(neck.x + neck.width - 1)
+  })
+
   test('shows the shapes without scrolling on a desktop', async ({ page, app, isPhone }) => {
     test.skip(isPhone)
     await open(page, app)

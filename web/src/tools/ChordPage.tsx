@@ -210,63 +210,65 @@ export function ChordPage() {
             {loading ? 'Loading…' : 'Play'} <Key k="Space" />
           </button>
         </div>
-        {shape && (
-          <Neck
-            marks={marksOf(strings, shape, chord?.root)}
-            strings={strings}
-            position={naming ? (narrow ? first : null) : firstFret(shape)}
-            span={SPAN}
-            open
-            label="note"
-            nameOf={note => (note < 0 ? '×' : chord ? noteIn(chord, note) : plainNote(note))}
-            roleOf={() => ''}
-            {...(naming ? { tap } : {})}
-          />
-        )}
-        {naming ? (
-          <div className="chord-actions">
-            {narrow && (
-              <>
-                <button type="button" className="button outline" disabled={first === 1} onClick={() => setFirst(Math.max(1, first - MOVE))}>
-                  Lower frets
-                </button>
-                <button type="button" className="button outline" disabled={first === LAST_FIRST} onClick={() => setFirst(Math.min(LAST_FIRST, first + MOVE))}>
-                  Higher frets
-                </button>
-              </>
-            )}
-            <button type="button" className="button outline" disabled={!found.notes.length} onClick={() => showFrets(muted(strings))}>
-              Clear
-            </button>
-            <button type="button" className="button outline" disabled={!chord} onClick={() => chord && moreShapes(chord)}>
-              More shapes
-            </button>
-            <button type="button" className="button outline" disabled={midi.starting} onClick={midi.on ? midi.stop : () => void midi.start()}>
-              {midi.on ? 'Stop MIDI' : 'Use MIDI keyboard'}
-            </button>
-            {midi.on && <p className="muted">{midi.keyboards.length ? `Listening to ${midi.keyboards.join(', ')}` : 'No keyboard connected. Plug one in.'}</p>}
-            {midi.problem && (
-              <div className="problem" role="alert">
-                {MIDI_PROBLEMS[midi.problem]}
-              </div>
-            )}
-          </div>
-        ) : shapes.length ? (
-          <>
-            <div className="chord-shapes" role="group" aria-label="Shapes">
-              {shapes.map((other, index) => (
-                <ChordBox key={shapeText(other)} shape={other} name={slashName(other)} selected={index === picked} onPick={() => setPicked(index)} />
-              ))}
-            </div>
+        <div className={naming ? 'chord-board' : 'chord-board beside'}>
+          {shape && (
+            <Neck
+              marks={marksOf(strings, shape, chord?.root)}
+              strings={strings}
+              position={naming ? (narrow ? first : null) : firstFret(shape)}
+              span={SPAN}
+              open
+              label="note"
+              nameOf={note => (note < 0 ? '×' : chord ? noteIn(chord, note) : plainNote(note))}
+              roleOf={() => ''}
+              {...(naming ? { tap } : {})}
+            />
+          )}
+          {naming ? (
             <div className="chord-actions">
-              <button type="button" className="button outline" onClick={nameShape}>
-                Name this shape
+              {narrow && (
+                <>
+                  <button type="button" className="button outline" disabled={first === 1} onClick={() => setFirst(Math.max(1, first - MOVE))}>
+                    Lower frets
+                  </button>
+                  <button type="button" className="button outline" disabled={first === LAST_FIRST} onClick={() => setFirst(Math.min(LAST_FIRST, first + MOVE))}>
+                    Higher frets
+                  </button>
+                </>
+              )}
+              <button type="button" className="button outline" disabled={!found.notes.length} onClick={() => showFrets(muted(strings))}>
+                Clear
               </button>
+              <button type="button" className="button outline" disabled={!chord} onClick={() => chord && moreShapes(chord)}>
+                More shapes
+              </button>
+              <button type="button" className="button outline" disabled={midi.starting} onClick={midi.on ? midi.stop : () => void midi.start()}>
+                {midi.on ? 'Stop MIDI' : 'Use MIDI keyboard'}
+              </button>
+              {midi.on && <p className="muted">{midi.keyboards.length ? `Listening to ${midi.keyboards.join(', ')}` : 'No keyboard connected. Plug one in.'}</p>}
+              {midi.problem && (
+                <div className="problem" role="alert">
+                  {MIDI_PROBLEMS[midi.problem]}
+                </div>
+              )}
             </div>
-          </>
-        ) : (
-          <p>No playable shape in this tuning.</p>
-        )}
+          ) : shapes.length ? (
+            <div className="chord-side">
+              <div className="chord-shapes" role="group" aria-label="Shapes">
+                {shapes.map((other, index) => (
+                  <ChordBox key={shapeText(other)} shape={other} name={slashName(other)} selected={index === picked} onPick={() => setPicked(index)} />
+                ))}
+              </div>
+              <div className="chord-actions">
+                <button type="button" className="button outline" onClick={nameShape}>
+                  Name this shape
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p>No playable shape in this tuning.</p>
+          )}
+        </div>
       </main>
       {/* alphaTab draws the bar it plays. It is of no use here, and has to have a size. */}
       <div className="offscreen-score" aria-hidden="true">

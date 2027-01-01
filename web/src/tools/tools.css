@@ -70,6 +70,11 @@
 .chord-result { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 92px; }
 .chord-result h2 { font: 700 34px/1.2 var(--serif); }
 .chord-shapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.chord-board, .chord-side { display: flex; flex-direction: column; gap: 18px; }
+/* With the room for it, the shapes are next to the neck, where picking one shows. */
+@media (min-width: 900px) {
+  .chord-board.beside { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+}
 .chord-box { display: flex; flex-direction: column; align-items: center; gap: 4px; height: auto; padding: 8px 4px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .chord-box svg { width: 100%; max-width: 118px; height: 92px; }
 .chord-box line { stroke: var(--muted); }
