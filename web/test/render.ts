@@ -14,7 +14,7 @@ export function renderTex(text: string, sounds: Uint8Array): Float32Array {
     open() {}, play() {}, pause() {}, destroy() {}, activate() {}, addSamples() {}, resetSamples() {},
   }
   const player = new synth.AlphaSynth(output as never, 500)
-  const options = { soundFonts: [sounds], sampleRate: 44_100, useSyncPoints: false, masterVolume: 1, metronomeVolume: 0, trackVolume: new Map(), trackTranspositionPitches: new Map() }
+  const options = { soundFonts: [sounds], sampleRate: 44_100, useSyncPoints: false, masterVolume: 3, metronomeVolume: 0, trackVolume: new Map(), trackTranspositionPitches: new Map(), trackProgram: new Map(), trackBalance: new Map() }
   const exporter = player.exportAudio(options, file, [], new Map())
   const chunks: Float32Array[] = []
   for (let chunk = exporter.render(1000); chunk; chunk = exporter.render(1000)) chunks.push(chunk.samples)

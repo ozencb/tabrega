@@ -1,11 +1,11 @@
 /**
- * alphaTab 1.9.0 rewinds a loop only after its last sample was heard, and then
- * asks for new sound. That leaves a gap of 12 ms or more before every pass, and
- * far more when the page is busy. The same gap follows a count-in. This moves on
- * while the sound is prepared, so what comes next is already waiting.
+ * What alphaTab 1.10.0's synthesizer does differently from what Tabrega needs:
  *
- * alphaTab also throws prepared sound away when the speed changes, which makes a
- * beat about 100 ms late. In a loop, a new speed starts with the next sound made.
+ * - It renders one more block after the end of a range and drops what that block
+ *   overshot, so every pass of a loop runs up to 3 ms long.
+ * - It cannot change speed between passes.
+ * - The position it reports is at least 50 ms old by the time it is drawn.
+ * - It adds reverb and chorus, which blur clicks and notes that are to be named.
  *
  * It runs in alphaTab's audio worker (see vite.config.ts) and relies on private
  * parts of alphaTab, which is why alphaTab is pinned to an exact version.
@@ -19,165 +19,118 @@ export interface LoopRange {
   passSpeeds?: number[]
 }
 
-interface Wrap {
-  /** How much sound is still to be heard before this pass, the song after a count-in, or a new speed begins. */
-  frames: number
-  speed: number
-  /** Where in the song it begins, at normal speed. */
-  startTime: number
-  afterCountIn: boolean
-  /** Whether a pass ends here. */
-  isPass: boolean
-}
-
-interface LoopState {
-  range: LoopRange | null
-  pass: number
-  heardSpeed: number
-  wraps: Wrap[]
-}
-
-const MICRO_BUFFER = 64
-const MICRO_BUFFERS = 32
+const SPEEDS = 'tabrega.passSpeeds'
+/** The transport command alphaTab sends for a seek. */
+const SEEK = 3
+/** How far ahead of the sound the position is reported, to be on time when drawn. */
+const LEAD_SECONDS = 0.07
+/** The samples alphaTab makes at a time. */
+const BLOCK = 64
 
 /**
- * Takes the class instead of importing alphaTab: in the audio worker, importing
- * its main entry would start a second synthesizer.
+ * Tells the synthesizer the speed of each pass. Send it after the range it belongs
+ * to. Takes `api.player.instance`, or `_player` of an `AlphaSynth`.
  */
-export function installSeamlessLoop(AlphaSynthBase: { prototype: unknown }): void {
-  // Private members are not in alphaTab's types.
-  const player = AlphaSynthBase.prototype as any
+export function sendPassSpeeds(adapter: unknown, speeds: number[] | null): void {
+  // Private members are not in alphaTab's types. The renderer is what talks to the synthesizer.
+  ;(adapter as any)._player._output._renderer.sendMessage({ cmd: SPEEDS, speeds })
+}
+
+/** Takes the synthesizer in the worker, before it is given any message. */
+export function installSeamlessLoop(synth: unknown): void {
+  const handler = synth as any
   const original = {
-    onSampleRequest: player.onSampleRequest,
-    updateTimePosition: player.updateTimePosition,
-    checkForFinish: player.checkForFinish,
-    updatePlaybackSpeed: player.updatePlaybackSpeed,
+    init: handler.init,
+    handleMessage: handler.handleMessage,
+    writeBlock: handler._writeBlock,
+    loopToStart: handler._loopToStart,
+    activateSegment: handler._activateSegment,
+    reportPlayedFrames: handler._reportPlayedFrames,
+    currentSegmentSample: handler._currentSegmentSample,
   }
-  const states = new WeakMap<object, LoopState>()
+  let speeds: number[] | null = null
+  let pass = 0
+  /** Where in the song the last block written ended. */
+  let written = -1
+  /** Speeds of passes that are prepared but not yet heard, by their first frame. */
+  const prepared = new Map<number, number>()
 
-  function stateOf(self: any): LoopState {
-    const range: LoopRange | null = self.sequencer.mainPlaybackRange ?? null
-    let state = states.get(self)
-    if (!state) {
-      state = { range, pass: 0, heardSpeed: self.sequencer.playbackSpeed, wraps: [] }
-      states.set(self, state)
-    } else if (state.range !== range) {
-      // Passes already prepared will still be heard, so they stay.
-      state.range = range
-      state.pass = 0
+  const dry = () => {
+    handler._synth.setReverbType(-1)
+    handler._synth.setChorusType(-1)
+  }
+  if (handler._synth) dry()
+
+  handler.init = function (...args: unknown[]): void {
+    original.init.apply(this, args)
+    dry()
+    // With every piece of sound the audio output has played.
+    this._positionIntervalFrames = 0
+  }
+
+  handler.handleMessage = function (message: any): void {
+    if (message.cmd === SPEEDS) {
+      speeds = message.speeds
+      pass = 0
+      return
     }
-    return state
-  }
-
-  const loops = (self: any): boolean => self.isLooping && self.sequencer.isPlayingMain
-
-  function rewind(self: any, state: LoopState): number {
-    const { sequencer } = self
-    const main = sequencer._mainState
-    const start = state.range ? main.playbackRangeStartTime : 0
-    // Sound is made in steps of 64 samples. Carrying the rest over keeps passes from growing longer.
-    const extra = main.currentTime - (state.range ? main.playbackRangeEndTime : main.endTime)
-    const speeds = state.range?.passSpeeds
-    state.pass++
-    if (speeds?.length) sequencer.playbackSpeed = speeds[Math.min(state.pass, speeds.length - 1)]
-    sequencer.mainSeek(start / sequencer.playbackSpeed)
-    main.currentTime += extra
-    return start
-  }
-
-  function leaveCountIn(self: any): number {
-    const { sequencer } = self
-    const extra = sequencer._currentState.currentTime - sequencer._currentState.endTime
-    sequencer.resetCountIn()
-    self.synthesizer.setupMetronomeChannel(sequencer.metronomeChannel, self.metronomeVolume)
-    const start = sequencer._mainState.currentTime
-    sequencer._mainState.currentTime += extra
-    return start
-  }
-
-  player.onSampleRequest = function (this: any): void {
-    if (this.state !== 1 || !(loops(this) || this.sequencer.isPlayingCountIn)) return original.onSampleRequest.call(this)
-    const state = stateOf(this)
-    let samples = new Float32Array(MICRO_BUFFER * MICRO_BUFFERS * 2)
-    for (let offset = 0; offset < samples.length; offset += MICRO_BUFFER * 2) {
-      this.sequencer.fillMidiEventQueue()
-      this.synthesizer.synthesize(samples, offset, MICRO_BUFFER)
-      if (!this.sequencer.isFinished) continue
-      const afterCountIn = this.sequencer.isPlayingCountIn
-      if (!afterCountIn && !loops(this)) {
-        samples = samples.subarray(0, offset + MICRO_BUFFER * 2)
-        this.synthesizer.noteOffAll(true)
-        break
-      }
-      const startTime = afterCountIn ? leaveCountIn(this) : rewind(this, state)
-      state.wraps.push({
-        frames: (this._notPlayedSamples + offset) / 2 + MICRO_BUFFER,
-        speed: this.sequencer.playbackSpeed,
-        startTime,
-        afterCountIn,
-        isPass: !afterCountIn,
-      })
-    }
-    this._notPlayedSamples += samples.length
-    this.output.addSamples(samples)
-  }
-
-  player._onSamplesPlayed = function (this: any, frames: number): void {
-    if (frames === 0) return
-    const state = stateOf(this)
-    const { sequencer } = this
-    const toMs = 1000 / this.synthesizer.outSampleRate
-    this._notPlayedSamples -= frames * 2
-
-    let time = this._timePosition + frames * toMs
-    let passes = 0
-    for (const wrap of state.wraps) wrap.frames -= frames
-    while (state.wraps[0] && state.wraps[0].frames <= 0) {
-      const wrap = state.wraps.shift()!
-      state.heardSpeed = wrap.speed
-      time = wrap.startTime / wrap.speed - wrap.frames * toMs
-      if (wrap.isPass) passes++
-    }
-
-    // The sequencer may already be preparing a pass at another speed than the one being heard.
-    if (state.wraps[0]?.afterCountIn) {
-      // The count-in is still being heard, so the cursor waits at the start.
-      this._timePosition = time
-    } else {
-      const preparing = sequencer.playbackSpeed
-      if (state.wraps.length) sequencer.playbackSpeed = state.heardSpeed
-      original.updateTimePosition.call(this, time, false)
-      sequencer.playbackSpeed = preparing
-    }
-
-    for (let i = 0; i < passes; i++) this.finished.trigger()
-    if (!loops(this) && !sequencer.isPlayingCountIn && !state.wraps.length) original.checkForFinish.call(this)
-  }
-
-  player.updatePlaybackSpeed = function (this: any, speed: number): void {
-    const state = stateOf(this)
-    if (this.state !== 1 || !loops(this) || state.range?.passSpeeds) return original.updatePlaybackSpeed.call(this, speed)
-    this.sequencer.playbackSpeed = speed
-    state.wraps.push({
-      frames: this._notPlayedSamples / 2,
-      speed,
-      startTime: this.sequencer._mainState.currentTime,
-      afterCountIn: false,
-      isPass: false,
-    })
-  }
-
-  player.updateTimePosition = function (this: any, time: number, isSeek: boolean): void {
+    // alphaTab asks for its own effects.
+    if (message.cmd === 'alphasynth.setReverbType' || message.cmd === 'alphasynth.setChorusType') return
+    if (message.cmd === 'alphasynth.setPlaybackRange') pass = 0
+    if (message.cmd !== 'alphasynth.transport') return original.handleMessage.call(this, message)
+    // A transport command drops the passes prepared but not yet heard.
+    if (prepared.size) this._playbackSpeed = this._sequencer.playbackSpeed
+    prepared.clear()
+    // A seek jumps straight into the pass being prepared, so the trainer has to hear about the ones skipped.
     let skipped = 0
-    if (isSeek) {
-      const before = states.get(this)?.range
-      const state = stateOf(this)
-      // A seek jumps straight into the pass being prepared, so the trainer has to hear about it.
-      if (state.range?.passSpeeds && state.range === before) skipped = state.wraps.filter(wrap => wrap.isPass).length
-      state.wraps = []
-      state.heardSpeed = this.sequencer.playbackSpeed
-    }
-    original.updateTimePosition.call(this, time, isSeek)
-    for (let i = 0; i < skipped; i++) this.finished.trigger()
+    for (let i = 0; i < this._segmentCount; i++) if (speeds && message.action === SEEK && this._segmentKinds[i] === 0) skipped++
+    original.handleMessage.call(this, message)
+    // After the command, which starts counting passes afresh.
+    this._seams += skipped
+  }
+
+  handler._writeBlock = function (): void {
+    const { currentSample, currentTick } = this._sequencer
+    // Past the end of the range the song stands still, and this block would only make the pass longer.
+    const extra = this._phase === 2 && this._loopEnabled && this._rangeEndTick > 0 && currentTick >= this._rangeEndTick && currentSample === written
+    written = currentSample
+    if (!extra) original.writeBlock.call(this)
+  }
+
+  handler._loopToStart = function (): void {
+    const { _sequencer: sequencer } = this
+    const over = this._rangeEndTick > 0 ? Math.max(0, sequencer.currentSample - this._axisOfTick(this._rangeEndTick)) : 0
+    original.loopToStart.call(this)
+    written = -1
+    // The new pass begins as far in as the old one ran over, and so does the click.
+    sequencer._currentSample += over
+    sequencer._currentTick += over / sequencer._samplesPerTick
+    this._synth._metronomeGenerator._sampleCounter += over / this._playbackSpeed
+    pass++
+    if (!speeds?.length) return
+    const speed = speeds[Math.min(pass, speeds.length - 1)]!
+    sequencer.setPlaybackSpeed(speed)
+    prepared.set(this._totalFramesGenerated, speed)
+  }
+
+  handler._activateSegment = function (): void {
+    const speed = prepared.get(this._segmentFrames[0])
+    prepared.delete(this._segmentFrames[0])
+    original.activateSegment.call(this)
+    // The position is counted at the speed of the pass being heard.
+    if (speed !== undefined) this._playbackSpeed = speed
+  }
+  // Counting ahead moves the position, the start of each pass and its speed together.
+  handler._reportPlayedFrames = function (frames: number): void {
+    const made = this._totalFramesGenerated
+    // The end of the song is not reached early, or its last sound would be cut off.
+    original.reportPlayedFrames.call(this, frames < made ? Math.min(frames + LEAD_SECONDS * this._sampleRate, made - 1) : frames)
+  }
+
+  handler._currentSegmentSample = function (frames: number): number {
+    const sample = original.currentSegmentSample.call(this, frames)
+    if (!this._loopEnabled || this._rangeEndTick <= 0) return sample
+    // The end of a range is where what follows it begins, which must not be shown.
+    return Math.min(sample, this._axisOfTick(this._rangeEndTick) - BLOCK)
   }
 }

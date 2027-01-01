@@ -35,6 +35,8 @@ for (const { name, speed, loop, frets } of cases) {
     const beat = 60 / (120 * (speed / 100))
     await page.waitForTimeout((frets.length + 1.5) * beat * 1000)
 
+    // The highlight waits for the speakers, which are this far behind what is recorded.
+    const latency = await page.evaluate(() => (window as unknown as { recording: { latency(): number } }).recording.latency())
     const { samples, sampleRate, startFrame } = await finish()
     const { log, notes } = await page.evaluate(() => ({
       log: (window as unknown as { log: [number, number][] }).log,
@@ -48,7 +50,7 @@ for (const { name, speed, loop, frets } of cases) {
     const clicks = findClicks(samples, sampleRate).map(click => (click + startFrame) / sampleRate)
     frets.forEach((fret, index) => {
       const heard = clicks[index]!
-      const during = log.filter(([time]) => time > heard + 0.06 && time < heard + beat - 0.03)
+      const during = log.filter(([time]) => time > heard + latency + 0.06 && time < heard + beat - 0.03)
       expect(during.length, `samples for beat ${index}`).toBeGreaterThan(5)
       const farthest = Math.max(...during.map(([, x]) => Math.abs(x - notes[fret]!)))
       expect(farthest, `distance from fret ${fret}, beat ${index}`).toBeLessThan(4)

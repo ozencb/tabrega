@@ -1,13 +1,15 @@
-import { AlphaTabApi, NotationElement, PlayerMode, ScrollMode, model, type rendering } from '@coderline/alphatab'
+import { AlphaTabApi, FileLoadError, NotationElement, PlayerMode, ScrollMode, model, type rendering } from '@coderline/alphatab'
 import type { PlayerState } from '@tabrega/shared/api'
 import { onThemeChange } from '../theme.ts'
 import { heardNeck, neckStaff, type NeckView } from './neck-notes.ts'
 import { barRange, exactRange, wholeSong, type BarRange } from './loop.ts'
-import type { LoopRange } from './seamless-loop.ts'
+import { sendPassSpeeds, type LoopRange } from './seamless-loop.ts'
 
 export const HOLD_MS = 350
 export const TAP_SLOP = 8
 const NOTE_BAND_WIDTH = 18
+/** alphaTab's synthesizer is quiet. This is as loud as it goes, and nothing clips. */
+const MASTER_VOLUME = 3
 /** What stands above the first bar. The copyright line stays, as it is part of the attribution. */
 const TITLE_ELEMENTS = (['ScoreTitle', 'ScoreSubTitle', 'ScoreArtist', 'ScoreAlbum', 'ScoreWords', 'ScoreMusic', 'ScoreWordsAndMusic', 'GuitarTuning'] as const).map(
   name => NotationElement[name],
@@ -181,7 +183,8 @@ export class ScorePlayer {
       this.markBars(this.markedBars)
     })
     this.api.playerPositionChanged.on(event => this.showNote(event.currentTick))
-    this.api.error.on(error => this.emit('error', error.message))
+    // alphaTab's message for a file that did not arrive is about addresses and servers.
+    this.api.error.on(error => this.emit('error', error instanceof FileLoadError ? 'The sounds could not be loaded.' : error.message))
 
     this.cleanup.push(
       onThemeChange(() => {
@@ -293,9 +296,8 @@ export class ScorePlayer {
     const { score, tickCache } = this.api
     const master = score?.masterBars[Math.min(Math.max(bar, 0), score.masterBars.length - 1)]
     if (!master || !tickCache) return
-    this.seek(tickCache.getMasterBarStart(master))
     // While playing, alphaTab follows the cursor itself.
-    if (this.api.playerState !== 1) this.revealBar = this.soughtBar
+    this.seek(tickCache.getMasterBarStart(master), this.api.playerState !== 1)
   }
 
   get currentBar(): number {
@@ -447,6 +449,7 @@ export class ScorePlayer {
   }
 
   private applyMix(): void {
+    this.api.masterVolume = MASTER_VOLUME
     this.api.metronomeVolume = this.click || this.clickOnly ? 1 : 0
     if (!this.ready) return
     this.api.score?.tracks.forEach((track, index) => {
@@ -467,6 +470,8 @@ export class ScorePlayer {
     if (range && this.passSpeeds) range.passSpeeds = this.passSpeeds
     this.api.playbackRange = range
     this.api.isLooping = range !== null
+    // alphaTab passes on only where a range starts and ends.
+    sendPassSpeeds((this.api.player as unknown as { instance: unknown }).instance, range?.passSpeeds ?? null)
     this.showLoop()
   }
 
@@ -627,11 +632,13 @@ export class ScorePlayer {
     return string >= 0 && string <= strings + 1 ? Math.min(Math.max(string, 1), strings) : null
   }
 
-  private seek(tick: number): void {
+  private seek(tick: number, reveal = false): void {
     const range = this.api.playbackRange
     const target = range ? Math.min(Math.max(tick, range.startTick), range.endTick - 1) : tick
     this.soughtBar = this.barAtTick(target) ?? null
     if (this.soughtBar !== null) this.heard(this.soughtBar, target)
+    // Set first, as alphaTab can report the new position at once.
+    if (reveal) this.revealBar = this.soughtBar
     this.api.tickPosition = target
   }
 }

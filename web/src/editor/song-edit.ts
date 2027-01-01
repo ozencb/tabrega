@@ -136,7 +136,9 @@ export function openSong(text: string): SongDoc | { reason: string } {
       const copies = beat.beatMultiplierValue?.value ?? 1
       return Array.from({ length: copies }, (_, copy) => ({ node: beat, copy, copies }))
     })
-    const voice = score.tracks[at.track]?.staves[at.staff]?.bars[at.bar]?.voices[at.voice]
+    const bar = score.tracks[at.track]?.staves[at.staff]?.bars[at.bar]
+    // alphaTab leaves out a second voice in a bar where it has nothing, but its bar line is still in the text.
+    const voice = bar?.voices[at.voice] ?? (bar && beats.length === 0 ? ({ bar, beats: [] } as unknown as model.Voice) : undefined)
     // alphaTab ignores an empty bar at the very end.
     if (!voice && beats.length === 0) continue
     if (!voice || (beats.length > 0 && voice.beats.length !== beats.length)) {

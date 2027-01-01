@@ -123,7 +123,8 @@ function nameDrums(score: model.Score): void {
   for (const staff of staves(score).flat().filter(staff => staff.isPercussion)) {
     const last = new Map<number, number>()
     for (const note of staff.bars.flatMap(bar => bar.voices.flatMap(voice => voice.beats.flatMap(beat => beat.notes)))) {
-      if (!Number.isNaN(note.percussionArticulation)) last.set(note.string, note.percussionArticulation)
+      // A note without a drum is read as drum 0.
+      if (!Number.isNaN(note.percussionArticulation) && note.realValue !== 0) last.set(note.string, note.percussionArticulation)
       else if (last.has(note.string)) note.percussionArticulation = last.get(note.string)!
     }
   }

@@ -5,12 +5,11 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 import { exactRange, wholeSong } from '../src/player/loop.ts'
-import { installSeamlessLoop } from '../src/player/seamless-loop.ts'
+import { installSeamlessLoop, sendPassSpeeds } from '../src/player/seamless-loop.ts'
 import { barTex, DEFAULT_METRONOME, withMeter, type MetronomeSettings } from '../src/tools/metronome.ts'
 import { findClicks, intervalsMs } from './clicks.ts'
 
 Logger.logLevel = LogLevel.Error
-installSeamlessLoop(synth.AlphaSynthBase)
 const SAMPLE_RATE = 44_100
 const LATENCY_FRAMES = 1100 // 25 ms each way
 const soundFont = new Uint8Array(readFileSync(join(dirname(createRequire(import.meta.url).resolve('@coderline/alphatab')), 'soundfont/sonivox.sf2')))
@@ -74,6 +73,7 @@ function record(options: { bpm: number; speed: number; seconds: number; loop?: [
     activate() {},
   }
   const player = new synth.AlphaSynth(output as never, 500)
+  installSeamlessLoop((player as any)._player._player._output._renderer._handler)
   player.loadSoundFont(options.sounds ?? soundFont, false)
   player.loadMidiFile(file)
   player.metronomeVolume = options.tex ? 0 : 1
@@ -82,7 +82,8 @@ function record(options: { bpm: number; speed: number; seconds: number; loop?: [
   player.finished.on(() => options.onPass?.())
   if (options.loop) {
     const range = exactRange(generator.tickLookup, score, { startBar: options.loop[0], endBar: options.loop[1] })
-    player.playbackRange = Object.assign(range, options.passSpeeds && { passSpeeds: options.passSpeeds })
+    player.playbackRange = range
+    if (options.passSpeeds) sendPassSpeeds((player as any)._player, options.passSpeeds)
     player.isLooping = true
   }
   player.play()
@@ -184,7 +185,8 @@ test.each([{ loop: undefined }, { loop: [4, 5] as [number, number] }])('the song
   const heard = 12_000 - 4 * beat
   const start = loop ? 8000 / 0.6 : 0
   const expected = start + (loop ? heard % (8 * beat) : heard)
-  expect(Math.abs(position - expected)).toBeLessThan(80)
+  // The position is reported every 50 ms, on its way to and from the synthesizer.
+  expect(Math.abs(position - expected)).toBeLessThan(120)
 })
 
 test('seeking just before a pass ends keeps the trainer in step with the sound', () => {

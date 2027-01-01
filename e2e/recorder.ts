@@ -17,7 +17,7 @@ export async function recordAudio(page: Page): Promise<() => Promise<{ samples: 
   await page.addInitScript(processor => {
     const source = URL.createObjectURL(new Blob([processor], { type: 'text/javascript' }))
     // The player connects a new source each time it plays, and each gets a recorder.
-    const recording = { sources: [] as { start: number; chunks: Float32Array[] }[], sampleRate: 0, now: () => 0 }
+    const recording = { sources: [] as { start: number; chunks: Float32Array[] }[], sampleRate: 0, now: () => 0, latency: () => 0 }
     Object.assign(window, { recording })
     const connect = AudioNode.prototype.connect as (...args: unknown[]) => AudioNode
     AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
@@ -27,6 +27,7 @@ export async function recordAudio(page: Page): Promise<() => Promise<{ samples: 
         const context = this.context as AudioContext
         recording.sampleRate = context.sampleRate
         recording.now = () => context.currentTime
+        recording.latency = () => context.outputLatency + context.baseLatency
         void context.audioWorklet.addModule(source).then(() => {
           const recorder = new AudioWorkletNode(context, 'test-recorder')
           const source = { start: 0, chunks: [] as Float32Array[] }

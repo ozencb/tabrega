@@ -3,22 +3,29 @@ import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 
-/** Loads our loop timing fix into alphaTab's audio worker, before alphaTab starts there. alphaTab's own files stay as they are. */
+/** Loads our loop timing fix into alphaTab's synthesis worker. alphaTab's own files stay as they are. */
 function seamlessLoop(): Plugin {
   const fix = fileURLToPath(new URL('./src/player/seamless-loop.ts', import.meta.url))
-  let applied = false
+  const applied = new Set<string>()
   return {
     name: 'tabrega:seamless-loop',
     enforce: 'pre',
     transform(code, id) {
+      // The worker hands its synthesizer to nobody, so the core passes it on.
+      if (/alphaTab\.core(\.min)?\.mjs/.test(id)) {
+        const install = 'SynthWorkerHost.install(Environment.globalThis, new VorbisDecoder());'
+        if (!code.includes(install)) return
+        applied.add('core')
+        return { code: code.replace(install, `globalThis.tabregaSynth?.(${install.slice(0, -1)});`), map: null }
+      }
       if (!/alphaTab\.worker(\.min)?\.mjs/.test(id)) return
       const start = 'alphaTab.Environment.initializeWorker()'
-      applied = code.includes(start)
-      const install = `installSeamlessLoop(alphaTab.synth.AlphaSynthBase); ${start}`
-      return { code: `import { installSeamlessLoop } from ${JSON.stringify(fix)}\n${code.replace(start, install)}`, map: null }
+      if (!code.includes(start)) return
+      applied.add('worker')
+      return { code: `import { installSeamlessLoop } from ${JSON.stringify(fix)}\n${code.replace(start, `globalThis.tabregaSynth = installSeamlessLoop; ${start}`)}`, map: null }
     },
     buildEnd(error) {
-      if (!error && !applied && this.environment.mode === 'build') this.error("alphaTab's worker was not found, so loops would not keep time.")
+      if (!error && applied.size < 2 && this.environment.mode === 'build') this.error("alphaTab's worker was not found, so loops would not keep time.")
     },
   }
 }
