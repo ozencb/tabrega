@@ -2,7 +2,7 @@ import '../player/player.css'
 import './editor.css'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { DEFAULT_PLAYER_STATE, type PlayerState, type Song } from '@tabrega/shared/api'
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api, ApiFailure } from '../api.ts'
 import { isDemo, NO_SAVING } from '../demo.ts'
@@ -26,6 +26,12 @@ const PARSE_DELAY_MS = 300
 /** Digits typed this soon after each other make one fret number. */
 const DIGIT_PAUSE_MS = 900
 const SHOW_TEXT_KEY = 'editor-text'
+/** Where the header has room for the track and the cursor's place too. */
+const roomy = matchMedia('(min-width: 1100px)')
+function watchRoom(changed: () => void) {
+  roomy.addEventListener('change', changed)
+  return () => roomy.removeEventListener('change', changed)
+}
 const START: Cell = { track: 0, staff: 0, bar: 0, voice: 0, beat: 0, string: 1 }
 const EFFECT_KEYS: Record<string, Effect> = { t: 'tie', h: 'hammer', s: 'slide', v: 'vibrato', p: 'palmMute' }
 
@@ -125,6 +131,8 @@ function Editor({ song, content, hash, reload }: Props) {
   const { doc, errors, paused } = reading
   const cell = useMemo(() => (doc ? fit(doc, chosen) : chosen), [doc, chosen])
   const dirty = text !== saved.text
+
+  const wide = useSyncExternalStore(watchRoom, () => roomy.matches)
 
   const latest = useRef(reading)
   const update = (next: Reading) => {
@@ -313,6 +321,31 @@ function Editor({ song, content, hash, reload }: Props) {
     }
   }
 
+  const status = (
+    <div className="editor-status">
+      {doc && (
+        <select className="track-select" aria-label="Track shown" value={cell.track} onChange={event => setChosen(fit(doc, { ...cell, track: Number(event.target.value), staff: 0 }))}>
+          {doc.score.tracks.map(({ name }, index) => (
+            <option key={index} value={index}>
+              {name || `Track ${index + 1}`}
+            </option>
+          ))}
+        </select>
+      )}
+      <button type="button" className="button outline" disabled={!doc || paused !== null} onClick={() => setSettingsOpen(true)}>
+        Song settings
+      </button>
+      <span role="status" aria-label="Selected place" className="muted">
+        {`Bar ${cell.bar + 1}, beat ${cell.beat + 1}${isDrums ? '' : `, string ${cell.string}`}`}
+      </span>
+      {problem && !paused && (
+        <span className="bar-problem">
+          Bar {problem.bar + 1} is {Math.abs(problem.beats)} {Math.abs(problem.beats) === 1 ? 'beat' : 'beats'} {problem.beats < 0 ? 'short' : 'too long'}
+        </span>
+      )}
+    </div>
+  )
+
   return (
     <div className="page">
       <header className="topbar">
@@ -320,9 +353,13 @@ function Editor({ song, content, hash, reload }: Props) {
           <Icon name="back" />
         </Link>
         <div className="grow">
-          <h1 className="player-title">Edit {doc?.score.title || song.title}</h1>
+          <h1 className="player-title">
+            <span className="edit-word">Edit </span>
+            {doc?.score.title || song.title}
+          </h1>
           <small className="muted">{isDemo ? 'Saving is off' : dirty ? 'Unsaved changes' : 'All changes saved'}</small>
         </div>
+        {wide && status}
         <IconButton icon="undo" label="Undo" disabled={!steps.canUndo} onClick={() => pane.current?.undo()} />
         <IconButton icon="redo" label="Redo" disabled={!steps.canRedo} onClick={() => pane.current?.redo()} />
         <button type="button" className="button toggle" aria-pressed={showText} onClick={toggleText}>
@@ -345,28 +382,7 @@ function Editor({ song, content, hash, reload }: Props) {
           </div>
         </section>
         <div className="score-side">
-          <div className="editor-status">
-            {doc && (
-              <select className="track-select" aria-label="Track shown" value={cell.track} onChange={event => setChosen(fit(doc, { ...cell, track: Number(event.target.value), staff: 0 }))}>
-                {doc.score.tracks.map(({ name }, index) => (
-                  <option key={index} value={index}>
-                    {name || `Track ${index + 1}`}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button type="button" className="button outline" disabled={!doc || paused !== null} onClick={() => setSettingsOpen(true)}>
-              Song settings
-            </button>
-            <span role="status" aria-label="Selected place" className="muted">
-              {`Bar ${cell.bar + 1}, beat ${cell.beat + 1}${isDrums ? '' : `, string ${cell.string}`}`}
-            </span>
-            {problem && !paused && (
-              <span className="bar-problem">
-                Bar {problem.bar + 1} is {Math.abs(problem.beats)} {Math.abs(problem.beats) === 1 ? 'beat' : 'beats'} {problem.beats < 0 ? 'short' : 'too long'}
-              </span>
-            )}
-          </div>
+          {!wide && status}
           {paused && (
             <div className="paused" role="alert">
               <span className="grow">{paused}</span>

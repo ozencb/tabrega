@@ -9,6 +9,7 @@
 .toggle[aria-pressed='true'] { background: var(--soft); color: var(--accent); font-weight: 600; }
 
 .editor-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.topbar .editor-status { flex-wrap: nowrap; padding: 0; border: 0; white-space: nowrap; }
 .track-select, .field select { height: 40px; min-width: 0; padding: 0 8px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); font: inherit; color: inherit; }
 .track-select { max-width: 180px; }
 .bar-problem { color: var(--danger); font-weight: 600; }
@@ -39,8 +40,18 @@
   .split .source { width: auto; height: 32%; border-right: 0; border-bottom: 1px solid var(--line); }
   .split:not(.no-text) .fret-pad { display: none; }
   .editor-status { padding: 6px 8px; }
+  /* The song's name needs the room, and the buttons say that this is the editor. */
+  .edit-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .track-select { max-width: 110px; }
   .editor-tools [role='toolbar'] { flex-wrap: nowrap; gap: 14px; padding: 6px 8px; overflow-x: auto; }
   .editor-tools [role='toolbar'] [role='group'] { flex-wrap: nowrap; }
   .editor-tools [role='toolbar'] .button { height: 42px; }
+  /* A shadow at an edge says there are more tools that way. The covers scroll away with the tools. */
+  .editor-tools [role='toolbar'] {
+    background:
+      linear-gradient(to right, var(--bg) 40%, transparent) left / 40px 100% no-repeat local,
+      linear-gradient(to left, var(--bg) 40%, transparent) right / 40px 100% no-repeat local,
+      linear-gradient(to right, rgb(0 0 0 / 0.2), transparent) left / 16px 100% no-repeat scroll,
+      linear-gradient(to left, rgb(0 0 0 / 0.2), transparent) right / 16px 100% no-repeat scroll;
+  }
 }
