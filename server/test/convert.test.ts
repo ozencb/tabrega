@@ -2,7 +2,7 @@ import { importer, model, Settings } from '@coderline/alphatab'
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import { compare, convert } from '../src/convert.ts'
-import { gp, gpx, mxl } from './archives.ts'
+import { gp, gp3Drums, gpx, mxl } from './archives.ts'
 import { fixture, text } from './helpers.ts'
 
 const song = new TextDecoder().decode(fixture('ode-to-joy.atex'))
@@ -50,6 +50,13 @@ test.each([
   ['alternate endings', '\\ro 0.1.1 | \\ae 1 \\rc 2 1.1.1 | \\ae 2 2.1.1 |'],
 ])('keeps %s', (_what, tex) => {
   expect(converted('.gp', gp(tex)).lost).toEqual([])
+})
+
+test('gives a drum note without a drum the one before it on its line', () => {
+  const result = converted('.gp3', gp3Drums([[1, 36], [2, 0], [1, 38], [1, 0]]))
+  expect(result.lost).toEqual([])
+  const beats = read(result.text).tracks[0]!.staves[0]!.bars[0]!.voices[0]!.beats
+  expect(beats.map(beat => beat.notes[0]!.realValue)).toEqual([36, 36, 38, 38])
 })
 
 test('keeps piano staves, voices and a pickup bar', () => {

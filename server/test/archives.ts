@@ -69,3 +69,26 @@ export function mxl(xml: Uint8Array): Uint8Array {
   const container = '<?xml version="1.0"?><container><rootfiles><rootfile full-path="score.xml"/></rootfiles></container>'
   return zip([['META-INF/container.xml', text(container)], ['score.xml', xml]])
 }
+
+/** A Guitar Pro 3 file with one bar of quarter notes on the top line of a drum track. Type 1 is a plain note, 2 a tie. */
+export function gp3Drums(notes: [type: 1 | 2, drum: number][]): Uint8Array {
+  const int = (value: number) => {
+    const bytes = Buffer.alloc(4)
+    bytes.writeInt32LE(value)
+    return bytes
+  }
+  const name = (value: string, size: number) => Buffer.concat([Buffer.from([value.length]), Buffer.from(value.padEnd(size, '\0'))])
+  const emptyText = Buffer.concat([int(1), name('', 0)])
+  const channel = Buffer.concat([int(0), Buffer.alloc(8)])
+  return Buffer.concat([
+    name('FICHIER GUITAR PRO v3.00', 30),
+    ...Array<Buffer>(8).fill(emptyText),
+    int(0), Buffer.from([0]), int(120), int(0),
+    ...Array<Buffer>(64).fill(channel),
+    int(1), int(1),
+    Buffer.from([3, 4, 4]),
+    Buffer.from([1]), name('Drums', 40), int(6), ...Array<Buffer>(7).fill(int(0)), int(1), int(10), int(10), int(24), int(0), int(0),
+    int(notes.length),
+    ...notes.map(([type, drum]) => Buffer.from([0, 0, 0x40, 0x20, type, drum])),
+  ])
+}

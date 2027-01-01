@@ -118,12 +118,25 @@ export function compare(before: model.Score, after: model.Score): string[] | nul
   ].map(([label]) => label)
 }
 
+/** Guitar Pro 3 to 5 files can leave a drum note, mostly a tied one, without a drum. alphaTab cannot write those. */
+function nameDrums(score: model.Score): void {
+  for (const staff of staves(score).flat().filter(staff => staff.isPercussion)) {
+    const last = new Map<number, number>()
+    for (const note of staff.bars.flatMap(bar => bar.voices.flatMap(voice => voice.beats.flatMap(beat => beat.notes)))) {
+      if (!Number.isNaN(note.percussionArticulation)) last.set(note.string, note.percussionArticulation)
+      else if (last.has(note.string)) note.percussionArticulation = last.get(note.string)!
+    }
+  }
+}
+
 function read(bytes: Uint8Array): model.Score | null {
   const settings = new Settings()
   settings.importer.maxDecodingBufferSize = MAX_UNPACKED_BYTES
   try {
     const score = importer.ScoreLoader.loadScoreFromBytes(bytes, settings)
-    return score.masterBars.length && score.tracks.length ? score : null
+    if (!score.masterBars.length || !score.tracks.length) return null
+    nameDrums(score)
+    return score
   } catch {
     return null
   }
