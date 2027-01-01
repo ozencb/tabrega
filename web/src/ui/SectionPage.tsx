@@ -1,6 +1,6 @@
 import './sections.css'
 import type { ReactNode } from 'react'
-import { NavLink, useNavigate } from 'react-router'
+import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useKeys } from '../keys.ts'
 import { IconButton } from './IconButton.tsx'
 import { usePopups } from './popups.tsx'
@@ -15,7 +15,12 @@ interface Props {
 export function SectionPage({ menu, search, add, children }: Props) {
   const navigate = useNavigate()
   const { openSettings } = usePopups()
-  useKeys({ '1': () => void navigate('/'), '2': () => void navigate('/jam'), '3': () => void navigate('/tools') })
+  const { pathname, search: query } = useLocation()
+  const go = (to: string) => {
+    // Going to where we are would leave a Back press that does nothing.
+    if (to !== pathname + query) void navigate(to)
+  }
+  useKeys({ '1': () => go('/'), '2': () => go('/jam'), '3': () => go('/tools') })
 
   return (
     <div className="page sections">

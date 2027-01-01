@@ -38,6 +38,16 @@ test('number keys pick a section, but not while typing', async ({ page, app, isP
   await expect(page).toHaveURL(`${app.url}/`)
 })
 
+test('the number of the section on screen adds nothing to go back through', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  await page.goto(app.url)
+  await page.keyboard.press('3')
+  await expect(page).toHaveURL(`${app.url}/tools`)
+  await page.keyboard.press('3')
+  await page.goBack()
+  await expect(page).toHaveURL(`${app.url}/`)
+})
+
 test('the bottom bar hides nothing and sits under the drawer', async ({ page, app, isPhone }) => {
   test.skip(!isPhone, 'phone')
   for (let i = 10; i < 30; i++) await app.add(`${i}.atex`, tex(`Song ${i}`))
