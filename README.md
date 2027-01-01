@@ -158,4 +158,4 @@ Read [AGENTS.md](AGENTS.md) for project rules and the commit message convention.
 
 ## License
 
-[MIT](LICENSE). Scores are rendered by [alphaTab](https://github.com/CoderLine/alphaTab), which is licensed under MPL-2.0. Songs play with its [GeneralUser GS](https://www.schristiancollins.com/generaluser.php) sounds, under their own license, served with the app at `/soundfont/default-LICENSE.txt`. Jams use the MuseScore General sounds, which have an [MIT license](web/public/jam-sounds/LICENSE.md). The built app lists the licenses of everything in it at `/licenses.md`.
+[MIT](LICENSE). Scores are rendered by [alphaTab](https://github.com/CoderLine/alphaTab), which is licensed under MPL-2.0. Songs play with its Sonivox sounds, under the Apache 2.0 license, served with the app at `/soundfont/sonivox-LICENSE.txt`. Jams use the MuseScore General sounds, which have an [MIT license](web/public/jam-sounds/LICENSE.md). The built app lists the licenses of everything in it at `/licenses.md`.
