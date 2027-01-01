@@ -1,4 +1,5 @@
 .player-title { font: 600 18px/1.25 var(--serif) !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-facts { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .score-sheet { flex: 1; min-height: 0; overflow: auto; padding: 14px 20px 40px; background: var(--paper); }
 .score { isolation: isolate; max-width: 1180px; margin: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .score .at-cursors { visibility: hidden; }

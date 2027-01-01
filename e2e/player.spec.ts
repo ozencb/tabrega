@@ -34,7 +34,9 @@ test('shows the score with its attribution and plays it', async ({ page, app }) 
   await expect(page.getByRole('heading', { name: 'Ode to Joy' })).toBeVisible()
   await playable(page)
   const score = page.locator('.score')
-  await expect(score.getByText('Ode to Joy')).toBeInViewport()
+  // The header names the song, so the score starts with the music.
+  await expect(page.getByRole('banner')).toContainText('Traditional · My library')
+  await expect(score.getByText('Ode to Joy')).toHaveCount(0)
   const sheet = page.locator('.score-sheet')
   await sheet.evaluate(element => element.scrollTo(0, element.scrollHeight))
   await expect(score.getByText('Public domain')).toBeInViewport()
@@ -388,4 +390,12 @@ test('Escape leaves a song that cannot be played', async ({ page, app, isPhone }
   await expect(page.getByText('Note string is out of range')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page).not.toHaveURL(/songs/)
+})
+
+test('the header names a tuning and capo that are not the usual ones', async ({ page, app }) => {
+  await app.add('a.atex', tex('Ode to Joy').replace('(E4 B3 G3 D3 A2 E2)', '(E4 B3 G3 D3 A2 D2)\n\\capo 2'))
+  await page.goto(`${app.url}/songs/${await only(app)}`)
+  await playable(page)
+  await expect(page.getByRole('banner')).toContainText('Drop D · Capo 2')
+  await expect(page.locator('.score').getByText('Tuning')).toHaveCount(0)
 })

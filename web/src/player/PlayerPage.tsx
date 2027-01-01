@@ -12,7 +12,7 @@ import { SongMenu } from '../library/SongMenu.tsx'
 import { useKeys, type KeyMap } from '../keys.ts'
 import { useChange, useFavorite, useSetlists, useSongs } from '../queries.ts'
 import { pitch, TUNINGS } from '../editor/tunings.ts'
-import { tuningName } from '../tools/tuning.ts'
+import { stringNames, tuningName } from '../tools/tuning.ts'
 import { ConfirmDialog } from '../ui/Dialog.tsx'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
@@ -55,6 +55,7 @@ export function PlayerPage() {
   const autoStart = useNavigationType() !== 'POP' && running
   const back = () => void navigate(setlist ? `/?setlist=${setlist}` : '/')
   const player = useRef<ScorePlayer | null>(null)
+  const [tuning, setTuning] = useState<string[]>([])
   const openTuner = useRef<(() => void) | null>(null)
   // With a player shown, Escape is its to handle, as it may have a panel to close first.
   const playable = !problem && parsed && !('errors' in parsed) && details.data
@@ -62,7 +63,7 @@ export function PlayerPage() {
 
   return (
     <div className="page">
-      <PlayerHeader song={song} isJam={isJam} onPrint={playable ? () => player.current?.print() : undefined} onTuner={playable ? () => openTuner.current?.() : undefined} />
+      <PlayerHeader song={song} facts={parsed && !('errors' in parsed) ? [...tuning, parsed.score.artist] : []} isJam={isJam} onPrint={playable ? () => player.current?.print() : undefined} onTuner={playable ? () => openTuner.current?.() : undefined} />
       {problem ? (
         <main className="notice">
           <h2>This song could not be opened</h2>
@@ -74,7 +75,7 @@ export function PlayerPage() {
       ) : parsed && 'errors' in parsed ? (
         <Mistakes errors={parsed.errors} />
       ) : parsed && details.data ? (
-        <Player playerRef={player} tunerRef={openTuner} key={`${id}-${params.get('at')}-${file.dataUpdatedAt}`} running={running} autoStart={autoStart} onFinished={next} onBack={back} song={details.data.song} saved={details.data.state} score={parsed.score} />
+        <Player onTuning={setTuning} playerRef={player} tunerRef={openTuner} key={`${id}-${params.get('at')}-${file.dataUpdatedAt}`} running={running} autoStart={autoStart} onFinished={next} onBack={back} song={details.data.song} saved={details.data.state} score={parsed.score} />
       ) : (
         <main className="score-sheet" aria-busy="true" />
       )}
@@ -168,7 +169,7 @@ function EditButton({ song, query }: { song: Song; query: string }) {
   )
 }
 
-function PlayerHeader({ song, isJam, onPrint, onTuner }: { song: Song | undefined; isJam: boolean; onPrint: (() => void) | undefined; onTuner: (() => void) | undefined }) {
+function PlayerHeader({ song, facts, isJam, onPrint, onTuner }: { song: Song | undefined; facts: string[]; isJam: boolean; onPrint: (() => void) | undefined; onTuner: (() => void) | undefined }) {
   const navigate = useNavigate()
   const toast = useToast()
   const favorite = useFavorite()
@@ -187,7 +188,7 @@ function PlayerHeader({ song, isJam, onPrint, onTuner }: { song: Song | undefine
       </Link>
       <div className="grow">
         <h1 className="player-title">{song?.title}</h1>
-        <small className="muted">{setlist?.name ?? song?.sourceName}</small>
+        <small className="muted player-facts">{[...facts, setlist?.name ?? song?.sourceName].filter(Boolean).join(' · ')}</small>
       </div>
       {setlist && song && (
         <>
@@ -239,9 +240,11 @@ interface PlayerProps {
   playerRef: RefObject<ScorePlayer | null>
   /** Opens the tuner, also for the header. */
   tunerRef: RefObject<(() => void) | null>
+  /** What the header says about the shown track's strings. */
+  onTuning(facts: string[]): void
 }
 
-function Player({ song, saved, score, running, autoStart, onFinished, onBack, playerRef, tunerRef }: PlayerProps) {
+function Player({ song, saved, score, running, autoStart, onFinished, onBack, playerRef, tunerRef, onTuning }: PlayerProps) {
   const toast = useToast()
   const scroller = useRef<HTMLElement>(null)
   const host = useRef<HTMLDivElement>(null)
@@ -275,7 +278,7 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
     if (running && !run && !loop) onFinished?.()
   })
   useEffect(() => {
-    const next = new ScorePlayer(host.current!, scroller.current!)
+    const next = new ScorePlayer(host.current!, scroller.current!, { titles: false })
     next.on('ready', () => setReady(true))
     next.on('playing', now => {
       setPlaying(now)
@@ -366,6 +369,14 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
   })
   const strung = neckStaff(score, state.shownTracks)
   const strings = strung?.tuning ?? STANDARD_TUNING
+  const capo = strung?.capo ?? 0
+  const tuningKey = strings.join()
+  useEffect(() => {
+    const name = tuningName(strings)
+    // The usual tuning goes without saying.
+    const named = name === 'Standard' ? '' : name === 'Custom tuning' ? stringNames(strings).toReversed().join(' ') : name
+    onTuning([named, capo ? `Capo ${capo}` : ''])
+  }, [tuningKey, capo, onTuning])
   const lastBar = score.masterBars.length - 1
   const loopFrom = (ends: (bar: number) => BarRange) => {
     if (player) changeLoop(ends(player.currentBar))
@@ -418,7 +429,7 @@ function Player({ song, saved, score, running, autoStart, onFinished, onBack, pl
                 <h2>Tuner</h2>
                 <p>{tuningName(strings)}</p>
                 <Suspense>
-                  <Tuner key={strings.join()} strings={strings} capo={strung?.capo ?? 0} />
+                  <Tuner key={strings.join()} strings={strings} capo={capo} />
                 </Suspense>
               </>
             )}

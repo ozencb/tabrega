@@ -1,4 +1,4 @@
-import { AlphaTabApi, PlayerMode, ScrollMode, model, type rendering } from '@coderline/alphatab'
+import { AlphaTabApi, NotationElement, PlayerMode, ScrollMode, model, type rendering } from '@coderline/alphatab'
 import type { PlayerState } from '@tabrega/shared/api'
 import { onThemeChange } from '../theme.ts'
 import { heardNeck, neckStaff, type NeckView } from './neck-notes.ts'
@@ -8,6 +8,10 @@ import type { LoopRange } from './seamless-loop.ts'
 export const HOLD_MS = 350
 export const TAP_SLOP = 8
 const NOTE_BAND_WIDTH = 18
+/** What stands above the first bar. The copyright line stays, as it is part of the attribution. */
+const TITLE_ELEMENTS = (['ScoreTitle', 'ScoreSubTitle', 'ScoreArtist', 'ScoreAlbum', 'ScoreWords', 'ScoreMusic', 'ScoreWordsAndMusic', 'GuitarTuning'] as const).map(
+  name => NotationElement[name],
+)
 /** Ticks in a quarter note. */
 const QUARTER = 960
 
@@ -121,8 +125,11 @@ export class ScorePlayer {
   private shownTracks = [0]
   private staff: PlayerState['staff'] = 'both'
 
-  /** With `ownSounds`, nothing can be played until `loadSounds` is called. */
-  constructor(host: HTMLElement, scroller: HTMLElement, { ownSounds = false }: { ownSounds?: boolean } = {}) {
+  /**
+   * With `ownSounds`, nothing can be played until `loadSounds` is called. Without
+   * `titles`, the score starts with the music, for a page that names the song itself.
+   */
+  constructor(host: HTMLElement, scroller: HTMLElement, { ownSounds = false, titles = true }: { ownSounds?: boolean; titles?: boolean } = {}) {
     this.host = host
     this.loopBands.className = 'loop-bands'
     this.noteBand.className = 'note-band'
@@ -132,6 +139,7 @@ export class ScorePlayer {
     this.api = new AlphaTabApi(host, {
       core: { fontDirectory: '/font/' },
       display: { resources: themeColors(), scale: host.clientWidth < 600 ? 0.9 : 1.1 },
+      ...(titles ? {} : { notation: { elements: new Map(TITLE_ELEMENTS.map(element => [element, false])) } }),
       player: {
         playerMode: PlayerMode.EnabledSynthesizer,
         soundFont: ownSounds ? null : '/soundfont/sonivox.sf2',
