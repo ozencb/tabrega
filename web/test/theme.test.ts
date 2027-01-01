@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { applySettings, parseSettings, savedSettings } from '../src/theme.ts'
 
-const defaults = { theme: 'songbook', mode: 'system', leftHanded: false, wholeBar: false }
+const defaults = { mode: 'system', leftHanded: false, wholeBar: false }
 
 describe('saved settings', () => {
   it('starts with the defaults', () => {
@@ -13,14 +13,17 @@ describe('saved settings', () => {
   })
 
   it('prefers what was saved since', () => {
-    expect(parseSettings('{"theme":"nord","mode":"light"}', 'dark')).toEqual({ ...defaults, theme: 'nord', mode: 'light' })
-    expect(parseSettings('{"theme":"nord"}', null)).toEqual({ ...defaults, theme: 'nord' })
+    expect(parseSettings('{"mode":"light"}', 'dark')).toEqual({ ...defaults, mode: 'light' })
     expect(parseSettings('{"leftHanded":true}', null)).toEqual({ ...defaults, leftHanded: true })
     expect(parseSettings('{"wholeBar":true}', null)).toEqual({ ...defaults, wholeBar: true })
   })
 
+  it('drops the theme an earlier version saved', () => {
+    expect(parseSettings('{"theme":"gruvbox","mode":"dark"}', null)).toEqual({ ...defaults, mode: 'dark' })
+  })
+
   it('ignores anything it does not know', () => {
-    for (const bad of ['{', 'null', '7', '{"theme":"neon","mode":"dim"}']) expect(parseSettings(bad, null)).toEqual(defaults)
+    for (const bad of ['{', 'null', '7', '{"mode":"dim"}']) expect(parseSettings(bad, null)).toEqual(defaults)
   })
 })
 
@@ -35,6 +38,6 @@ describe('storage that fails', () => {
     vi.stubGlobal('document', { documentElement: { dataset: {}, toggleAttribute: () => {} } })
     vi.stubGlobal('window', new EventTarget())
     expect(savedSettings()).toEqual(defaults)
-    expect(() => applySettings({ theme: 'nord', mode: 'dark', leftHanded: true, wholeBar: true })).not.toThrow()
+    expect(() => applySettings({ mode: 'dark', leftHanded: true, wholeBar: true })).not.toThrow()
   })
 })

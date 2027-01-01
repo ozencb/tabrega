@@ -66,7 +66,7 @@ function themeColors() {
 // 190 mm, which fits A4 and US Letter inside 10 mm margins.
 const PAPER_WIDTH = 718
 
-/** Black on white, whatever the theme. */
+/** Black on white, whatever the screen's colours. */
 const PAPER_COLORS = {
   staffLineColor: '#777777',
   barSeparatorColor: '#444444',

@@ -1,50 +1,9 @@
-/* Colours only: type, spacing and layout are the same in every theme.
-   Not tied to :root, so that settings can show a swatch of each. */
+/* Nord. */
 :root { color-scheme: light dark; }
 :root[data-mode='light'] { color-scheme: light; }
 :root[data-mode='dark'] { color-scheme: dark; }
 
-:root,
-[data-theme='songbook'] {
-  --bg: light-dark(#ece4d3, #1b1815);
-  --paper: light-dark(#f8f4ea, #24201c);
-  --ink: light-dark(#211c16, #f2ebdd);
-  --muted: light-dark(#62594b, #b4a995);
-  --line: light-dark(#d5cab5, #453e34);
-  --accent: light-dark(#a8321a, #ff8a6b);
-  --on-accent: light-dark(#ffffff, #2a0d06);
-  --soft: light-dark(#e6dcc6, #342c24);
-  --danger: light-dark(#a11d16, #ffaaa0);
-  --on-danger: light-dark(#ffffff, #2b0c0a);
-}
-
-[data-theme='gruvbox'] {
-  --bg: light-dark(#ebdbb2, #1d2021);
-  --paper: light-dark(#fbf1c7, #282828);
-  --ink: light-dark(#3c3836, #ebdbb2);
-  --muted: light-dark(#5a524c, #bdae93);
-  --line: light-dark(#d5c4a1, #504945);
-  --accent: light-dark(#8f3000, #fe8019);
-  --on-accent: light-dark(#fbf1c7, #1d2021);
-  --soft: light-dark(#ebdbb2, #3c3836);
-  --danger: light-dark(#8a0004, #ff8f80);
-  --on-danger: light-dark(#fbf1c7, #1d2021);
-}
-
-[data-theme='catppuccin'] {
-  --bg: light-dark(#e6e9ef, #181825);
-  --paper: light-dark(#eff1f5, #1e1e2e);
-  --ink: light-dark(#3c3f58, #cdd6f4);
-  --muted: light-dark(#50536a, #a6adc8);
-  --line: light-dark(#ccd0da, #45475a);
-  --accent: light-dark(#7029d6, #cba6f7);
-  --on-accent: light-dark(#ffffff, #1e1e2e);
-  --soft: light-dark(#dce0e8, #313244);
-  --danger: light-dark(#a80c2c, #f38ba8);
-  --on-danger: light-dark(#ffffff, #1e1e2e);
-}
-
-[data-theme='nord'] {
+:root {
   --bg: light-dark(#e5e9f0, #242933);
   --paper: light-dark(#eceff4, #2e3440);
   --ink: light-dark(#2e3440, #eceff4);
@@ -55,17 +14,4 @@
   --soft: light-dark(#dfe4ec, #3b4252);
   --danger: light-dark(#8f2f38, #f0a4aa);
   --on-danger: light-dark(#ffffff, #2e3440);
-}
-
-[data-theme='solarized'] {
-  --bg: light-dark(#eee8d5, #00212b);
-  --paper: light-dark(#fdf6e3, #002b36);
-  --ink: light-dark(#073642, #eee8d5);
-  --muted: light-dark(#4a616a, #a3b1b1);
-  --line: light-dark(#d9d2bd, #1f4b56);
-  --accent: light-dark(#1a6091, #5fb0e8);
-  --on-accent: light-dark(#ffffff, #00212b);
-  --soft: light-dark(#eee8d5, #073642);
-  --danger: light-dark(#a81f1c, #ff9a94);
-  --on-danger: light-dark(#ffffff, #00212b);
 }

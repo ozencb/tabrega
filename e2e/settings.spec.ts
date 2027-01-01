@@ -6,14 +6,14 @@ const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings' })
 
 test.beforeEach(({ page }) => page.emulateMedia({ colorScheme: 'light' }))
 
-test('a theme and mode apply at once and are remembered', async ({ page, app }) => {
+test('the mode applies at once and is remembered', async ({ page, app }) => {
   await page.goto(app.url)
   await page.getByRole('button', { name: 'Settings' }).click()
-  await settings(page).getByRole('radio', { name: 'Gruvbox' }).check()
+  await expect(settings(page).getByRole('group', { name: 'Theme' })).toHaveCount(0)
   await settings(page).getByRole('radio', { name: 'Dark' }).check()
-  expect(await background(page)).toBe('rgb(29, 32, 33)')
+  expect(await background(page)).toBe('rgb(36, 41, 51)')
   await page.reload()
-  expect(await background(page)).toBe('rgb(29, 32, 33)')
+  expect(await background(page)).toBe('rgb(36, 41, 51)')
 })
 
 test('keys open settings and the list of shortcuts, but not while typing', async ({ page, app }) => {
@@ -35,7 +35,7 @@ test('an earlier dark choice carries over', async ({ page, app }) => {
   await page.addInitScript(() => localStorage.getItem('settings') ?? localStorage.setItem('theme', 'dark'))
   await page.goto(app.url)
   await page.getByRole('button', { name: 'Settings' }).waitFor()
-  expect(await background(page)).toBe('rgb(27, 24, 21)')
+  expect(await background(page)).toBe('rgb(36, 41, 51)')
 })
 
 test('settings open over a song without leaving it', async ({ page, app }) => {
@@ -44,7 +44,7 @@ test('settings open over a song without leaving it', async ({ page, app }) => {
   await page.goto(`${app.url}/songs/${song.id}`)
   await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
   await page.getByRole('button', { name: 'Settings' }).click()
-  await settings(page).getByRole('radio', { name: 'Nord' }).check()
+  await settings(page).getByRole('radio', { name: 'Dark' }).check()
   await settings(page).getByRole('button', { name: 'Done' }).click()
   await expect(page).toHaveURL(`${app.url}/songs/${song.id}`)
   await expect(page.locator('.score svg').first()).toBeVisible()

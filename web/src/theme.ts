@@ -1,16 +1,6 @@
-export const THEMES = [
-  ['songbook', 'Songbook'],
-  ['gruvbox', 'Gruvbox'],
-  ['catppuccin', 'Catppuccin'],
-  ['nord', 'Nord'],
-  ['solarized', 'Solarized'],
-] as const
-
-export type ThemeName = (typeof THEMES)[number][0]
 export type Mode = 'system' | 'light' | 'dark'
 
 export interface Settings {
-  theme: ThemeName
   mode: Mode
   leftHanded: boolean
   /** Whether the player's neck also shows the rest of the bar. */
@@ -31,7 +21,6 @@ export function parseSettings(stored: string | null, legacyTheme: string | null)
     // Unreadable settings are the same as none.
   }
   return {
-    theme: THEMES.find(([name]) => name === saved.theme)?.[0] ?? 'songbook',
     mode: MODES.find(mode => mode === saved.mode) ?? 'system',
     leftHanded: saved.leftHanded === true,
     wholeBar: saved.wholeBar === true,
@@ -55,7 +44,6 @@ export function applySettings(settings: Settings): void {
     // They still apply until the page is closed.
   }
   const root = document.documentElement
-  root.dataset.theme = settings.theme
   if (settings.mode === 'system') delete root.dataset.mode
   else root.dataset.mode = settings.mode
   root.toggleAttribute('data-left-handed', settings.leftHanded)
@@ -68,7 +56,7 @@ export const isLeftHanded = (): boolean => document.documentElement.hasAttribute
 
 export const isWholeBarShown = (): boolean => document.documentElement.hasAttribute('data-whole-bar')
 
-/** Calls back when the visible theme changes, by choice or by the system. */
+/** Calls back when the colours on screen change, by choice or by the system. */
 export function onThemeChange(callback: () => void): () => void {
   const system = matchMedia('(prefers-color-scheme: dark)')
   system.addEventListener('change', callback)

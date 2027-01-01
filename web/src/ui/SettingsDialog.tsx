@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { applySettings, savedSettings, THEMES, type Mode, type Settings } from '../theme.ts'
+import { applySettings, savedSettings, type Mode, type Settings } from '../theme.ts'
 import { Dialog } from './Dialog.tsx'
 
 const MODES: [Mode, string][] = [
@@ -18,19 +18,6 @@ export function SettingsDialog({ onClose, onShortcuts }: { onClose(): void; onSh
 
   return (
     <Dialog title="Settings" onClose={onClose}>
-      <fieldset className="options">
-        <legend>Theme</legend>
-        {THEMES.map(([value, label]) => (
-          <label key={value}>
-            <input type="radio" name="theme" checked={settings.theme === value} onChange={() => change({ theme: value })} />
-            <span className="grow">{label}</span>
-            <span className="swatch" data-theme={value} aria-hidden="true">
-              <i />
-              <i />
-            </span>
-          </label>
-        ))}
-      </fieldset>
       <fieldset className="options">
         <legend>Mode</legend>
         {MODES.map(([value, label]) => (
