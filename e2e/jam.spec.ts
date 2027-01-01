@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { findClicks, intervalsMs } from '../web/test/clicks.ts'
-import { expect, odeToJoy, openSidebar, test, type TestApp } from './helpers.ts'
+import { expect, odeToJoy, test, type TestApp } from './helpers.ts'
 import { keepBusy, recordAudio } from './recorder.ts'
 
 const BLUES = '/jam/tracks/slow-blues-in-a'
@@ -242,15 +242,15 @@ test('one position fits a phone', async ({ page, app, isPhone }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
-test('opens a built-in track from the library', async ({ page, app, isPhone }) => {
+test('opens a built-in track from the library', async ({ page, app }) => {
   await page.goto(app.url)
-  await openSidebar(page, isPhone)
-  await page.getByRole('navigation', { name: 'Library' }).getByRole('link', { name: 'Jam' }).click()
-  await expect(page.getByRole('heading', { name: 'Jam', level: 1 })).toBeVisible()
+  const jams = page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Jam' })
+  await jams.click()
+  await expect(jams).toHaveAttribute('aria-current', 'page')
   await page.getByRole('link', { name: /Minor blues in A/ }).click()
   await expect(page.getByRole('heading', { name: 'Minor blues in A' })).toBeVisible()
   await page.locator('body').press('Escape')
-  await expect(page.getByRole('heading', { name: 'Jam', level: 1, exact: true })).toBeVisible()
+  await expect(jams).toHaveAttribute('aria-current', 'page')
   await page.locator('body').press('Escape')
   await expect(page).toHaveURL(`${app.url}/`)
 })

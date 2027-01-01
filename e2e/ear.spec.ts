@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { chordNotes, INTERVALS } from '../web/src/tools/ear.ts'
 import { NewNote } from '../web/src/tools/new-note.ts'
 import { hearNote, WINDOW } from '../web/src/tools/pitch.ts'
-import { expect, openSidebar, test, type TestApp } from './helpers.ts'
+import { expect, test, type TestApp } from './helpers.ts'
 import { recordAudio } from './recorder.ts'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
@@ -85,7 +85,6 @@ test.describe('sound', () => {
     page.on('request', request => requests.push(new URL(request.url()).pathname))
     const listen = await speakers(page)
     await page.goto(app.url)
-    await openSidebar(page, isPhone)
     await page.getByRole('link', { name: 'Tools' }).click()
     await page.getByRole('link', { name: 'Ear training' }).click()
     await expect(button(page, 'Start')).toBeVisible()

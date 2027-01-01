@@ -54,6 +54,7 @@ export const SHORTCUTS: { where: 'Anywhere' | 'Library' | 'Player' | 'Jam' | 'Me
   { where: 'Anywhere', keys: '?', does: 'List keys' },
   { where: 'Anywhere', keys: ',', does: 'Settings' },
   { where: 'Anywhere', keys: 'Esc', does: 'Close a popup or panel' },
+  { where: 'Library', keys: '1 2 3', does: 'Songs, Jam or Tools' },
   { where: 'Library', keys: '/', does: 'Search' },
   { where: 'Library', keys: '↑ ↓', does: 'Choose a song' },
   { where: 'Library', keys: 'Enter', does: 'Open the song' },

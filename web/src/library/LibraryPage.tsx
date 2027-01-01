@@ -9,7 +9,7 @@ import { refreshLibrary, useSetlists, useSongs } from '../queries.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
 import { Key } from '../ui/Key.tsx'
-import { usePopups } from '../ui/popups.tsx'
+import { SectionPage } from '../ui/SectionPage.tsx'
 import { AddMenu } from './AddMenu.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { SongList } from './SongList.tsx'
@@ -49,7 +49,6 @@ export function LibraryPage() {
   const [query, setQuery] = useState('')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const scanning = useBackgroundRefresh()
-  const { openSettings } = usePopups()
   const view = viewFrom(params)
   const songs = useSongs(view.kind === 'source' ? view.id : undefined)
   const setlists = useSetlists()
@@ -93,18 +92,17 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="page">
-      <header className="topbar">
-        <IconButton className="menu-button" icon="menu" label="Open menu" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} />
-        <h1 className="grow wide-only">Tabrega</h1>
+    <SectionPage
+      menu={<IconButton className="menu-button" icon="menu" label="Open menu" aria-expanded={drawerOpen} onClick={() => setDrawerOpen(true)} />}
+      search={
         <label className="search">
           <Icon name="search" />
           <input ref={searchBox} type="search" aria-label="Search songs" placeholder="Search songs" value={query} onChange={event => setQuery(event.target.value)} />
           <Key k="/" />
         </label>
-        <IconButton icon="settings" label="Settings" onClick={openSettings} />
-        {!isDemo && <AddMenu />}
-      </header>
+      }
+      add={!isDemo && <AddMenu />}
+    >
       <div className="library">
         <Sidebar view={view} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
         <button type="button" className="backdrop" aria-label="Close menu" onClick={() => setDrawerOpen(false)} />
@@ -119,7 +117,7 @@ export function LibraryPage() {
           {content()}
         </main>
       </div>
-    </div>
+    </SectionPage>
   )
 }
 

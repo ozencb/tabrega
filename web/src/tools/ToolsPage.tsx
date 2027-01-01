@@ -1,24 +1,14 @@
 import './tools.css'
 import { Link, useNavigate } from 'react-router'
 import { useKeys } from '../keys.ts'
-import { Icon } from '../ui/Icon.tsx'
-import { IconButton } from '../ui/IconButton.tsx'
-import { usePopups } from '../ui/popups.tsx'
+import { SectionPage } from '../ui/SectionPage.tsx'
 
 export function ToolsPage() {
   const navigate = useNavigate()
-  const { openSettings } = usePopups()
   useKeys({ Escape: () => void navigate('/') })
 
   return (
-    <div className="page">
-      <header className="topbar">
-        <Link className="button" to="/" aria-label="Back to library" title="Back to library">
-          <Icon name="back" />
-        </Link>
-        <h1 className="grow">Tools</h1>
-        <IconButton icon="settings" label="Settings" onClick={openSettings} />
-      </header>
+    <SectionPage>
       <main className="tools">
         <ul>
           <li>
@@ -53,6 +43,6 @@ export function ToolsPage() {
           </li>
         </ul>
       </main>
-    </div>
+    </SectionPage>
   )
 }

@@ -1,0 +1,72 @@
+import { expect, openSidebar, songs, test, tex } from './helpers.ts'
+import type { Page } from '@playwright/test'
+
+const tabs = (page: Page) => page.getByRole('navigation', { name: 'Sections' })
+const tab = (page: Page, name: string) => tabs(page).getByRole('link', { name, exact: true })
+
+test('tabs swap the content under one header', async ({ page, app, isPhone }) => {
+  await page.goto(app.url)
+  await openSidebar(page, isPhone)
+  const library = page.getByRole('navigation', { name: 'Library' })
+  const all = await library.getByRole('link', { name: /^All songs/ }).boundingBox()
+  const favorites = await library.getByRole('link', { name: /^Favorites/ }).boundingBox()
+  expect(favorites!.y).toBeGreaterThanOrEqual(all!.y + all!.height)
+  if (isPhone) await page.keyboard.press('Escape')
+  await expect(tab(page, 'Songs')).toHaveAttribute('aria-current', 'page')
+  await tab(page, 'Tools').click()
+  await expect(tab(page, 'Tools')).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('link', { name: /^Tuner/ })).toBeVisible()
+  await expect(page.getByRole('searchbox', { name: 'Search songs' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Back to library' })).toHaveCount(0)
+  await tab(page, 'Jam').click()
+  await expect(page.getByRole('link', { name: 'Blank jam' })).toBeVisible()
+  await tab(page, 'Songs').click()
+  await expect(page).toHaveURL(`${app.url}/`)
+})
+
+test('number keys pick a section, but not while typing', async ({ page, app, isPhone }) => {
+  test.skip(isPhone, 'keyboard')
+  await page.goto(app.url)
+  await page.keyboard.press('3')
+  await expect(page).toHaveURL(`${app.url}/tools`)
+  await page.keyboard.press('2')
+  await expect(page).toHaveURL(`${app.url}/jam`)
+  await page.keyboard.press('1')
+  await expect(page).toHaveURL(`${app.url}/`)
+  await page.getByRole('searchbox', { name: 'Search songs' }).press('2')
+  await expect(page.getByRole('searchbox', { name: 'Search songs' })).toHaveValue('2')
+  await expect(page).toHaveURL(`${app.url}/`)
+})
+
+test('the bottom bar hides nothing and sits under the drawer', async ({ page, app, isPhone }) => {
+  test.skip(!isPhone, 'phone')
+  for (let i = 10; i < 30; i++) await app.add(`${i}.atex`, tex(`Song ${i}`))
+  await page.goto(app.url)
+  const bar = await tabs(page).boundingBox()
+  expect(bar!.y + bar!.height).toBeCloseTo(760, 0)
+  await expect(songs(page).first()).toBeVisible()
+  await page.locator('.song-scroll').evaluate(list => (list.scrollTop = list.scrollHeight))
+  const last = songs(page).filter({ hasText: 'Song 29' })
+  await expect(last).toBeVisible()
+  const row = await last.boundingBox()
+  expect(row!.y + row!.height).toBeLessThanOrEqual(bar!.y + 1)
+  await openSidebar(page, isPhone)
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('.sidebar, .backdrop'), [20, bar!.y + 20])).toBe(true)
+  await page.keyboard.press('Escape')
+  await tab(page, 'Tools').click()
+  const tool = page.getByRole('link', { name: /^Ear training/ })
+  await tool.scrollIntoViewIfNeeded()
+  const box = await tool.boundingBox()
+  expect(box!.y + box!.height).toBeLessThanOrEqual(bar!.y + 1)
+})
+
+test.describe('in a demo', () => {
+  test.use({ demo: { 'a.atex': tex('A one') } })
+
+  test('header and tabs fit the screen', async ({ page, app }) => {
+    await page.goto(app.url)
+    await expect(tabs(page)).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('button', { name: 'Settings' })).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  })
+})

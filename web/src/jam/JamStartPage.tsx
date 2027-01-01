@@ -3,27 +3,18 @@ import { Link, useNavigate } from 'react-router'
 import { useKeys } from '../keys.ts'
 import { useSongs } from '../queries.ts'
 import { Icon } from '../ui/Icon.tsx'
-import { IconButton } from '../ui/IconButton.tsx'
-import { usePopups } from '../ui/popups.tsx'
+import { SectionPage } from '../ui/SectionPage.tsx'
 import { JAM_ARTIST, STYLES } from './backing.ts'
 import { keyName, SCALES } from './theory.ts'
 import { BUILT_IN } from './tracks.ts'
 
 export function JamStartPage() {
   const navigate = useNavigate()
-  const { openSettings } = usePopups()
   const saved = (useSongs().data ?? []).filter(song => !song.linked && !song.unavailable && song.path.startsWith(`${JAM_ARTIST}/`))
   useKeys({ Escape: () => void navigate('/') })
 
   return (
-    <div className="page">
-      <header className="topbar">
-        <Link className="button" to="/" aria-label="Back to library" title="Back to library">
-          <Icon name="back" />
-        </Link>
-        <h1 className="grow">Jam</h1>
-        <IconButton icon="settings" label="Settings" onClick={openSettings} />
-      </header>
+    <SectionPage>
       <main className="jam-start">
         <p className="muted">Play over a backing track, and see on the neck which notes fit.</p>
         <p>
@@ -62,6 +53,6 @@ export function JamStartPage() {
           </section>
         ))}
       </main>
-    </div>
+    </SectionPage>
   )
 }

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, openSidebar, test, type TestApp } from './helpers.ts'
+import { expect, test, type TestApp } from './helpers.ts'
 
 const RATE = 48000
 
@@ -65,7 +65,6 @@ const tracks = (page: Page) =>
 
 test('tunes a string, and lets go of the microphone on leaving', async ({ page, app, isPhone }) => {
   await page.goto(app.url)
-  await openSidebar(page, isPhone)
   await page.getByRole('link', { name: 'Tools' }).click()
   await page.getByRole('link', { name: 'Tuner' }).click()
   await button(page, 'Use microphone').click()
@@ -145,7 +144,7 @@ test('a microphone allowed after leaving is let go at once', async ({ page, app 
   await page.goto(`${app.url}/tools/tuner`)
   await button(page, 'Use microphone').click()
   await page.getByRole('link', { name: 'Back to tools' }).click()
-  await expect(page.getByRole('heading', { name: 'Tools' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Tools' })).toHaveAttribute('aria-current', 'page')
   await page.evaluate(() => (window as unknown as { allow(): void }).allow())
   await expect.poll(() => tracks(page)).toEqual(['ended'])
 })

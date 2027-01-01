@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, openSidebar, test, type TestApp } from './helpers.ts'
+import { expect, test, type TestApp } from './helpers.ts'
 import { recordAudio } from './recorder.ts'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
@@ -27,7 +27,6 @@ const fits = (page: Page) => page.evaluate(() => [...document.querySelectorAll('
 test.describe('chord to shapes', () => {
   test('shows how to play a chord', async ({ page, app, isPhone }) => {
     await page.goto(app.url)
-    await openSidebar(page, isPhone)
     await page.getByRole('link', { name: 'Tools' }).click()
     await page.getByRole('link', { name: 'Chord finder' }).click()
     await expect(heading(page)).toHaveText('C')
@@ -352,7 +351,7 @@ test.describe('midi', () => {
     await open(page, app, 'name')
     await button(page, 'Use MIDI keyboard').click()
     await page.getByRole('link', { name: 'Back to tools' }).click()
-    await expect(page.getByRole('heading', { name: 'Tools' })).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Tools' })).toHaveAttribute('aria-current', 'page')
     await midi(page, midi => midi.allow())
     await page.waitForTimeout(100)
     expect(await midi(page, midi => midi.listening())).toBe(0)

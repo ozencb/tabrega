@@ -24,9 +24,6 @@ export function Sidebar({ view, open, onNavigate }: Props) {
     <nav className={`sidebar ${open ? 'open' : ''}`} aria-label="Library">
       {link('/', 'All songs', songs.length, view.kind === 'all')}
       {link('/?view=favorites', 'Favorites', songs.filter(song => song.favorite).length, view.kind === 'favorites')}
-      <hr />
-      <Link to="/jam">Jam</Link>
-      <Link to="/tools">Tools</Link>
 
       <div className="sidebar-row">
         <h2 className="grow">Setlists</h2>

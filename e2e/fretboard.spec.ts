@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, openSidebar, test, type TestApp } from './helpers.ts'
+import { expect, test, type TestApp } from './helpers.ts'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const status = (page: Page) => page.locator('.quiz').getByRole('status')
@@ -62,7 +62,6 @@ const show = (page: Page, state: 'hidden' | 'visible') =>
 test.describe('find the note', () => {
   test('asks for a note, and moves on when it is tapped', async ({ page, app, isPhone }) => {
     await page.goto(app.url)
-    await openSidebar(page, isPhone)
     await page.getByRole('link', { name: 'Tools' }).click()
     await page.getByRole('link', { name: 'Fretboard quiz' }).click()
     await expect(button(page, 'Start')).toBeVisible()

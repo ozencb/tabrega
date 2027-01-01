@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { findClicks, intervalsMs } from '../web/test/clicks.ts'
-import { expect, openSidebar, test, type TestApp } from './helpers.ts'
+import { expect, test, type TestApp } from './helpers.ts'
 import { keepBusy, recordAudio } from './recorder.ts'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
@@ -15,7 +15,6 @@ async function open(page: Page, app: TestApp) {
 
 test('opens from the tools, and shows the beat while it plays', async ({ page, app, isPhone }) => {
   await page.goto(app.url)
-  await openSidebar(page, isPhone)
   await page.getByRole('link', { name: 'Tools' }).click()
   await page.getByRole('link', { name: 'Metronome' }).click()
   await expect(button(page, 'Start')).toBeEnabled({ timeout: 10_000 })
