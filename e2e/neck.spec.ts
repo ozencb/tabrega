@@ -42,6 +42,7 @@ test('shows the notes at the cursor on the neck of the track', async ({ page, ap
 
   await page.reload()
   await expect.poll(() => marked(page)).not.toEqual([])
+  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
   await page.keyboard.press('n')
   await expect(neck(page)).toHaveCount(0)
 })
