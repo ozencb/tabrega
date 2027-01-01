@@ -50,7 +50,8 @@ test('practice carries on where the visitor left it', async ({ page, app }) => {
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 10_000 })
   await page.getByRole('button', { name: 'Slower' }).click()
   await page.getByRole('link', { name: 'Back to library' }).click()
-  await expect(page.getByRole('region', { name: 'Continue practicing' })).toContainText('Continue at 95%')
+  await page.goto(`${app.url}/songs/1`)
+  await expect(page.getByRole('button', { name: 'Speed 95%' })).toBeVisible({ timeout: 10_000 })
 })
 
 test('nothing offers to add, delete or rescan', async ({ page, app, isPhone }) => {
@@ -61,7 +62,8 @@ test('nothing offers to add, delete or rescan', async ({ page, app, isPhone }) =
   await expect(page.getByRole('menuitem')).toHaveText(['Add to setlist', 'Download', 'Download as Guitar Pro'])
   await page.keyboard.press('Escape')
   await page.keyboard.press('?')
-  await expect(page.getByRole('dialog')).toContainText('Resume practicing')
+  await expect(page.getByRole('dialog')).toContainText('Choose a song')
+  await expect(page.getByRole('dialog')).not.toContainText('Resume practicing')
   await expect(page.getByRole('dialog')).not.toContainText('Add songs')
   await page.keyboard.press('Escape')
   await openSidebar(page, isPhone)

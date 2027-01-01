@@ -48,10 +48,3 @@ export function whyUnavailable(song: Song): string {
       return `${song.sourceName} could not be reached. Its songs return when the site is back.`
   }
 }
-
-export function describeProgress(state: { speed: number; loop: { startBar: number; endBar: number } | null }): string {
-  const { speed, loop } = state
-  if (!loop) return `Continue at ${speed}%`
-  const bars = loop.startBar === loop.endBar ? `bar ${loop.startBar + 1}` : `bars ${loop.startBar + 1} to ${loop.endBar + 1}`
-  return `Continue from ${bars} at ${speed}%`
-}

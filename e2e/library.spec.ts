@@ -7,7 +7,6 @@ test('a fresh install invites you to add songs', async ({ page, app }) => {
   await page.goto(app.url)
   await expect(page.getByText('No songs yet')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Resume' })).toHaveCount(0)
 })
 
 test('lists songs and filters them while typing', async ({ page, app }) => {
@@ -163,23 +162,6 @@ test('a row is still chosen when the chosen song leaves the list', async ({ page
   await page.keyboard.press('f')
   await expect(songs(page)).toHaveCount(2)
   await expect(current(page)).toContainText('Bravo')
-})
-
-test('the last song is offered in every view and resumes with a key', async ({ page, app, isPhone }) => {
-  await three(app)
-  const all: { id: number; title: string }[] = await app.call('GET', '/api/songs')
-  const bravo = all.find(song => song.title === 'Bravo')!.id
-  await page.goto(`${app.url}/songs/${bravo}`)
-  await expect(page.getByRole('button', { name: 'Play' })).toBeEnabled({ timeout: 10_000 })
-  await page.getByRole('link', { name: 'Back to library' }).click()
-  const strip = page.getByRole('region', { name: 'Continue practicing' })
-  await expect(strip).toContainText('Bravo')
-  await openSidebar(page, isPhone)
-  await page.getByRole('link', { name: /^Favorites/ }).click()
-  await expect(strip).toContainText('Bravo')
-  if (isPhone) return
-  await page.keyboard.press('r')
-  await expect(page).toHaveURL(`${app.url}/songs/${bravo}`)
 })
 
 test('only songs from elsewhere name their source', async ({ page, app, site }) => {

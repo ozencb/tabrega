@@ -11,13 +11,12 @@ const KEY = 'demo'
 interface Visit {
   favorites: Record<number, boolean>
   states: Record<number, PlayerState>
-  lastSong: number | null
   /** Null until the visitor changes one, as the prepared ones are shown until then. */
   setlists: Setlist[] | null
 }
 
 function load(storage: () => Storage): Visit {
-  const empty: Visit = { favorites: {}, states: {}, lastSong: null, setlists: null }
+  const empty: Visit = { favorites: {}, states: {}, setlists: null }
   try {
     return { ...empty, ...JSON.parse(storage().getItem(KEY) ?? '{}') }
   } catch {
@@ -64,13 +63,7 @@ export function forVisitor(server: Api, storage: () => Storage): Api {
     },
     setPlayerState: async (id, state) => {
       visit.states[id] = state
-      visit.lastSong = id
       save()
-    },
-    lastPlayed: async () => {
-      if (visit.lastSong === null) return null
-      const last = await song(visit.lastSong).catch(() => null)
-      return last?.state ? { song: last.song, state: last.state } : null
     },
     refreshStale: async () => ({ refreshed: 0 }),
     setlists: async () => structuredClone(visit.setlists ?? (await server.setlists())),

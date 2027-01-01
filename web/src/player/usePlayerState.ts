@@ -32,13 +32,11 @@ export function usePlayerState(songId: number, initial: PlayerState) {
     api.setPlayerState(songId, next).then(
       () => {
         client.setQueryData<{ state: PlayerState | null }>(['song', songId], data => data && { ...data, state: next })
-        return client.invalidateQueries({ queryKey: ['last-played'] })
       },
       () => {}, // Practice settings are not worth interrupting practice for.
     )
   }, [client, songId])
 
-  // Opening a song counts as playing it, so it is saved right away for the continue strip.
   useEffect(() => {
     save()
     addEventListener('pagehide', save)

@@ -6,11 +6,10 @@ import { useToast } from './ui/Toast.tsx'
 export const useSongs = (source?: number) => useQuery({ queryKey: ['songs', source ?? 'all'], queryFn: () => api.songs(source) })
 export const useSources = () => useQuery({ queryKey: ['sources'], queryFn: api.sources })
 export const useSetlists = () => useQuery({ queryKey: ['setlists'], queryFn: api.setlists })
-export const useLastPlayed = () => useQuery({ queryKey: ['last-played'], queryFn: api.lastPlayed, staleTime: 0 })
 
-/** Anything that changes songs can also change counts, setlists and the continue strip. */
+/** Anything that changes songs can also change counts and setlists. */
 export const refreshLibrary = (client: QueryClient) =>
-  Promise.all(['songs', 'song', 'sources', 'setlists', 'last-played'].map(key => client.invalidateQueries({ queryKey: [key] })))
+  Promise.all(['songs', 'song', 'sources', 'setlists'].map(key => client.invalidateQueries({ queryKey: [key] })))
 
 /** Runs a change, refreshes the library, and shows any failure as a message. */
 export function useChange<Input = void, Output = unknown>(change: (input: Input) => Promise<Output>, done?: (output: Output, input: Input) => void) {

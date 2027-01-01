@@ -38,20 +38,12 @@ test('favorites belong to the visitor and survive a reload', async () => {
   expect((await visit().api.songs()).map(song => song.favorite)).toEqual([true, false])
 })
 
-test('practice settings are kept, and the last song can be resumed', async () => {
+test('practice settings are kept', async () => {
   const { api, storage } = visit()
-  expect(await api.lastPlayed()).toBeNull()
   await api.setPlayerState(1, DEFAULT_PLAYER_STATE)
   await api.setPlayerState(2, { ...DEFAULT_PLAYER_STATE, speed: 60 })
   const again = visit(storage).api
   expect((await again.song(2)).state?.speed).toBe(60)
-  expect(await again.lastPlayed()).toMatchObject({ song: { id: 2 }, state: { speed: 60 } })
-})
-
-test('a last song that is gone is not offered', async () => {
-  const { api } = visit()
-  await api.setPlayerState(9, DEFAULT_PLAYER_STATE)
-  expect(await api.lastPlayed()).toBeNull()
 })
 
 test('setlists start from the prepared ones and can all be changed', async () => {

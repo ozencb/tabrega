@@ -1,5 +1,4 @@
 import { DEFAULT_PLAYER_STATE, type Song } from '@tabrega/shared/api'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { expect, test } from 'vitest'
 import { addFile } from '../src/library.ts'
 import { setup, text } from './helpers.ts'
@@ -34,17 +33,6 @@ test('player state round-trips and rejects nonsense', async () => {
   expect((await env.call('PUT', url, { ...state, speed: 500 })).status).toBe(400)
   expect((await env.call('PUT', '/api/songs/999/player-state', state)).status).toBe(404)
   expect((await env.app.request(url, { method: 'PUT', body: '{', headers: { host: 'a', origin: 'http://a' } })).status).toBe(400)
-})
-
-test('last played is the most recently opened song', async () => {
-  const env = setup()
-  expect(await (await env.call('GET', '/api/last-played')).json()).toBeNull()
-  const [a, b] = [await add(env, 'A', 'Me'), await add(env, 'B', 'Me')]
-  for (const song of [a, b, a]) {
-    await env.call('PUT', `/api/songs/${song.id}/player-state`, DEFAULT_PLAYER_STATE)
-    await sleep(3)
-  }
-  expect(await (await env.call('GET', '/api/last-played')).json()).toEqual({ song: a, state: DEFAULT_PLAYER_STATE })
 })
 
 test('favorites can be set and cleared', async () => {

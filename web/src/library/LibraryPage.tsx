@@ -1,17 +1,16 @@
 import './library.css'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
 import { isDemo } from '../demo.ts'
 import { useKeys } from '../keys.ts'
-import { refreshLibrary, useLastPlayed, useSetlists, useSongs } from '../queries.ts'
+import { refreshLibrary, useSetlists, useSongs } from '../queries.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { IconButton } from '../ui/IconButton.tsx'
 import { Key } from '../ui/Key.tsx'
 import { usePopups } from '../ui/popups.tsx'
 import { AddMenu } from './AddMenu.tsx'
-import { ContinueStrip } from './ContinueStrip.tsx'
 import { Sidebar } from './Sidebar.tsx'
 import { SongList } from './SongList.tsx'
 import { search, songsInView, viewFrom } from './view.ts'
@@ -64,13 +63,10 @@ export function LibraryPage() {
   const deferredQuery = useDeferredValue(query)
   const found = useMemo(() => search(inView, deferredQuery), [inView, deferredQuery])
 
-  const navigate = useNavigate()
   const searchBox = useRef<HTMLInputElement>(null)
-  const last = useLastPlayed().data
   useKeys(
     {
       '/': () => searchBox.current?.focus(),
-      r: () => (last ? void navigate(`/songs/${last.song.id}`) : false),
       n: () => document.querySelector<HTMLElement>('[data-hotkey="n"]')?.click(),
       Escape: () => {
         if (drawerOpen) setDrawerOpen(false)
@@ -109,7 +105,6 @@ export function LibraryPage() {
         <IconButton icon="settings" label="Settings" onClick={openSettings} />
         {!isDemo && <AddMenu />}
       </header>
-      {!query && <ContinueStrip />}
       <div className="library">
         <Sidebar view={view} open={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
         <button type="button" className="backdrop" aria-label="Close menu" onClick={() => setDrawerOpen(false)} />

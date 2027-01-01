@@ -7,7 +7,7 @@ import { LIBRARY_ID } from './db.ts'
 import { addFile, deleteSong, hashBytes, importFile, isScanning, saveText, scanLibrary } from './library.ts'
 import { blankSong } from './new-song.ts'
 import { createSetlist, deleteSetlist, listSetlists, updateSetlist } from './setlists.ts'
-import { getPlayerState, getSong, getSongRow, lastPlayed, listSongs, setFavorite, setPlayerState } from './songs.ts'
+import { getPlayerState, getSong, getSongRow, listSongs, setFavorite, setPlayerState } from './songs.ts'
 import { addSource, listSources, readSong, refreshSource, refreshStale, removeSource, saveCopy, unlinkSong } from './sources.ts'
 
 const MAX_REQUEST_BYTES = 110 * 1024 * 1024
@@ -108,7 +108,6 @@ export function apiRoutes(ctx: Context): Hono {
     return c.json({ ok: true })
   })
 
-  api.get('/last-played', c => c.json(ctx.config.demo ? null : lastPlayed(ctx)))
   api.get('/status', c => c.json({ scanning: isScanning(ctx) }))
   api.post('/library/rescan', async c => c.json(await scanLibrary(ctx)))
 

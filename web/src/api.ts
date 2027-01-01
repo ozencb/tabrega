@@ -31,11 +31,6 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
 
 const json = async <T>(method: string, path: string, body?: unknown): Promise<T> => (await send(method, path, body)).json()
 
-export interface LastPlayed {
-  song: Song
-  state: PlayerState
-}
-
 export type UploadResult = ({ name: string; error?: undefined } & Added) | { name: string; error: ApiError['error'] }
 
 const server = {
@@ -56,7 +51,6 @@ const server = {
   saveText: (id: number, text: string, baseHash: string) => json<{ song: Song; hash: string }>('PUT', `/songs/${id}/source`, { text, baseHash }),
   setFavorite: (id: number, favorite: boolean) => json<Song>('PUT', `/songs/${id}/favorite`, { favorite }),
   setPlayerState: (id: number, state: PlayerState) => json('PUT', `/songs/${id}/player-state`, state),
-  lastPlayed: () => json<LastPlayed | null>('GET', '/last-played'),
   status: () => json<{ scanning: boolean }>('GET', '/status'),
   rescan: () => json<{ added: number; moved: number; missing: number; unreadable: string[] }>('POST', '/library/rescan'),
   sources: () => json<Source[]>('GET', '/sources'),

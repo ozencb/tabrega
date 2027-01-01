@@ -91,7 +91,7 @@ test('touch: hold and drag loops, a plain swipe does not', async ({ page, app, i
   await expect(loop).toBeVisible()
 })
 
-test('practice settings are remembered and offered in the library', async ({ page, app }) => {
+test('practice settings are remembered', async ({ page, app }) => {
   await app.add('a.atex', tex('Ode to Joy'))
   const id = await only(app)
   await app.call('PUT', `/api/songs/${id}/player-state`, { ...defaults, loop: { startBar: 1, endBar: 2 } })
@@ -105,11 +105,10 @@ test('practice settings are remembered and offered in the library', async ({ pag
   await tracks.getByRole('button', { name: 'Notes' }).click()
   await page.getByRole('link', { name: 'Back to library' }).click()
 
-  const strip = page.getByRole('region', { name: 'Continue practicing' })
-  await expect(strip).toContainText('Continue from bars 2 to 3 at 75%')
-  await strip.getByRole('link', { name: 'Resume' }).click()
+  await page.goto(`${app.url}/songs/${id}`)
   await playable(page)
   await expect(bar(page).getByRole('button', { name: 'Speed 75%' })).toBeVisible()
+  await expect(bar(page).getByRole('button', { name: 'Stop looping 2 to 3' })).toBeVisible()
   await bar(page).getByRole('button', { name: 'Tracks' }).click()
   await expect(tracks.getByRole('button', { name: 'Mute Bass' })).toHaveAttribute('aria-pressed', 'true')
   await expect(tracks.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-pressed', 'true')

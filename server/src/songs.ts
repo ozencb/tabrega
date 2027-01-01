@@ -104,16 +104,6 @@ export function setPlayerState(ctx: Context, id: number, state: PlayerState): vo
     .run(id, JSON.stringify(state), new Date().toISOString())
 }
 
-export function lastPlayed(ctx: Context): { song: Song; state: PlayerState } | null {
-  const row = ctx.db
-    .prepare<[], { song_id: number; state: string }>(
-      `SELECT song_id, state FROM player_state JOIN songs ON songs.id = song_id
-       WHERE songs.missing = 0 ORDER BY opened_at DESC LIMIT 1`,
-    )
-    .get()
-  return row ? { song: getSong(ctx, row.song_id), state: JSON.parse(row.state) } : null
-}
-
 /**
  * Songs that left their source stay listed only while something would be lost with them:
  * a favorite, a setlist place, practice settings, or where a saved copy came from.

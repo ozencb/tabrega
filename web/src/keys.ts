@@ -57,7 +57,6 @@ export const SHORTCUTS: { where: 'Anywhere' | 'Library' | 'Player' | 'Jam' | 'Me
   { where: 'Library', keys: '/', does: 'Search' },
   { where: 'Library', keys: '↑ ↓', does: 'Choose a song' },
   { where: 'Library', keys: 'Enter', does: 'Open the song' },
-  { where: 'Library', keys: 'R', does: 'Resume practicing' },
   { where: 'Library', keys: 'F', does: 'Favorite' },
   { where: 'Library', keys: 'N', does: 'Add songs' },
   { where: 'Player', keys: 'Space', does: 'Play or pause' },

@@ -41,7 +41,6 @@ test('a demo can be read, without what the owner practiced', async () => {
   expect(await (await call('GET', '/api/setlists')).json()).toMatchObject([{ name: 'Warm up' }])
   expect((await call('GET', `/api/songs/${id}/file`)).status).toBe(200)
   expect(await (await call('GET', `/api/songs/${id}`)).json()).toMatchObject({ song: { title: 'Ode to Joy' }, state: null })
-  expect(await (await call('GET', '/api/last-played')).json()).toBeNull()
 })
 
 test('only the pages of a demo say that they are one', async () => {
